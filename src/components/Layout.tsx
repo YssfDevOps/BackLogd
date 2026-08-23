@@ -1,10 +1,12 @@
 import { NavLink, Outlet } from 'react-router-dom';
+import { useAutoRefresh, useUnseenUpdateCount } from '../hooks/useRefresh';
 
 interface NavItem {
   to: string;
   label: string;
   icon: string;
   end?: boolean;
+  badge?: number;
 }
 
 const PRIMARY: NavItem[] = [
@@ -34,6 +36,11 @@ function Links({ items }: { items: NavItem[] }) {
             {item.icon}
           </span>
           {item.label}
+          {item.badge ? (
+            <span className="nav-badge" aria-label={`${item.badge} new updates`}>
+              {item.badge}
+            </span>
+          ) : null}
         </NavLink>
       ))}
     </>
@@ -41,6 +48,9 @@ function Links({ items }: { items: NavItem[] }) {
 }
 
 export function Layout() {
+  useAutoRefresh();
+  const unseen = useUnseenUpdateCount();
+  const primary = PRIMARY.map((item) => (item.to === '/' ? { ...item, badge: unseen } : item));
   return (
     <div className="app-shell">
       <nav className="sidebar" aria-label="Primary">
@@ -51,7 +61,7 @@ export function Layout() {
             <div className="tag">Watch · Play · Track</div>
           </div>
         </div>
-        <Links items={PRIMARY} />
+        <Links items={primary} />
         <div className="nav-section">Library</div>
         <Links items={SECONDARY} />
         <div className="sidebar-footer">Local-first · Your data stays on this device.</div>

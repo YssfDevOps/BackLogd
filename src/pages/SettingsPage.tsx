@@ -1,11 +1,13 @@
 import { useRef, useState } from 'react';
 import { useSettings } from '../context/SettingsContext';
+import { useManualRefresh } from '../hooks/useRefresh';
 import { libraryRepository } from '../db/repository';
 import { SCHEMA_VERSION } from '../db/database';
 import { applyImport, buildBackup, parseBackup, type ImportMode } from '../utils/backup';
 
 export function SettingsPage() {
   const { settings, updateSettings } = useSettings();
+  const { run: runRefresh, running: refreshing, result: refreshResult } = useManualRefresh();
   const [tmdb, setTmdb] = useState(settings.tmdbApiKey ?? '');
   const [rawg, setRawg] = useState(settings.rawgApiKey ?? '');
   const [proxy, setProxy] = useState(settings.gameLengthProxyUrl ?? '');
@@ -147,6 +149,26 @@ export function SettingsPage() {
           <span style={{ marginLeft: 12, color: 'var(--success)', fontSize: 13 }}>
             {savedFlash}
           </span>
+        )}
+      </div>
+
+      <div className="section">
+        <div className="section-head">
+          <h2>Metadata refresh</h2>
+        </div>
+        <div className="notice">
+          Provider-backed items refresh automatically on launch when their data is older than the
+          interval above. Refreshes preserve your progress, notes, ratings, and manual overrides.
+        </div>
+        <button className="btn" onClick={runRefresh} disabled={refreshing}>
+          {refreshing ? 'Refreshing…' : '↻ Refresh all metadata now'}
+        </button>
+        {refreshResult && (
+          <div className="notice success" style={{ marginTop: 12 }}>
+            Refreshed {refreshResult.refreshed} of {refreshResult.attempted} item(s).
+            {refreshResult.events.length > 0 && ` ${refreshResult.events.length} update(s) found.`}
+            {refreshResult.errors > 0 && ` ${refreshResult.errors} could not be reached.`}
+          </div>
         )}
       </div>
 

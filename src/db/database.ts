@@ -1,5 +1,5 @@
 import Dexie, { type Table } from 'dexie';
-import type { AppSettings, LibraryItem } from '../domain/types';
+import type { AppSettings, LibraryItem, UpdateEvent } from '../domain/types';
 
 /**
  * Local IndexedDB database.
@@ -10,6 +10,7 @@ import type { AppSettings, LibraryItem } from '../domain/types';
 export class BackLogdDatabase extends Dexie {
   items!: Table<LibraryItem, string>;
   settings!: Table<AppSettings, string>;
+  updates!: Table<UpdateEvent, string>;
 
   constructor(name = 'backlogd') {
     super(name);
@@ -19,9 +20,16 @@ export class BackLogdDatabase extends Dexie {
       items: 'localId, mediaType, trackingState, provider, addedAt, lastActivityAt',
       settings: 'id',
     });
+
+    // v2 — local metadata-update events (release/new-episode/new-season badges).
+    this.version(2).stores({
+      items: 'localId, mediaType, trackingState, provider, addedAt, lastActivityAt',
+      settings: 'id',
+      updates: 'id, localId, createdAt, seen',
+    });
   }
 }
 
 export const db = new BackLogdDatabase();
 
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;

@@ -4,6 +4,8 @@ import {
   type AppSettings,
   type LibraryItem,
   type MediaType,
+  type ProviderMetadata,
+  type UpdateEvent,
 } from '../domain/types';
 
 /**
@@ -37,6 +39,21 @@ export class LibraryRepository {
     });
   }
 
+  /**
+   * Patches provider-owned metadata from a refresh. Deliberately does NOT touch
+   * `lastActivityAt` (that reflects user activity, not background refreshes).
+   */
+  async patchMetadata(
+    localId: string,
+    metadata: ProviderMetadata,
+    refreshedAt: string,
+  ): Promise<void> {
+    await this.database.items.update(localId, {
+      metadata,
+      lastProviderRefreshAt: refreshedAt,
+    });
+  }
+
   async remove(localId: string): Promise<void> {
     await this.database.items.delete(localId);
   }
@@ -57,6 +74,27 @@ export class LibraryRepository {
     if (!providerId) return undefined;
     const candidates = await this.database.items.where('mediaType').equals(mediaType).toArray();
     return candidates.find((i) => i.provider === provider && i.providerId === providerId);
+  }
+
+  // ----- update events -----
+
+  async addUpdates(events: UpdateEvent[]): Promise<void> {
+    if (events.length === 0) return;
+    await this.database.updates.bulkPut(events);
+  }
+
+  async recentUpdates(limit = 30): Promise<UpdateEvent[]> {
+    const all = await this.database.updates.toArray();
+    return all.sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, limit);
+  }
+
+  async unseenUpdateCount(): Promise<number> {
+    return this.database.updates.filter((u) => !u.seen).count();
+  }
+
+  async markUpdatesSeen(): Promise<void> {
+    const unseen = await this.database.updates.filter((u) => !u.seen).toArray();
+    await this.database.updates.bulkPut(unseen.map((u) => ({ ...u, seen: true })));
   }
 
   // ----- settings -----

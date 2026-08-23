@@ -1,10 +1,12 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { MediaCard } from '../components/MediaCard';
 import { DetailPanel } from '../components/DetailPanel';
 import { useAllItems, useLibraryActions } from '../hooks/useLibrary';
+import { markUpdatesSeen, useUpdates } from '../hooks/useRefresh';
 import type { LibraryItem } from '../domain/types';
 import { MEDIA_LABELS } from '../domain/media';
+import { formatDate } from '../utils/time';
 
 function Rail({
   title,
@@ -43,8 +45,16 @@ function Rail({
 
 export function Dashboard() {
   const items = useAllItems();
+  const updates = useUpdates(8);
   const { update, remove, refresh, refreshingId, refreshError } = useLibraryActions();
   const [selected, setSelected] = useState<LibraryItem | null>(null);
+
+  // Viewing the dashboard clears the "new updates" badge.
+  useEffect(() => {
+    if (updates && updates.some((u) => !u.seen)) {
+      markUpdatesSeen();
+    }
+  }, [updates]);
 
   const data = useMemo(() => {
     const all = items ?? [];
@@ -125,6 +135,21 @@ export function Dashboard() {
               <div className="label">{MEDIA_LABELS.game}</div>
             </Link>
           </div>
+
+          {updates && updates.length > 0 && (
+            <div className="section">
+              <div className="section-head">
+                <h2>What's new</h2>
+              </div>
+              {updates.map((u) => (
+                <div className="update-item" key={u.id}>
+                  <span className="dot" aria-hidden />
+                  <span className="u-msg">{u.message}</span>
+                  <span className="u-time">{formatDate(u.createdAt)}</span>
+                </div>
+              ))}
+            </div>
+          )}
 
           <Rail
             title="Continue watching"
