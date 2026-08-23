@@ -6,6 +6,7 @@ import { useAllItems, useLibraryActions } from '../hooks/useLibrary';
 import { markUpdatesSeen, useUpdates } from '../hooks/useRefresh';
 import type { LibraryItem } from '../domain/types';
 import { MEDIA_LABELS } from '../domain/media';
+import { deriveTvStatus } from '../domain/tvStatus';
 import { formatDate } from '../utils/time';
 
 function Rail({
@@ -71,6 +72,7 @@ export function Dashboard() {
         (i) => (i.mediaType === 'tv' || i.mediaType === 'movie') && i.trackingState === 'active',
       ),
       continuePlaying: all.filter((i) => i.mediaType === 'game' && i.trackingState === 'active'),
+      waitingForNext: all.filter((i) => deriveTvStatus(i).waiting),
       upcoming: all
         .filter((i) => i.metadata.releaseState === 'upcoming')
         .sort((a, b) => (a.metadata.releaseDate ?? '').localeCompare(b.metadata.releaseDate ?? '')),
@@ -162,6 +164,12 @@ export function Dashboard() {
             items={data.continuePlaying}
             onOpen={setSelected}
             emptyHint="No games in progress yet."
+          />
+          <Rail
+            title="Waiting for next episode / season"
+            items={data.waitingForNext}
+            onOpen={setSelected}
+            emptyHint="Shows you've caught up on will appear here while you wait for new episodes or seasons."
           />
           <Rail
             title="Upcoming releases"

@@ -60,6 +60,26 @@ export function saveWatchPosition(item: LibraryItem, seconds: number): Partial<L
   };
 }
 
+/**
+ * Marks the user as caught up to the latest aired episode (from provider
+ * metadata). Ideal for "I finished every released season, now I'm waiting".
+ */
+export function catchUpToLatest(item: LibraryItem): Partial<LibraryItem> {
+  const season = item.metadata.lastAiredSeason;
+  const episode = item.metadata.lastAiredEpisode;
+  if (season === undefined) return {};
+  return {
+    trackingState: 'active',
+    startedAt: item.startedAt ?? nowIso(),
+    progress: {
+      ...item.progress,
+      seasonNumber: season,
+      episodeNumber: episode ?? item.progress?.episodeNumber,
+      positionSeconds: 0,
+    },
+  };
+}
+
 /** Percentage watched for a movie, when both position and runtime are known. */
 export function moviePercent(item: LibraryItem): number | undefined {
   const runtime = item.metadata.runtimeMinutes;

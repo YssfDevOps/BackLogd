@@ -30,7 +30,7 @@ export interface ProviderMetadata {
   genres: string[];
   releaseDate?: string;
   releaseState: ReleaseState;
-  /** TV: total number of seasons when known. */
+  /** TV: total number of seasons when known (may include an announced future season). */
   totalSeasons?: number;
   /** TV: total number of episodes when known. */
   totalEpisodes?: number;
@@ -38,6 +38,21 @@ export interface ProviderMetadata {
   runtimeMinutes?: number;
   /** Games: platforms when known. */
   platforms?: string[];
+
+  // ----- TV airing status (used to derive "waiting for next episode/season") -----
+  /** Raw provider status, e.g. "Returning Series", "Ended", "Canceled". */
+  showStatus?: string;
+  /** The most recently aired season/episode. */
+  lastAiredSeason?: number;
+  lastAiredEpisode?: number;
+  /** The next scheduled episode, when the provider has a date. */
+  nextEpisodeAirDate?: string;
+  nextEpisodeSeason?: number;
+  nextEpisodeNumber?: number;
+  /** The earliest season number beyond the last aired one, if announced. */
+  nextSeasonNumber?: number;
+  /** Air date of that next season, when known (null/undefined ⇒ TBA). */
+  nextSeasonAirDate?: string;
 }
 
 /** TV / movie playback progress. Times stored internally as seconds. */
