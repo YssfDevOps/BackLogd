@@ -69,7 +69,10 @@ export function Dashboard() {
         game: all.filter((i) => i.mediaType === 'game').length,
       },
       continueWatching: all.filter(
-        (i) => (i.mediaType === 'tv' || i.mediaType === 'movie') && i.trackingState === 'active',
+        (i) =>
+          (i.mediaType === 'tv' || i.mediaType === 'movie') &&
+          i.trackingState === 'active' &&
+          !deriveTvStatus(i).waiting,
       ),
       continuePlaying: all.filter((i) => i.mediaType === 'game' && i.trackingState === 'active'),
       waitingForNext: all.filter((i) => deriveTvStatus(i).waiting),
