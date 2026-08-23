@@ -1,6 +1,13 @@
 import { useEffect, useState } from 'react';
 import type { LibraryItem, TrackingState } from '../domain/types';
 import { TRACKING_LABELS, TRACKING_STATES } from '../domain/media';
+import {
+  advanceEpisode,
+  advanceSeason,
+  markComplete,
+  moviePercent,
+  saveWatchPosition,
+} from '../domain/progress';
 import { formatDate, formatHours, formatPosition, parsePosition, releaseYear } from '../utils/time';
 
 interface Props {
@@ -159,14 +166,41 @@ export function DetailPanel({
                   placeholder="MM:SS"
                   value={positionText}
                   onChange={(e) => setPositionText(e.target.value)}
-                  onBlur={() => setProgress({ positionSeconds: parsePosition(positionText) })}
+                  onBlur={() => {
+                    const secs = parsePosition(positionText);
+                    if (secs === undefined) setProgress({ positionSeconds: undefined });
+                    else onChange(saveWatchPosition(item, secs));
+                  }}
                 />
               </div>
               {item.mediaType === 'movie' && metadata.runtimeMinutes && (
                 <div className="kv">
                   <div className="k">Runtime</div>
-                  <div className="v">{metadata.runtimeMinutes} min</div>
+                  <div className="v">
+                    {metadata.runtimeMinutes} min
+                    {moviePercent(item) !== undefined ? ` · ${moviePercent(item)}% watched` : ''}
+                  </div>
                 </div>
+              )}
+            </div>
+          )}
+
+          {(item.mediaType === 'tv' || item.mediaType === 'movie') && (
+            <div className="panel-actions" style={{ marginTop: 0, marginBottom: 4 }}>
+              {item.mediaType === 'tv' && (
+                <>
+                  <button className="btn sm" onClick={() => onChange(advanceEpisode(item))}>
+                    ▸ Next episode
+                  </button>
+                  <button className="btn sm" onClick={() => onChange(advanceSeason(item))}>
+                    ＋ Next season
+                  </button>
+                </>
+              )}
+              {item.trackingState !== 'completed' && (
+                <button className="btn sm" onClick={() => onChange(markComplete(item))}>
+                  ✓ Mark {item.mediaType === 'tv' ? 'series' : 'movie'} complete
+                </button>
               )}
             </div>
           )}

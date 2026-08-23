@@ -1,0 +1,70 @@
+import type { LibraryItem } from './types';
+
+/**
+ * Pure helpers that compute the user-owned changes for common progress actions.
+ * Each returns a `Partial<LibraryItem>` to hand to the repository's `update`,
+ * so the UI stays declarative and the logic is easy to unit-test.
+ */
+
+function nowIso(): string {
+  return new Date().toISOString();
+}
+
+/** Advance to the next episode of the current season (starts at S1E1). */
+export function advanceEpisode(item: LibraryItem): Partial<LibraryItem> {
+  const seasonNumber = item.progress?.seasonNumber ?? 1;
+  const episodeNumber = (item.progress?.episodeNumber ?? 0) + 1;
+  return {
+    trackingState: 'active',
+    startedAt: item.startedAt ?? nowIso(),
+    progress: {
+      ...item.progress,
+      seasonNumber,
+      episodeNumber,
+      episodeTitle: undefined,
+      positionSeconds: 0,
+    },
+  };
+}
+
+/** Move to the next season, resetting to episode 1. */
+export function advanceSeason(item: LibraryItem): Partial<LibraryItem> {
+  const seasonNumber = (item.progress?.seasonNumber ?? 0) + 1;
+  return {
+    trackingState: 'active',
+    startedAt: item.startedAt ?? nowIso(),
+    progress: {
+      ...item.progress,
+      seasonNumber,
+      episodeNumber: 1,
+      episodeTitle: undefined,
+      positionSeconds: 0,
+    },
+  };
+}
+
+/** Mark the whole title complete. */
+export function markComplete(item: LibraryItem): Partial<LibraryItem> {
+  return {
+    trackingState: 'completed',
+    completedAt: item.completedAt ?? nowIso(),
+  };
+}
+
+/** Save a playback position (seconds) and move a planned item into progress. */
+export function saveWatchPosition(item: LibraryItem, seconds: number): Partial<LibraryItem> {
+  return {
+    trackingState: item.trackingState === 'planned' ? 'active' : item.trackingState,
+    startedAt: item.startedAt ?? nowIso(),
+    progress: { ...item.progress, positionSeconds: Math.max(0, Math.round(seconds)) },
+  };
+}
+
+/** Percentage watched for a movie, when both position and runtime are known. */
+export function moviePercent(item: LibraryItem): number | undefined {
+  const runtime = item.metadata.runtimeMinutes;
+  const position = item.progress?.positionSeconds;
+  if (!runtime || runtime <= 0 || position === undefined) return undefined;
+  const pct = Math.round((position / (runtime * 60)) * 100);
+  return Math.min(100, Math.max(0, pct));
+}
