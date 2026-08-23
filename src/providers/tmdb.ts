@@ -162,6 +162,9 @@ export class TmdbProvider implements MetadataProvider {
       nextEpisodeName: nextAired?.name,
       nextSeasonNumber: futureSeason?.season_number,
       nextSeasonAirDate: futureSeason?.air_date ?? undefined,
+      seasonEpisodeCounts: (item.seasons ?? [])
+        .filter((s) => typeof s.episode_count === 'number' && s.episode_count > 0)
+        .map((s) => ({ season: s.season_number, episodes: s.episode_count as number })),
     };
   }
 

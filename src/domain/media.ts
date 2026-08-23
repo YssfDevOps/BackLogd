@@ -1,12 +1,14 @@
 import { createLocalId } from '../utils/id';
 import type {
   GameData,
+  GamePlayState,
   LibraryItem,
   MediaType,
   ProviderMetadata,
   ProviderSource,
   TrackingState,
 } from './types';
+import { preferredPlatform, playStateToOwnership, playStateToTracking } from './game';
 
 export const MEDIA_LABELS: Record<MediaType, string> = {
   tv: 'TV Shows',
@@ -37,12 +39,16 @@ export interface NewItemInput {
   metadata: ProviderMetadata;
   trackingState?: TrackingState;
   game?: Partial<GameData>;
+  playState?: GamePlayState;
 }
 
 /** Builds a fully-formed LibraryItem with sensible defaults for a new entry. */
 export function buildLibraryItem(input: NewItemInput): LibraryItem {
   const now = new Date().toISOString();
-  const trackingState = input.trackingState ?? 'planned';
+  const playState =
+    input.mediaType === 'game' ? (input.playState ?? input.game?.playState) : undefined;
+  const trackingState =
+    playState !== undefined ? playStateToTracking(playState) : (input.trackingState ?? 'planned');
 
   const item: LibraryItem = {
     localId: createLocalId(),
@@ -59,10 +65,26 @@ export function buildLibraryItem(input: NewItemInput): LibraryItem {
   };
 
   if (input.mediaType === 'game') {
+    const resolvedPlay =
+      input.playState ??
+      input.game?.playState ??
+      (input.game?.ownershipState === 'not-owned'
+        ? 'wishlist'
+        : input.trackingState === 'active'
+          ? 'playing'
+          : input.trackingState === 'paused'
+            ? 'on-hold'
+            : input.trackingState === 'completed'
+              ? 'beaten'
+              : input.trackingState === 'dropped'
+                ? 'dropped'
+                : 'backlog');
+    item.trackingState = playStateToTracking(resolvedPlay);
     item.game = {
-      ownershipState: input.game?.ownershipState ?? 'unknown',
-      playMode: input.game?.playMode ?? 'unknown',
-      platform: input.game?.platform,
+      ownershipState: input.game?.ownershipState ?? playStateToOwnership(resolvedPlay),
+      playMode: input.game?.playMode ?? input.metadata.suggestedPlayMode ?? 'unknown',
+      playState: resolvedPlay,
+      platform: input.game?.platform ?? preferredPlatform(input.metadata.platforms),
       hoursPlayed: input.game?.hoursPlayed,
       manualExpectedHours: input.game?.manualExpectedHours,
       lengthEstimate: input.game?.lengthEstimate,

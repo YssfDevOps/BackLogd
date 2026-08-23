@@ -626,6 +626,21 @@ textarea {
   flex: 0 0 auto;
 }
 
+.hours-track {
+  height: 8px;
+  background: var(--surface);
+  border-radius: 999px;
+  overflow: hidden;
+  margin-top: 8px;
+  max-width: 280px;
+}
+.hours-fill {
+  height: 100%;
+  min-width: 0;
+  background: var(--accent-grad);
+  border-radius: 999px;
+}
+
 /* ---------- Detail panel ---------- */
 .overlay {
   position: fixed;

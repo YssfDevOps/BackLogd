@@ -68,6 +68,22 @@ describe('computeStats', () => {
     expect(s.topGenres.map((g) => g.genre)).toContain('Sci-Fi');
   });
 
+  it('breaks games down by play state (wishlist / backlog / beaten / 100%)', () => {
+    const wish = make('game', { tracking: 'planned' });
+    wish.game = { ...wish.game!, ownershipState: 'not-owned', playState: 'wishlist' };
+    const backlog = make('game', { tracking: 'planned' });
+    const beaten = make('game', { tracking: 'completed' });
+    beaten.game = { ...beaten.game!, playState: 'beaten' };
+    const hundred = make('game', { tracking: 'completed' });
+    hundred.game = { ...hundred.game!, playState: 'completionist' };
+    const s = computeStats([wish, backlog, beaten, hundred, make('movie')]);
+    expect(s.byGamePlay.wishlist).toBe(1);
+    expect(s.byGamePlay.backlog).toBe(1);
+    expect(s.byGamePlay.beaten).toBe(1);
+    expect(s.byGamePlay.completionist).toBe(1);
+    expect(s.gamesBeaten).toBe(2);
+  });
+
   it('groups completions into the trailing six months', () => {
     const items = [
       make('movie', { completedAt: '2026-08-02T00:00:00Z' }),

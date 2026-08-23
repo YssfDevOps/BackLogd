@@ -6,6 +6,7 @@ import { useAllItems, useLibraryActions } from '../hooks/useLibrary';
 import { markUpdatesSeen, useUpdates } from '../hooks/useRefresh';
 import type { LibraryItem } from '../domain/types';
 import { MEDIA_LABELS } from '../domain/media';
+import { deriveGamePlayState } from '../domain/game';
 import { deriveTvStatus } from '../domain/tvStatus';
 import { formatDate } from '../utils/time';
 
@@ -74,7 +75,9 @@ export function Dashboard() {
           i.trackingState === 'active' &&
           !deriveTvStatus(i).waiting,
       ),
-      continuePlaying: all.filter((i) => i.mediaType === 'game' && i.trackingState === 'active'),
+      continuePlaying: all.filter(
+        (i) => i.mediaType === 'game' && deriveGamePlayState(i) === 'playing',
+      ),
       waitingForNext: all.filter((i) => deriveTvStatus(i).waiting),
       favorites: all.filter((i) => i.favorite),
       upcoming: all
@@ -171,7 +174,7 @@ export function Dashboard() {
             title="Continue playing"
             items={data.continuePlaying}
             onOpen={setSelected}
-            emptyHint="No games in progress yet."
+            emptyHint="No games in progress. Set a game to “Playing now” to see it here."
           />
           <Rail
             title="Waiting for next episode / season"

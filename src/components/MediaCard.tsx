@@ -1,5 +1,11 @@
 import type { LibraryItem } from '../domain/types';
 import { TRACKING_LABELS } from '../domain/media';
+import {
+  GAME_PLAY_LABELS,
+  PLAY_MODE_LABELS,
+  deriveGamePlayState,
+  gamePlayStateTone,
+} from '../domain/game';
 import { estimatedHours } from '../domain/picker';
 import { deriveTvStatus } from '../domain/tvStatus';
 import { formatHours, releaseYear } from '../utils/time';
@@ -21,6 +27,8 @@ export function MediaCard({ item, onOpen }: Props) {
   const tvStatus = deriveTvStatus(item);
   const hours = estimatedHours(item);
   const hoursLabel = hours !== undefined ? formatHours(hours * 3600) : undefined;
+  const gameState = item.mediaType === 'game' ? deriveGamePlayState(item) : undefined;
+  const playMode = item.game?.playMode;
   return (
     <div
       className="card"
@@ -47,9 +55,19 @@ export function MediaCard({ item, onOpen }: Props) {
         <div className="card-title">{metadata.title}</div>
         <div className="card-meta">
           {year && <span>{year}</span>}
+          {item.mediaType === 'game' && item.game?.platform ? (
+            <span>{item.game.platform}</span>
+          ) : null}
           {hoursLabel && <span>{hoursLabel}</span>}
+          {item.mediaType === 'game' && playMode && playMode !== 'unknown' ? (
+            <span>{PLAY_MODE_LABELS[playMode]}</span>
+          ) : null}
           {tvStatus.waiting ? (
             <span className="status-pill paused">{tvStatus.label}</span>
+          ) : gameState ? (
+            <span className={`status-pill ${gamePlayStateTone(gameState)}`}>
+              {GAME_PLAY_LABELS[gameState]}
+            </span>
           ) : (
             <span className={`status-pill ${item.trackingState}`}>
               {TRACKING_LABELS[item.trackingState]}

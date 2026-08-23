@@ -1,14 +1,27 @@
 import { useEffect, useRef, useState } from 'react';
-import type { LibraryItem, TrackingState } from '../domain/types';
+import type { GamePlayState, LibraryItem, PlayMode, TrackingState } from '../domain/types';
 import { useSettings } from '../context/SettingsContext';
 import { ExpandableText } from './ExpandableText';
 import type { EpisodeInfo } from '../providers/types';
 import { TRACKING_LABELS, TRACKING_STATES } from '../domain/media';
 import {
+  GAME_PLAY_LABELS,
+  GAME_PLAY_STATES,
+  PLAY_MODE_LABELS,
+  applyGamePlayState,
+  communityBeatenPercent,
+  deriveGamePlayState,
+  preferredPlatform,
+} from '../domain/game';
+import { estimatedHours, hoursProgressPercent } from '../domain/picker';
+import {
   advanceEpisode,
   advanceSeason,
   catchUpToLatest,
+  clampTvProgress,
+  episodeCountForSeason,
   markComplete,
+  maxSeasonNumber,
   moviePercent,
   saveWatchPosition,
   setTrackingState,
@@ -128,9 +141,30 @@ export function DetailPanel({
     episodes?.find((e) => e.seasonNumber === season && e.episodeNumber === ep)?.name;
 
   const handleNextEpisode = () => {
-    const changes = advanceEpisode(item);
+    const currentSeason = item.progress?.seasonNumber ?? 1;
+    const liveCount =
+      episodes && episodes.length > 0 && episodes[0].seasonNumber === currentSeason
+        ? Math.max(...episodes.map((e) => e.episodeNumber))
+        : undefined;
+    const changes = advanceEpisode(item, liveCount);
     const title = episodeTitleFor(changes.progress?.seasonNumber, changes.progress?.episodeNumber);
     onChange({ ...changes, progress: { ...changes.progress, episodeTitle: title } });
+  };
+
+  const setSeasonEpisode = (season: number | undefined, episode: number | undefined) => {
+    const liveCount =
+      episodes && episodes.length > 0 && season !== undefined && episodes[0].seasonNumber === season
+        ? Math.max(...episodes.map((e) => e.episodeNumber))
+        : undefined;
+    const clamped = clampTvProgress(item, season, episode, liveCount);
+    onChange({
+      progress: {
+        ...item.progress,
+        seasonNumber: clamped.seasonNumber,
+        episodeNumber: clamped.episodeNumber,
+        episodeTitle: episodeTitleFor(clamped.seasonNumber, clamped.episodeNumber),
+      },
+    });
   };
 
   const setToEpisode = (ep: EpisodeInfo) => {
@@ -147,8 +181,44 @@ export function DetailPanel({
     });
   };
 
-  const seasonCount = Math.max(1, metadata.totalSeasons ?? item.progress?.seasonNumber ?? 1);
-  const seasonOptions = Array.from({ length: seasonCount }, (_, i) => i + 1);
+  const seasonCount = Math.max(
+    1,
+    maxSeasonNumber(item) ?? metadata.totalSeasons ?? item.progress?.seasonNumber ?? 1,
+  );
+  const hasSpecials = (item.metadata.seasonEpisodeCounts ?? []).some((s) => s.season === 0);
+  const minSeason = hasSpecials ? 0 : 1;
+  const seasonOptions = [
+    ...(hasSpecials ? [0] : []),
+    ...Array.from({ length: seasonCount }, (_, i) => i + 1),
+  ];
+  const currentSeason = item.progress?.seasonNumber ?? 1;
+  const liveEpisodeMax =
+    episodes && episodes.length > 0 && episodes[0].seasonNumber === currentSeason
+      ? Math.max(...episodes.map((e) => e.episodeNumber))
+      : undefined;
+  const maxEpisodeThisSeason = liveEpisodeMax ?? episodeCountForSeason(item, currentSeason);
+  const atLastKnownEpisode =
+    maxSeasonNumber(item) !== undefined &&
+    maxEpisodeThisSeason !== undefined &&
+    currentSeason >= (maxSeasonNumber(item) ?? currentSeason) &&
+    (item.progress?.episodeNumber ?? 1) >= maxEpisodeThisSeason;
+  const atLastKnownSeason =
+    maxSeasonNumber(item) !== undefined &&
+    currentSeason >= (maxSeasonNumber(item) ?? currentSeason);
+
+  const playState = item.mediaType === 'game' ? deriveGamePlayState(item) : undefined;
+  const platformChoices = (() => {
+    const listed = item.metadata.platforms ?? [];
+    const preferred = preferredPlatform(listed);
+    const rest = listed.filter((p) => p !== preferred);
+    const extra =
+      item.game?.platform && !listed.includes(item.game.platform) ? [item.game.platform] : [];
+    const unique = [preferred, ...rest, ...extra].filter(Boolean);
+    return unique.filter((p, i) => unique.indexOf(p) === i);
+  })();
+  const hourTarget = estimatedHours(item);
+  const hourPct = hoursProgressPercent(item);
+  const beatenShare = communityBeatenPercent(item.metadata.communityStatusCounts);
 
   const [fetchingLength, setFetchingLength] = useState(false);
   const [lengthError, setLengthError] = useState<string | undefined>();
@@ -234,20 +304,22 @@ export function DetailPanel({
 
           {metadata.overview && <ExpandableText className="overview" text={metadata.overview} />}
 
-          <div className="field">
-            <label htmlFor="tracking">Status</label>
-            <select
-              id="tracking"
-              value={item.trackingState}
-              onChange={(e) => onChange(setTrackingState(item, e.target.value as TrackingState))}
-            >
-              {TRACKING_STATES.map((s) => (
-                <option key={s} value={s}>
-                  {TRACKING_LABELS[s]}
-                </option>
-              ))}
-            </select>
-          </div>
+          {item.mediaType !== 'game' && (
+            <div className="field">
+              <label htmlFor="tracking">Status</label>
+              <select
+                id="tracking"
+                value={item.trackingState}
+                onChange={(e) => onChange(setTrackingState(item, e.target.value as TrackingState))}
+              >
+                {TRACKING_STATES.map((s) => (
+                  <option key={s} value={s}>
+                    {TRACKING_LABELS[s]}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
 
           {(item.mediaType === 'tv' || item.mediaType === 'movie') && (
             <div className="detail-grid">
@@ -258,28 +330,40 @@ export function DetailPanel({
                     <input
                       id="season"
                       type="number"
-                      min={0}
+                      min={minSeason}
+                      max={seasonCount}
                       value={item.progress?.seasonNumber ?? ''}
                       onChange={(e) =>
-                        setProgress({
-                          seasonNumber: e.target.value ? Number(e.target.value) : undefined,
-                        })
+                        setSeasonEpisode(
+                          e.target.value === '' ? undefined : Number(e.target.value),
+                          item.progress?.episodeNumber,
+                        )
                       }
                     />
+                    <span className="hint">
+                      {seasonCount} season{seasonCount === 1 ? '' : 's'}
+                    </span>
                   </div>
                   <div className="field" style={{ margin: 0 }}>
                     <label htmlFor="episode">Episode</label>
                     <input
                       id="episode"
                       type="number"
-                      min={0}
+                      min={1}
+                      max={maxEpisodeThisSeason}
                       value={item.progress?.episodeNumber ?? ''}
                       onChange={(e) =>
-                        setProgress({
-                          episodeNumber: e.target.value ? Number(e.target.value) : undefined,
-                        })
+                        setSeasonEpisode(
+                          item.progress?.seasonNumber,
+                          e.target.value === '' ? undefined : Number(e.target.value),
+                        )
                       }
                     />
+                    <span className="hint">
+                      {maxEpisodeThisSeason
+                        ? `Season ${currentSeason} has ${maxEpisodeThisSeason} episodes`
+                        : 'Episode count unknown until metadata is loaded'}
+                    </span>
                   </div>
                 </>
               )}
@@ -313,10 +397,26 @@ export function DetailPanel({
             <div className="panel-actions" style={{ marginTop: 0, marginBottom: 4 }}>
               {item.mediaType === 'tv' && (
                 <>
-                  <button className="btn sm" onClick={handleNextEpisode}>
+                  <button
+                    className="btn sm"
+                    onClick={handleNextEpisode}
+                    disabled={atLastKnownEpisode}
+                    title={
+                      atLastKnownEpisode
+                        ? 'Already on the last episode of the last season'
+                        : maxEpisodeThisSeason
+                          ? 'Advance one episode; rolls into the next season after the finale'
+                          : undefined
+                    }
+                  >
                     ▸ Next episode
                   </button>
-                  <button className="btn sm" onClick={() => onChange(advanceSeason(item))}>
+                  <button
+                    className="btn sm"
+                    onClick={() => onChange(advanceSeason(item))}
+                    disabled={atLastKnownSeason}
+                    title={atLastKnownSeason ? 'Already on the last known season' : undefined}
+                  >
                     ＋ Next season
                   </button>
                   {item.metadata.lastAiredSeason !== undefined && (
@@ -389,19 +489,29 @@ export function DetailPanel({
 
           {item.mediaType === 'game' && item.game && (
             <>
+              <p className="hint" style={{ marginTop: 4, marginBottom: 10 }}>
+                Games use their own states — not TV/movie statuses. Play mode is inferred from RAWG
+                tags when possible; override it if the guess is wrong
+                {item.metadata.suggestedPlayMode && item.metadata.suggestedPlayMode !== 'unknown'
+                  ? ` (catalog guess: ${PLAY_MODE_LABELS[item.metadata.suggestedPlayMode]})`
+                  : ''}
+                .
+              </p>
               <div className="detail-grid">
                 <div className="field" style={{ margin: 0 }}>
-                  <label htmlFor="ownership">Ownership</label>
+                  <label htmlFor="playstate">Play state</label>
                   <select
-                    id="ownership"
-                    value={item.game.ownershipState}
+                    id="playstate"
+                    value={playState}
                     onChange={(e) =>
-                      setGame({ ownershipState: e.target.value as typeof item.game.ownershipState })
+                      onChange(applyGamePlayState(item, e.target.value as GamePlayState))
                     }
                   >
-                    <option value="owned">Owned</option>
-                    <option value="not-owned">Wishlist</option>
-                    <option value="unknown">Unknown</option>
+                    {GAME_PLAY_STATES.map((state) => (
+                      <option key={state} value={state}>
+                        {GAME_PLAY_LABELS[state]}
+                      </option>
+                    ))}
                   </select>
                 </div>
                 <div className="field" style={{ margin: 0 }}>
@@ -409,23 +519,28 @@ export function DetailPanel({
                   <select
                     id="playmode"
                     value={item.game.playMode}
-                    onChange={(e) =>
-                      setGame({ playMode: e.target.value as typeof item.game.playMode })
-                    }
+                    onChange={(e) => setGame({ playMode: e.target.value as PlayMode })}
                   >
-                    <option value="single-player">Single-player</option>
-                    <option value="online">Online</option>
-                    <option value="mixed">Mixed</option>
-                    <option value="unknown">Unknown</option>
+                    {(Object.keys(PLAY_MODE_LABELS) as PlayMode[]).map((mode) => (
+                      <option key={mode} value={mode}>
+                        {PLAY_MODE_LABELS[mode]}
+                      </option>
+                    ))}
                   </select>
                 </div>
                 <div className="field" style={{ margin: 0 }}>
                   <label htmlFor="platform">Platform</label>
-                  <input
+                  <select
                     id="platform"
-                    value={item.game.platform ?? ''}
+                    value={item.game.platform ?? preferredPlatform(item.metadata.platforms)}
                     onChange={(e) => setGame({ platform: e.target.value || undefined })}
-                  />
+                  >
+                    {platformChoices.map((p) => (
+                      <option key={p} value={p}>
+                        {p}
+                      </option>
+                    ))}
+                  </select>
                 </div>
                 <div className="field" style={{ margin: 0 }}>
                   <label htmlFor="hoursPlayed">Hours played</label>
@@ -433,6 +548,7 @@ export function DetailPanel({
                     id="hoursPlayed"
                     type="number"
                     min={0}
+                    step={0.5}
                     value={item.game.hoursPlayed ?? ''}
                     onChange={(e) =>
                       setGame({ hoursPlayed: e.target.value ? Number(e.target.value) : undefined })
@@ -445,6 +561,7 @@ export function DetailPanel({
                     id="manualHours"
                     type="number"
                     min={0}
+                    step={0.5}
                     value={item.game.manualExpectedHours ?? ''}
                     onChange={(e) =>
                       setGame({
@@ -453,6 +570,51 @@ export function DetailPanel({
                     }
                   />
                 </div>
+              </div>
+              {hourTarget ? (
+                <div className="kv" style={{ marginBottom: 12 }}>
+                  <div className="k">Progress vs estimate</div>
+                  <div className="v">
+                    {item.game.hoursPlayed ?? 0}h / {Math.round(hourTarget * 10) / 10}h
+                    {item.game.manualExpectedHours
+                      ? ' (your estimate)'
+                      : item.game.lengthEstimate?.normalEstimateSeconds
+                        ? ' (IGDB)'
+                        : ' (RAWG community playtime)'}
+                    {hourPct !== undefined ? ` · ${hourPct}%` : ''}
+                    <div className="hours-track" aria-hidden>
+                      <div className="hours-fill" style={{ width: `${hourPct ?? 0}%` }} />
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <p className="hint">Add your own hour estimate if the catalog has none.</p>
+              )}
+              <div className="panel-actions" style={{ marginTop: 0, marginBottom: 8 }}>
+                <button
+                  className="btn sm"
+                  onClick={() => onChange(applyGamePlayState(item, 'playing'))}
+                >
+                  Start playing
+                </button>
+                <button
+                  className="btn sm"
+                  onClick={() => onChange(applyGamePlayState(item, 'beaten'))}
+                >
+                  Beat story
+                </button>
+                <button
+                  className="btn sm"
+                  onClick={() => onChange(applyGamePlayState(item, 'completionist'))}
+                >
+                  100%
+                </button>
+                <button
+                  className="btn sm"
+                  onClick={() => onChange(applyGamePlayState(item, 'dropped'))}
+                >
+                  Drop
+                </button>
               </div>
               {lengthLine && (
                 <div className="kv" style={{ marginBottom: 12 }}>
@@ -468,6 +630,64 @@ export function DetailPanel({
               {lengthError && (
                 <div className="notice" style={{ marginTop: 8 }}>
                   {lengthError}
+                </div>
+              )}
+              {(item.metadata.developers?.length ||
+                item.metadata.publishers?.length ||
+                item.metadata.metacritic != null ||
+                item.metadata.esrbRating ||
+                item.metadata.communityPlaytimeHours != null ||
+                beatenShare !== undefined) && (
+                <p className="hint" style={{ marginTop: 10 }}>
+                  {item.metadata.developers?.length
+                    ? `Dev: ${item.metadata.developers.join(', ')}. `
+                    : ''}
+                  {item.metadata.publishers?.length
+                    ? `Pub: ${item.metadata.publishers.join(', ')}. `
+                    : ''}
+                  {item.metadata.metacritic != null
+                    ? `Metacritic ${item.metadata.metacritic}. `
+                    : ''}
+                  {item.metadata.esrbRating ? `ESRB ${item.metadata.esrbRating}. ` : ''}
+                  {item.metadata.communityPlaytimeHours
+                    ? `Community playtime ~${item.metadata.communityPlaytimeHours}h. `
+                    : ''}
+                  {beatenShare !== undefined
+                    ? `${beatenShare}% of RAWG players have beaten it.`
+                    : ''}
+                </p>
+              )}
+              {item.metadata.gameplayTags?.length ? (
+                <p className="hint">
+                  RAWG tags: {item.metadata.gameplayTags.slice(0, 8).join(', ')}
+                </p>
+              ) : null}
+              {(item.metadata.websiteUrl ||
+                (item.metadata.storeLinks ?? []).some((l) => l.url)) && (
+                <div className="panel-actions" style={{ marginTop: 8, marginBottom: 4 }}>
+                  {item.metadata.websiteUrl ? (
+                    <a
+                      className="btn sm"
+                      href={item.metadata.websiteUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      Official site
+                    </a>
+                  ) : null}
+                  {(item.metadata.storeLinks ?? [])
+                    .filter((link) => link.url)
+                    .map((link) => (
+                      <a
+                        key={`${link.name}-${link.url}`}
+                        className="btn sm"
+                        href={link.url}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        {link.name}
+                      </a>
+                    ))}
                 </div>
               )}
             </>
