@@ -147,7 +147,11 @@ export function DetailPanel({
         ? Math.max(...episodes.map((e) => e.episodeNumber))
         : undefined;
     const changes = advanceEpisode(item, liveCount);
-    const title = episodeTitleFor(changes.progress?.seasonNumber, changes.progress?.episodeNumber);
+    const nextSeason = changes.progress?.seasonNumber;
+    if (nextSeason !== undefined && nextSeason !== episodeSeason) {
+      setEpisodeSeason(nextSeason);
+    }
+    const title = episodeTitleFor(nextSeason, changes.progress?.episodeNumber);
     onChange({ ...changes, progress: { ...changes.progress, episodeTitle: title } });
   };
 
@@ -157,6 +161,9 @@ export function DetailPanel({
         ? Math.max(...episodes.map((e) => e.episodeNumber))
         : undefined;
     const clamped = clampTvProgress(item, season, episode, liveCount);
+    if (clamped.seasonNumber !== undefined && clamped.seasonNumber !== episodeSeason) {
+      setEpisodeSeason(clamped.seasonNumber);
+    }
     onChange({
       progress: {
         ...item.progress,
