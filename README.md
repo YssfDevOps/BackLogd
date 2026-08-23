@@ -58,9 +58,23 @@ BackLogd is a static client app, so **you** bring your own free keys. They are e
 
 For local development only, you may copy `.env.example` to `.env` and set `VITE_TMDB_API_KEY` / `VITE_RAWG_API_KEY` to pre-fill the Settings form. Anything prefixed `VITE_` is embedded in the client bundle at build time, so only use it for your own local builds.
 
-### IGDB / game-length (optional)
+### IGDB "time to beat" (optional, free)
 
-IGDB requires a client secret and is not safe to call directly from a browser. BackLogd keeps this integration behind a `GameLengthProvider` interface: configure the URL of a tiny zero-cost serverless proxy (e.g. a Cloudflare Worker) that holds the IGDB/Twitch secret server-side, and store only that **public proxy URL** in Settings. When no proxy is set, the manual expected-hours field remains the source of length data.
+Game completion-time estimates come from **IGDB** (owned by Twitch), which is free but requires a client secret and can't be called directly from a browser. BackLogd keeps this behind a `GameLengthProvider` interface and ships a **built-in local proxy** for personal use:
+
+1. Create a free app at [dev.twitch.tv/console/apps](https://dev.twitch.tv/console/apps) (enable 2FA), then copy the **Client ID** and generate a **Client Secret**.
+2. Provide them to the dev/preview server as environment variables (server-side only — they are **not** `VITE_`-prefixed, so they never reach the browser):
+
+   ```bash
+   TWITCH_CLIENT_ID=your_client_id
+   TWITCH_CLIENT_SECRET=your_client_secret
+   ```
+
+   (You can put these in a local `.env` — see `.env.example`.)
+
+3. Run `npm run dev`. The Vite server exposes a same-origin endpoint `/api/igdb/time-to-beat`, which the app calls by default (configurable in Settings). In a game's detail panel, click **⏱ Fetch time to beat**.
+
+The secret stays in the Node server process and is never bundled or committed. For a **hosted** static build there's no local server, so point the Settings "Game-length proxy URL" at your own equivalent serverless proxy instead. Either way, the manual expected-hours override is always available and is never overwritten by provider data.
 
 ## Scripts
 

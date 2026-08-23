@@ -142,4 +142,6 @@ export const DEFAULT_SETTINGS: AppSettings = {
   id: 'app',
   theme: 'dark',
   refreshTtlHours: 24,
+  // Same-origin local proxy provided by the dev/preview server (see vite.config).
+  gameLengthProxyUrl: '/api/igdb/time-to-beat',
 };

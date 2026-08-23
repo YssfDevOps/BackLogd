@@ -39,10 +39,20 @@ export function useLibraryActions() {
         const provider = registry.providerFor(item.mediaType);
         const fresh = await provider.getDetails(item.providerId, item.mediaType);
         const merged = mergeProviderMetadata(item, fresh);
-        await libraryRepository.update(item.localId, {
+        const changes: Partial<LibraryItem> = {
           metadata: merged.metadata,
           lastProviderRefreshAt: merged.lastProviderRefreshAt,
-        });
+        };
+        // Best-effort game-length estimate (never overwrites the manual override).
+        if (item.mediaType === 'game' && item.game && registry.gameLength.isConfigured()) {
+          try {
+            const estimate = await registry.gameLength.getEstimate(merged.metadata.title);
+            if (estimate) changes.game = { ...item.game, lengthEstimate: estimate };
+          } catch {
+            // Ignore: length data is optional and must not fail a metadata refresh.
+          }
+        }
+        await libraryRepository.update(item.localId, changes);
       } catch (err) {
         setRefreshError(err instanceof Error ? err.message : 'Failed to refresh metadata.');
       } finally {
