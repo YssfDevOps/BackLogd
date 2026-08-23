@@ -31,30 +31,44 @@ BackLogd is a static Progressive Web App (PWA). Your entire library lives in you
 
 ## Use it on your computer
 
-After you merge the pull request into `main`:
+You do **not** need a developer terminal open all day, and you do **not** need IGDB.
 
-1. Install [Node.js 20+](https://nodejs.org/) (includes npm).
-2. Clone and run:
+### Recommended: website + Install as app (no local server)
 
-   ```bash
-   git clone https://github.com/YssfDevOps/BackLogd.git
-   cd BackLogd
-   git checkout main
-   npm ci
-   npm run dev
-   ```
+After this pull request is merged into `main`:
 
-3. Open **http://localhost:5173** in your browser.
-4. Go to **Settings** and paste your free keys (optional — custom entries work with none):
-   - **TMDB** — [themoviedb.org → Settings → API](https://www.themoviedb.org/settings/api)
-   - **RAWG** — [rawg.io/apidocs](https://rawg.io/apidocs)
-5. Press **＋ Add something**, search a title, and add it. Your library stays in this browser.
+1. On GitHub: **Settings → Pages → Source = GitHub Actions**.
+2. Wait for the **Deploy GitHub Pages** workflow (or run it from the Actions tab).
+3. Open **https://yssfdevops.github.io/BackLogd/**.
+4. In Chrome: install icon in the address bar → **Install BackLogd**. You get a desktop/app icon. Close the extra browser window. **No Node process, no terminal.**
 
-To pre-fill keys during local dev only, copy `.env.example` to `.env` (never commit `.env`). Anything prefixed `VITE_` is baked into the client bundle.
+Paste TMDB/RAWG keys once in **Settings** (stored in this browser). Search, add, track, backup — all of that works. Your library stays on this PC.
 
-Optional IGDB time-to-beat: create a free Twitch app at [dev.twitch.tv/console/apps](https://dev.twitch.tv/console/apps), put `TWITCH_CLIENT_ID` and `TWITCH_CLIENT_SECRET` in `.env` (not `VITE_`), restart `npm run dev`, then open a game and click **⏱ Fetch time to beat**.
+Time-to-beat numbers will be missing on the hosted site (see IGDB below). Type **My expected hours** on a game if you want length filters.
 
-Install as an app: in Chrome, use **Install BackLogd** from the address bar. Backup anytime from **Settings → Backup & data**.
+### Alternative: one-click on this PC (includes optional IGDB)
+
+Install [Node.js 20+](https://nodejs.org/) once, clone the repo, then:
+
+- **Windows:** double-click `Start BackLogd.bat`
+- **Mac/Linux:** `chmod +x start-backlogd.sh && ./start-backlogd.sh`
+- or `npm ci` once, then anytime: `npm start`
+
+That builds the app (first time), opens **http://localhost:4173**, and is a small production server — not `npm run dev`. **Leave that window open while you use BackLogd; close it to quit.** Chrome can still **Install BackLogd** from that local URL.
+
+### Why a server exists at all
+
+Browsers will not run this as a raw folder of files (security). Something has to serve it: GitHub Pages (recommended) or the tiny local `npm start` process. Your **data** is not on that server; it lives in the browser (IndexedDB).
+
+### Why IGDB is optional / why you paste Twitch keys yourself
+
+TMDB and RAWG are designed for browser apps, so those keys go in Settings.
+
+IGDB (Twitch) **requires a Client Secret**. Putting that secret in a public website or GitHub repo would let anyone steal it. BackLogd therefore never ships a shared IGDB key.
+
+- **Easiest:** skip IGDB. Use **My expected hours**.
+- **Local with IGDB:** copy `.env.example` to `.env`, fill `TWITCH_CLIENT_ID` / `TWITCH_CLIENT_SECRET` (from a free [Twitch app](https://dev.twitch.tv/console/apps)), then `npm start`. The secret stays in Node, not in the browser.
+- **Hosted with IGDB:** you’d need your own tiny serverless proxy. Not required for daily use.
 
 ## Tech stack
 
@@ -72,9 +86,10 @@ Install as an app: in Chrome, use **Install BackLogd** from the address bar. Bac
 ## Scripts
 
 ```bash
-npm run dev            # dev server
+npm start              # production app + open browser (http://localhost:4173)
+npm run dev            # hot-reload development server (http://localhost:5173)
 npm run build          # type-check + production build (outputs to dist/)
-npm run preview        # preview the production build
+npm run preview        # preview the production build (no auto-open)
 npm run lint           # ESLint
 npm run typecheck      # tsc --noEmit
 npm run format         # Prettier (write)
@@ -109,7 +124,7 @@ For a full layer-by-layer tour, see [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE
 
 ## Deployment
 
-`npm run build` produces a fully static site in `dist/` that can be hosted for free on GitHub Pages, Cloudflare Pages, Netlify, Vercel, or any static host. No database is required. IGDB time-to-beat on a hosted static build needs your own tiny serverless proxy (the bundled Vite proxy only runs in `npm run dev` / `npm run preview`).
+`npm run build` produces a fully static site in `dist/` that can be hosted for free on GitHub Pages, Cloudflare Pages, Netlify, Vercel, or any static host. This repo deploys to GitHub Pages from `main` (enable **Settings → Pages → GitHub Actions**). No database is required. IGDB time-to-beat is not available on a static host unless you add your own proxy; local `npm start` includes the built-in proxy.
 
 ## Backup & data safety
 

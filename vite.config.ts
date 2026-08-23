@@ -1,7 +1,18 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { copyFileSync, existsSync } from 'node:fs';
+import { join } from 'node:path';
 import { defineConfig, type Plugin } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
+
+/** Public path. GitHub Pages sets BASE_PATH=/BackLogd/ during deploy. */
+function publicBase(): string {
+  const raw = process.env.BASE_PATH?.trim();
+  if (!raw || raw === '/') return '/';
+  return raw.endsWith('/') ? raw : `${raw}/`;
+}
+
+const base = publicBase();
 
 /**
  * Local, personal-use IGDB "time to beat" proxy.
@@ -108,8 +119,20 @@ function igdbProxyPlugin(): Plugin {
   };
 }
 
+/** GitHub Pages serves 404.html for unknown paths; copy index so the SPA can boot. */
+function spa404Plugin(): Plugin {
+  return {
+    name: 'backlogd-spa-404',
+    closeBundle() {
+      const index = join('dist', 'index.html');
+      if (existsSync(index)) copyFileSync(index, join('dist', '404.html'));
+    },
+  };
+}
+
 // https://vite.dev/config/
 export default defineConfig({
+  base,
   plugins: [
     react(),
     igdbProxyPlugin(),
@@ -124,8 +147,8 @@ export default defineConfig({
         theme_color: '#0b0d12',
         background_color: '#0b0d12',
         display: 'standalone',
-        start_url: '/',
-        scope: '/',
+        start_url: base,
+        scope: base,
         icons: [
           {
             src: 'icons/icon-192.png',
@@ -147,12 +170,13 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2}'],
-        navigateFallback: '/index.html',
+        navigateFallback: `${base}index.html`.replace(/\/{2,}/g, '/'),
       },
       devOptions: {
         enabled: false,
       },
     }),
+    spa404Plugin(),
   ],
   test: {
     globals: true,

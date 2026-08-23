@@ -10,6 +10,7 @@
   },
   "scripts": {
     "dev": "vite --host",
+    "start": "node scripts/start.mjs",
     "build": "tsc -b && vite build",
     "preview": "vite preview --host",
     "lint": "eslint .",
