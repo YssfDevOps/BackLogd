@@ -77,15 +77,33 @@ export function AddPage() {
       setFlash(`“${result.metadata.title}” is already in your library.`);
       return;
     }
+    // Enrich with full details (genres, runtime, seasons) so nothing needs to be
+    // entered by hand. Fall back to the search metadata if the details call fails
+    // (e.g. offline or rate-limited), keeping the add resilient.
+    let metadata = result.metadata;
+    try {
+      const full = await registry
+        .providerFor(result.mediaType)
+        .getDetails(result.providerId, result.mediaType);
+      metadata = {
+        ...result.metadata,
+        ...full,
+        genres: full.genres.length ? full.genres : result.metadata.genres,
+        posterUrl: full.posterUrl ?? result.metadata.posterUrl,
+        backdropUrl: full.backdropUrl ?? result.metadata.backdropUrl,
+      };
+    } catch {
+      // Keep the search-result metadata.
+    }
     const item = buildLibraryItem({
       mediaType: result.mediaType,
       provider: result.provider,
       providerId: result.providerId,
-      metadata: result.metadata,
+      metadata,
       trackingState,
     });
     await libraryRepository.add(item);
-    setFlash(`Added “${result.metadata.title}” to ${MEDIA_LABELS[result.mediaType]}.`);
+    setFlash(`Added “${metadata.title}” to ${MEDIA_LABELS[result.mediaType]}.`);
   };
 
   return (
@@ -321,13 +339,17 @@ function ManualAddForm({
           </div>
         </div>
         <div className="field">
-          <label htmlFor="m-genres">Genres (comma separated)</label>
+          <label htmlFor="m-genres">Genres (optional)</label>
           <input
             id="m-genres"
             value={form.genres}
             onChange={(e) => setForm({ ...form, genres: e.target.value })}
             placeholder="Drama, Comedy"
           />
+          <span className="hint">
+            Only needed for custom entries. Titles added from a provider search fill genres in
+            automatically.
+          </span>
         </div>
         <div className="field">
           <label htmlFor="m-poster">Poster image URL (optional)</label>
