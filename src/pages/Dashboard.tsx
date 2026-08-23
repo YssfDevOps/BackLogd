@@ -1,0 +1,213 @@
+import { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { MediaCard } from '../components/MediaCard';
+import { DetailPanel } from '../components/DetailPanel';
+import { useAllItems, useLibraryActions } from '../hooks/useLibrary';
+import { markUpdatesSeen, useUpdates } from '../hooks/useRefresh';
+import type { LibraryItem } from '../domain/types';
+import { MEDIA_LABELS } from '../domain/media';
+import { deriveTvStatus } from '../domain/tvStatus';
+import { formatDate } from '../utils/time';
+
+function Rail({
+  title,
+  items,
+  onOpen,
+  emptyHint,
+}: {
+  title: string;
+  items: LibraryItem[];
+  onOpen: (i: LibraryItem) => void;
+  emptyHint: string;
+}) {
+  if (items.length === 0) {
+    return (
+      <div className="section">
+        <div className="section-head">
+          <h2>{title}</h2>
+        </div>
+        <div className="notice">{emptyHint}</div>
+      </div>
+    );
+  }
+  return (
+    <div className="section">
+      <div className="section-head">
+        <h2>{title}</h2>
+      </div>
+      <div className="row">
+        {items.map((item) => (
+          <MediaCard key={item.localId} item={item} onOpen={onOpen} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function Dashboard() {
+  const items = useAllItems();
+  const updates = useUpdates(8);
+  const { update, remove, refresh, refreshingId, refreshError } = useLibraryActions();
+  const [selected, setSelected] = useState<LibraryItem | null>(null);
+
+  // Viewing the dashboard clears the "new updates" badge.
+  useEffect(() => {
+    if (updates && updates.some((u) => !u.seen)) {
+      markUpdatesSeen();
+    }
+  }, [updates]);
+
+  const data = useMemo(() => {
+    const all = items ?? [];
+    const byActivity = [...all].sort((a, b) => b.lastActivityAt.localeCompare(a.lastActivityAt));
+    const byAdded = [...all].sort((a, b) => b.addedAt.localeCompare(a.addedAt));
+    return {
+      counts: {
+        total: all.length,
+        tv: all.filter((i) => i.mediaType === 'tv').length,
+        movie: all.filter((i) => i.mediaType === 'movie').length,
+        game: all.filter((i) => i.mediaType === 'game').length,
+      },
+      continueWatching: all.filter(
+        (i) =>
+          (i.mediaType === 'tv' || i.mediaType === 'movie') &&
+          i.trackingState === 'active' &&
+          !deriveTvStatus(i).waiting,
+      ),
+      continuePlaying: all.filter((i) => i.mediaType === 'game' && i.trackingState === 'active'),
+      waitingForNext: all.filter((i) => deriveTvStatus(i).waiting),
+      favorites: all.filter((i) => i.favorite),
+      upcoming: all
+        .filter((i) => i.metadata.releaseState === 'upcoming')
+        .sort((a, b) => (a.metadata.releaseDate ?? '').localeCompare(b.metadata.releaseDate ?? '')),
+      recent: byAdded.slice(0, 12),
+      backlog: all.filter(
+        (i) => i.trackingState === 'planned' || i.game?.ownershipState === 'owned',
+      ).length,
+      byActivity,
+    };
+  }, [items]);
+
+  const current = selected
+    ? ((items ?? []).find((i) => i.localId === selected.localId) ?? null)
+    : null;
+
+  const isEmpty = (items?.length ?? 0) === 0;
+
+  return (
+    <div>
+      <div className="page-header">
+        <div>
+          <div className="page-title">Welcome back</div>
+          <div className="page-subtitle">What are you watching, playing, and waiting for next?</div>
+        </div>
+        <Link to="/add" className="btn primary">
+          ＋ Add something
+        </Link>
+      </div>
+
+      {items === undefined ? (
+        <div className="stat-grid">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <div key={i} className="skeleton" style={{ height: 84 }} />
+          ))}
+        </div>
+      ) : isEmpty ? (
+        <div className="empty">
+          <div className="emoji">🍿</div>
+          <h3>Your library is empty</h3>
+          <p>Add a TV show, movie, or game to start tracking your progress.</p>
+          <Link to="/add" className="btn primary" style={{ marginTop: 14 }}>
+            Add your first title
+          </Link>
+        </div>
+      ) : (
+        <>
+          <div className="stat-grid">
+            <div className="stat">
+              <div className="num">{data.counts.total}</div>
+              <div className="label">Total titles</div>
+            </div>
+            <Link to="/tv" className="stat">
+              <div className="num">{data.counts.tv}</div>
+              <div className="label">{MEDIA_LABELS.tv}</div>
+            </Link>
+            <Link to="/movies" className="stat">
+              <div className="num">{data.counts.movie}</div>
+              <div className="label">{MEDIA_LABELS.movie}</div>
+            </Link>
+            <Link to="/games" className="stat">
+              <div className="num">{data.counts.game}</div>
+              <div className="label">{MEDIA_LABELS.game}</div>
+            </Link>
+          </div>
+
+          {updates && updates.length > 0 && (
+            <div className="section">
+              <div className="section-head">
+                <h2>What's new</h2>
+              </div>
+              {updates.map((u) => (
+                <div className="update-item" key={u.id}>
+                  <span className="dot" aria-hidden />
+                  <span className="u-msg">{u.message}</span>
+                  <span className="u-time">{formatDate(u.createdAt)}</span>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {data.favorites.length > 0 ? (
+            <Rail title="Favorites" items={data.favorites} onOpen={setSelected} emptyHint="" />
+          ) : null}
+
+          <Rail
+            title="Continue watching"
+            items={data.continueWatching}
+            onOpen={setSelected}
+            emptyHint="Nothing in progress. Set a show or movie to “In progress” to see it here."
+          />
+          <Rail
+            title="Continue playing"
+            items={data.continuePlaying}
+            onOpen={setSelected}
+            emptyHint="No games in progress yet."
+          />
+          <Rail
+            title="Waiting for next episode / season"
+            items={data.waitingForNext}
+            onOpen={setSelected}
+            emptyHint="Shows you've caught up on will appear here while you wait for new episodes or seasons."
+          />
+          <Rail
+            title="Upcoming releases"
+            items={data.upcoming.slice(0, 12)}
+            onOpen={setSelected}
+            emptyHint="No upcoming titles tracked. Add unreleased movies or games to watch their release dates."
+          />
+          <Rail
+            title="Recently added"
+            items={data.recent}
+            onOpen={setSelected}
+            emptyHint="Nothing added yet."
+          />
+        </>
+      )}
+
+      {current && (
+        <DetailPanel
+          item={current}
+          onClose={() => setSelected(null)}
+          onChange={(changes) => update(current.localId, changes)}
+          onRemove={() => {
+            remove(current.localId);
+            setSelected(null);
+          }}
+          onRefresh={() => refresh(current)}
+          refreshing={refreshingId === current.localId}
+          refreshError={refreshError}
+        />
+      )}
+    </div>
+  );
+}
