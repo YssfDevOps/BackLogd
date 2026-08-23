@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useSettings } from '../context/SettingsContext';
+import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { libraryRepository } from '../db/repository';
 import { buildLibraryItem, MEDIA_LABELS, TRACKING_LABELS, TRACKING_STATES } from '../domain/media';
 import type { MediaType, TrackingState } from '../domain/types';
@@ -12,6 +13,7 @@ const TYPES: MediaType[] = ['tv', 'movie', 'game'];
 export function AddPage() {
   const [params, setParams] = useSearchParams();
   const { registry } = useSettings();
+  const online = useOnlineStatus();
   const initialType = (params.get('type') as MediaType) || 'movie';
   const [mediaType, setMediaType] = useState<MediaType>(
     TYPES.includes(initialType) ? initialType : 'movie',
@@ -146,7 +148,14 @@ export function AddPage() {
         </div>
       )}
 
-      {configured && (
+      {configured && !online && (
+        <div className="notice warn">
+          You're offline — {provider.name} search is unavailable. You can still add a custom entry
+          below.
+        </div>
+      )}
+
+      {configured && online && (
         <div className="section">
           <input
             placeholder={`Search ${provider.name} for ${MEDIA_LABELS[mediaType].toLowerCase()}…`}

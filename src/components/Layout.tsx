@@ -1,5 +1,6 @@
 import { NavLink, Outlet } from 'react-router-dom';
 import { useAutoRefresh, useUnseenUpdateCount } from '../hooks/useRefresh';
+import { useOnlineStatus } from '../hooks/useOnlineStatus';
 
 interface NavItem {
   to: string;
@@ -52,6 +53,7 @@ function Links({ items }: { items: NavItem[] }) {
 export function Layout() {
   useAutoRefresh();
   const unseen = useUnseenUpdateCount();
+  const online = useOnlineStatus();
   const primary = PRIMARY.map((item) => (item.to === '/' ? { ...item, badge: unseen } : item));
   return (
     <div className="app-shell">
@@ -69,6 +71,12 @@ export function Layout() {
         <div className="sidebar-footer">Local-first · Your data stays on this device.</div>
       </nav>
       <main className="content">
+        {!online && (
+          <div className="offline-banner" role="status">
+            ⚠ You're offline — your library still works. Search and metadata refresh need a
+            connection.
+          </div>
+        )}
         <Outlet />
       </main>
     </div>

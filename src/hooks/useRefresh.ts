@@ -25,6 +25,7 @@ export function useAutoRefresh(): void {
   const { settings, registry, loading } = useSettings();
   useEffect(() => {
     if (loading || startedAutoRefresh) return;
+    if (typeof navigator !== 'undefined' && !navigator.onLine) return;
     if (!registry.tmdb.isConfigured() && !registry.rawg.isConfigured()) return;
     startedAutoRefresh = true;
     refreshLibrary(libraryRepository, registry, { ttlHours: settings.refreshTtlHours }).catch(
