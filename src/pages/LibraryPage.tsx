@@ -24,9 +24,10 @@ import {
 } from '../domain/picker';
 import {
   GAME_PLAY_LABELS,
-  GAME_PLAY_STATES,
+  OWNED_PLAY_STATES,
   PLAY_MODE_LABELS,
   deriveGamePlayState,
+  deriveOwnership,
 } from '../domain/game';
 
 type SortKey = 'added' | 'activity' | 'title' | 'rating' | 'release' | 'hours';
@@ -72,6 +73,7 @@ export function LibraryPage({ mediaType }: { mediaType: MediaType }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<TrackingState | GamePlayState | 'all'>('all');
+  const [ownershipFilter, setOwnershipFilter] = useState<'all' | 'owned' | 'not-owned'>('all');
   const [playModeFilter, setPlayModeFilter] = useState<PlayMode | 'all'>('all');
   const [releaseFilter, setReleaseFilter] = useState<'all' | 'released' | 'upcoming'>('all');
   const [favOnly, setFavOnly] = useState(false);
@@ -83,10 +85,15 @@ export function LibraryPage({ mediaType }: { mediaType: MediaType }) {
   // Command palette (and deep links) open a title via ?open=<localId>.
   useEffect(() => {
     const open = params.get('open');
-    if (!open) return;
-    setSelectedId(open);
+    const shelf = params.get('shelf');
+    if (shelf === 'owned' || shelf === 'want') {
+      setOwnershipFilter(shelf === 'want' ? 'not-owned' : 'owned');
+    }
+    if (!open && !shelf) return;
+    if (open) setSelectedId(open);
     const next = new URLSearchParams(params);
     next.delete('open');
+    next.delete('shelf');
     setParams(next, { replace: true });
   }, [params, setParams]);
 
@@ -94,6 +101,9 @@ export function LibraryPage({ mediaType }: { mediaType: MediaType }) {
     let list = items ?? [];
     if (query.trim()) {
       list = list.filter((i) => matchesLibraryQuery(i, query));
+    }
+    if (mediaType === 'game' && ownershipFilter !== 'all') {
+      list = list.filter((i) => deriveOwnership(i) === ownershipFilter);
     }
     if (statusFilter !== 'all') {
       list =
@@ -122,12 +132,25 @@ export function LibraryPage({ mediaType }: { mediaType: MediaType }) {
     sort,
     mediaType,
     playModeFilter,
+    ownershipFilter,
   ]);
 
   const selected = selectedId
     ? ((items ?? []).find((i) => i.localId === selectedId) ?? null)
     : null;
   const total = items?.length ?? 0;
+  const ownedCount =
+    mediaType === 'game' ? (items ?? []).filter((i) => deriveOwnership(i) === 'owned').length : 0;
+  const wantedCount =
+    mediaType === 'game'
+      ? (items ?? []).filter((i) => deriveOwnership(i) === 'not-owned').length
+      : 0;
+  const gameStatusOptions =
+    ownershipFilter === 'owned'
+      ? OWNED_PLAY_STATES
+      : ownershipFilter === 'not-owned'
+        ? []
+        : (['wishlist', ...OWNED_PLAY_STATES] as GamePlayState[]);
 
   return (
     <div>
@@ -135,13 +158,58 @@ export function LibraryPage({ mediaType }: { mediaType: MediaType }) {
         <div>
           <div className="page-title">{MEDIA_LABELS[mediaType]}</div>
           <div className="page-subtitle">
-            {total} {total === 1 ? 'title' : 'titles'} in your library
+            {mediaType === 'game'
+              ? `${ownedCount} owned · ${wantedCount} to buy`
+              : `${total} ${total === 1 ? 'title' : 'titles'} in your library`}
           </div>
         </div>
         <Link to={`/add?type=${mediaType}`} className="btn primary">
           ＋ Add {mediaType === 'game' ? 'game' : mediaType === 'tv' ? 'show' : 'movie'}
         </Link>
       </div>
+
+      {mediaType === 'game' ? (
+        <div
+          className="segmented"
+          style={{ marginBottom: 14 }}
+          role="tablist"
+          aria-label="Game shelf"
+        >
+          <button
+            type="button"
+            className={ownershipFilter === 'all' ? 'active' : ''}
+            aria-pressed={ownershipFilter === 'all'}
+            onClick={() => {
+              setOwnershipFilter('all');
+              setStatusFilter('all');
+            }}
+          >
+            All ({total})
+          </button>
+          <button
+            type="button"
+            className={ownershipFilter === 'owned' ? 'active' : ''}
+            aria-pressed={ownershipFilter === 'owned'}
+            onClick={() => {
+              setOwnershipFilter('owned');
+              setStatusFilter('all');
+            }}
+          >
+            Owned ({ownedCount})
+          </button>
+          <button
+            type="button"
+            className={ownershipFilter === 'not-owned' ? 'active' : ''}
+            aria-pressed={ownershipFilter === 'not-owned'}
+            onClick={() => {
+              setOwnershipFilter('not-owned');
+              setStatusFilter('all');
+            }}
+          >
+            Want to buy ({wantedCount})
+          </button>
+        </div>
+      ) : null}
 
       <div className="toolbar">
         <input
@@ -151,24 +219,28 @@ export function LibraryPage({ mediaType }: { mediaType: MediaType }) {
           onChange={(e) => setQuery(e.target.value)}
           aria-label="Search library"
         />
-        <select
-          value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value as TrackingState | GamePlayState | 'all')}
-          aria-label="Filter by status"
-        >
-          <option value="all">All statuses</option>
-          {mediaType === 'game'
-            ? GAME_PLAY_STATES.map((s) => (
-                <option key={s} value={s}>
-                  {GAME_PLAY_LABELS[s]}
-                </option>
-              ))
-            : TRACKING_STATES.map((s) => (
-                <option key={s} value={s}>
-                  {TRACKING_LABELS[s]}
-                </option>
-              ))}
-        </select>
+        {!(mediaType === 'game' && ownershipFilter === 'not-owned') ? (
+          <select
+            value={statusFilter}
+            onChange={(e) =>
+              setStatusFilter(e.target.value as TrackingState | GamePlayState | 'all')
+            }
+            aria-label="Filter by status"
+          >
+            <option value="all">All statuses</option>
+            {mediaType === 'game'
+              ? gameStatusOptions.map((s) => (
+                  <option key={s} value={s}>
+                    {GAME_PLAY_LABELS[s]}
+                  </option>
+                ))
+              : TRACKING_STATES.map((s) => (
+                  <option key={s} value={s}>
+                    {TRACKING_LABELS[s]}
+                  </option>
+                ))}
+          </select>
+        ) : null}
         {mediaType === 'game' ? (
           <select
             value={playModeFilter}
@@ -248,8 +320,18 @@ export function LibraryPage({ mediaType }: { mediaType: MediaType }) {
       ) : filtered.length === 0 ? (
         <div className="empty">
           <div className="emoji">🔍</div>
-          <h3>No matches</h3>
-          <p>Try clearing filters or searching a different term.</p>
+          <h3>
+            {mediaType === 'game' && ownershipFilter === 'not-owned'
+              ? 'Nothing to buy yet'
+              : mediaType === 'game' && ownershipFilter === 'owned'
+                ? 'No owned games here'
+                : 'No matches'}
+          </h3>
+          <p>
+            {mediaType === 'game' && ownershipFilter !== 'all'
+              ? 'Add a game and mark it Owned or Want to buy.'
+              : 'Try clearing filters or searching a different term.'}
+          </p>
         </div>
       ) : (
         <div className="grid">

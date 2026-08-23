@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
   applyGamePlayState,
+  applyOwnership,
   communityBeatenPercent,
   deriveGamePlayState,
+  deriveOwnership,
   inferPlayMode,
+  isOwned,
   preferredPlatform,
 } from './game';
 import { buildLibraryItem } from './media';
@@ -58,6 +61,24 @@ describe('deriveGamePlayState / applyGamePlayState', () => {
     expect(wish.trackingState).toBe('planned');
     expect(wish.game?.ownershipState).toBe('not-owned');
     expect(wish.completedAt).toBeUndefined();
+  });
+
+  it('moves a title between owned and want-to-buy', () => {
+    const item = buildLibraryItem({
+      mediaType: 'game',
+      metadata: { title: 'Hades', genres: [], releaseState: 'released' },
+    });
+    expect(deriveOwnership(item)).toBe('owned');
+    expect(isOwned(item)).toBe(true);
+
+    const want = applyOwnership(item, 'not-owned');
+    expect(want.game?.playState).toBe('wishlist');
+    expect(want.game?.ownershipState).toBe('not-owned');
+    expect(deriveOwnership({ ...item, ...want, game: want.game })).toBe('not-owned');
+
+    const ownedAgain = applyOwnership({ ...item, ...want, game: want.game }, 'owned');
+    expect(ownedAgain.game?.playState).toBe('backlog');
+    expect(ownedAgain.game?.ownershipState).toBe('owned');
   });
 });
 

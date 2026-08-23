@@ -82,6 +82,8 @@ describe('computeStats', () => {
     expect(s.byGamePlay.beaten).toBe(1);
     expect(s.byGamePlay.completionist).toBe(1);
     expect(s.gamesBeaten).toBe(2);
+    expect(s.gamesOwned).toBe(3);
+    expect(s.gamesWanted).toBe(1);
   });
 
   it('groups completions into the trailing six months', () => {
