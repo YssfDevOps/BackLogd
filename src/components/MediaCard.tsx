@@ -1,0 +1,52 @@
+import type { LibraryItem } from '../domain/types';
+import { TRACKING_LABELS } from '../domain/media';
+import { releaseYear } from '../utils/time';
+
+const TYPE_EMOJI: Record<LibraryItem['mediaType'], string> = {
+  tv: '📺',
+  movie: '🎬',
+  game: '🎮',
+};
+
+interface Props {
+  item: LibraryItem;
+  onOpen: (item: LibraryItem) => void;
+}
+
+export function MediaCard({ item, onOpen }: Props) {
+  const { metadata } = item;
+  const year = releaseYear(metadata.releaseDate);
+  return (
+    <div
+      className="card"
+      role="button"
+      tabIndex={0}
+      aria-label={`Open ${metadata.title}`}
+      onClick={() => onOpen(item)}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          onOpen(item);
+        }
+      }}
+    >
+      <div
+        className="poster"
+        style={metadata.posterUrl ? { backgroundImage: `url(${metadata.posterUrl})` } : undefined}
+      >
+        {!metadata.posterUrl && <span className="fallback">{TYPE_EMOJI[item.mediaType]}</span>}
+        {metadata.releaseState === 'upcoming' && <span className="badge upcoming">Upcoming</span>}
+        {item.favorite && <span className="fav">★</span>}
+      </div>
+      <div className="card-body">
+        <div className="card-title">{metadata.title}</div>
+        <div className="card-meta">
+          {year && <span>{year}</span>}
+          <span className={`status-pill ${item.trackingState}`}>
+            {TRACKING_LABELS[item.trackingState]}
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+}

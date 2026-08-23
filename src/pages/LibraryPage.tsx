@@ -1,0 +1,169 @@
+import { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { MediaCard } from '../components/MediaCard';
+import { DetailPanel } from '../components/DetailPanel';
+import { useItemsByType, useLibraryActions } from '../hooks/useLibrary';
+import type { LibraryItem, MediaType, TrackingState } from '../domain/types';
+import { MEDIA_LABELS, TRACKING_LABELS, TRACKING_STATES } from '../domain/media';
+
+type SortKey = 'added' | 'activity' | 'title' | 'rating' | 'release';
+
+const SORTS: { key: SortKey; label: string }[] = [
+  { key: 'added', label: 'Date added' },
+  { key: 'activity', label: 'Last activity' },
+  { key: 'title', label: 'Title (A–Z)' },
+  { key: 'rating', label: 'Rating' },
+  { key: 'release', label: 'Release date' },
+];
+
+function sortItems(items: LibraryItem[], key: SortKey): LibraryItem[] {
+  const copy = [...items];
+  switch (key) {
+    case 'title':
+      return copy.sort((a, b) => a.metadata.title.localeCompare(b.metadata.title));
+    case 'rating':
+      return copy.sort((a, b) => (b.personalRating ?? -1) - (a.personalRating ?? -1));
+    case 'release':
+      return copy.sort((a, b) =>
+        (b.metadata.releaseDate ?? '').localeCompare(a.metadata.releaseDate ?? ''),
+      );
+    case 'activity':
+      return copy.sort((a, b) => b.lastActivityAt.localeCompare(a.lastActivityAt));
+    case 'added':
+    default:
+      return copy.sort((a, b) => b.addedAt.localeCompare(a.addedAt));
+  }
+}
+
+export function LibraryPage({ mediaType }: { mediaType: MediaType }) {
+  const items = useItemsByType(mediaType);
+  const { update, remove, refresh, refreshingId, refreshError } = useLibraryActions();
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [query, setQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState<TrackingState | 'all'>('all');
+  const [releaseFilter, setReleaseFilter] = useState<'all' | 'released' | 'upcoming'>('all');
+  const [sort, setSort] = useState<SortKey>('added');
+
+  const filtered = useMemo(() => {
+    let list = items ?? [];
+    if (query.trim()) {
+      const q = query.toLowerCase();
+      list = list.filter(
+        (i) =>
+          i.metadata.title.toLowerCase().includes(q) ||
+          i.tags.some((t) => t.toLowerCase().includes(q)),
+      );
+    }
+    if (statusFilter !== 'all') list = list.filter((i) => i.trackingState === statusFilter);
+    if (releaseFilter !== 'all')
+      list = list.filter((i) => i.metadata.releaseState === releaseFilter);
+    return sortItems(list, sort);
+  }, [items, query, statusFilter, releaseFilter, sort]);
+
+  const selected = selectedId
+    ? ((items ?? []).find((i) => i.localId === selectedId) ?? null)
+    : null;
+  const total = items?.length ?? 0;
+
+  return (
+    <div>
+      <div className="page-header">
+        <div>
+          <div className="page-title">{MEDIA_LABELS[mediaType]}</div>
+          <div className="page-subtitle">
+            {total} {total === 1 ? 'title' : 'titles'} in your library
+          </div>
+        </div>
+        <Link to={`/add?type=${mediaType}`} className="btn primary">
+          ＋ Add {mediaType === 'game' ? 'game' : mediaType === 'tv' ? 'show' : 'movie'}
+        </Link>
+      </div>
+
+      <div className="toolbar">
+        <input
+          className="search"
+          placeholder={`Search your ${MEDIA_LABELS[mediaType].toLowerCase()}…`}
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          aria-label="Search library"
+        />
+        <select
+          value={statusFilter}
+          onChange={(e) => setStatusFilter(e.target.value as TrackingState | 'all')}
+          aria-label="Filter by status"
+        >
+          <option value="all">All statuses</option>
+          {TRACKING_STATES.map((s) => (
+            <option key={s} value={s}>
+              {TRACKING_LABELS[s]}
+            </option>
+          ))}
+        </select>
+        <select
+          value={releaseFilter}
+          onChange={(e) => setReleaseFilter(e.target.value as typeof releaseFilter)}
+          aria-label="Filter by release"
+        >
+          <option value="all">Released & upcoming</option>
+          <option value="released">Released</option>
+          <option value="upcoming">Upcoming</option>
+        </select>
+        <select
+          value={sort}
+          onChange={(e) => setSort(e.target.value as SortKey)}
+          aria-label="Sort by"
+        >
+          {SORTS.map((s) => (
+            <option key={s.key} value={s.key}>
+              Sort: {s.label}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      {items === undefined ? (
+        <div className="grid">
+          {Array.from({ length: 8 }).map((_, i) => (
+            <div key={i} className="skeleton" style={{ aspectRatio: '2 / 3' }} />
+          ))}
+        </div>
+      ) : total === 0 ? (
+        <div className="empty">
+          <div className="emoji">🎞️</div>
+          <h3>No {MEDIA_LABELS[mediaType].toLowerCase()} yet</h3>
+          <p>Search a provider or add a custom entry to get started.</p>
+          <Link to={`/add?type=${mediaType}`} className="btn primary" style={{ marginTop: 14 }}>
+            Add {MEDIA_LABELS[mediaType].toLowerCase()}
+          </Link>
+        </div>
+      ) : filtered.length === 0 ? (
+        <div className="empty">
+          <div className="emoji">🔍</div>
+          <h3>No matches</h3>
+          <p>Try clearing filters or searching a different term.</p>
+        </div>
+      ) : (
+        <div className="grid">
+          {filtered.map((item) => (
+            <MediaCard key={item.localId} item={item} onOpen={(i) => setSelectedId(i.localId)} />
+          ))}
+        </div>
+      )}
+
+      {selected && (
+        <DetailPanel
+          item={selected}
+          onClose={() => setSelectedId(null)}
+          onChange={(changes) => update(selected.localId, changes)}
+          onRemove={() => {
+            remove(selected.localId);
+            setSelectedId(null);
+          }}
+          onRefresh={() => refresh(selected)}
+          refreshing={refreshingId === selected.localId}
+          refreshError={refreshError}
+        />
+      )}
+    </div>
+  );
+}
