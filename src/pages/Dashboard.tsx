@@ -6,6 +6,7 @@ import { useAllItems, useLibraryActions } from '../hooks/useLibrary';
 import { markUpdatesSeen, useUpdates } from '../hooks/useRefresh';
 import type { LibraryItem } from '../domain/types';
 import { MEDIA_LABELS } from '../domain/media';
+import { deriveGamePlayState, deriveOwnership } from '../domain/game';
 import { deriveTvStatus } from '../domain/tvStatus';
 import { formatDate } from '../utils/time';
 
@@ -74,7 +75,11 @@ export function Dashboard() {
           i.trackingState === 'active' &&
           !deriveTvStatus(i).waiting,
       ),
-      continuePlaying: all.filter((i) => i.mediaType === 'game' && i.trackingState === 'active'),
+      continuePlaying: all.filter(
+        (i) => i.mediaType === 'game' && deriveGamePlayState(i) === 'playing',
+      ),
+      wantToBuy: all.filter((i) => i.mediaType === 'game' && deriveOwnership(i) === 'not-owned'),
+      ownedGames: all.filter((i) => i.mediaType === 'game' && deriveOwnership(i) === 'owned'),
       waitingForNext: all.filter((i) => deriveTvStatus(i).waiting),
       favorites: all.filter((i) => i.favorite),
       upcoming: all
@@ -140,6 +145,18 @@ export function Dashboard() {
               <div className="num">{data.counts.game}</div>
               <div className="label">{MEDIA_LABELS.game}</div>
             </Link>
+            {data.counts.game > 0 ? (
+              <>
+                <Link to="/games?shelf=owned" className="stat">
+                  <div className="num">{data.ownedGames.length}</div>
+                  <div className="label">Owned games</div>
+                </Link>
+                <Link to="/games?shelf=want" className="stat">
+                  <div className="num">{data.wantToBuy.length}</div>
+                  <div className="label">Want to buy</div>
+                </Link>
+              </>
+            ) : null}
           </div>
 
           {updates && updates.length > 0 && (
@@ -171,7 +188,13 @@ export function Dashboard() {
             title="Continue playing"
             items={data.continuePlaying}
             onOpen={setSelected}
-            emptyHint="No games in progress yet."
+            emptyHint="No games in progress. Set a game to “Playing now” to see it here."
+          />
+          <Rail
+            title="Want to buy"
+            items={data.wantToBuy}
+            onOpen={setSelected}
+            emptyHint="Mark a game as “Want to buy” to keep a shopping list."
           />
           <Rail
             title="Waiting for next episode / season"

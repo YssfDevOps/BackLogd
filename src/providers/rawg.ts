@@ -1,4 +1,5 @@
 import type { MediaType, ProviderMetadata } from '../domain/types';
+import { inferPlayMode } from '../domain/game';
 import { ProviderError, type MetadataProvider, type ProviderSearchResult } from './types';
 
 const API_BASE = 'https://api.rawg.io/api';
@@ -10,8 +11,24 @@ interface RawgGame {
   tba?: boolean;
   background_image?: string | null;
   description_raw?: string;
+  website?: string | null;
+  metacritic?: number | null;
+  playtime?: number;
+  esrb_rating?: { name: string } | null;
   genres?: { name: string }[];
+  tags?: { name: string; slug?: string }[];
   platforms?: { platform: { name: string } }[];
+  developers?: { name: string }[];
+  publishers?: { name: string }[];
+  stores?: { url?: string; store?: { name: string } }[];
+  added_by_status?: {
+    yet?: number;
+    owned?: number;
+    beaten?: number;
+    toplay?: number;
+    dropped?: number;
+    playing?: number;
+  };
 }
 
 /** RAWG provider for video-game metadata. */
@@ -54,15 +71,30 @@ export class RawgProvider implements MetadataProvider {
       : game.tba
         ? false
         : undefined;
+    const gameplayTags = (game.tags ?? []).map((t) => t.name).filter(Boolean);
+    const genres = game.genres?.map((g) => g.name) ?? [];
+    const platforms = game.platforms?.map((p) => p.platform.name) ?? [];
     return {
       title: game.name,
       overview: game.description_raw,
       posterUrl: game.background_image ?? undefined,
       backdropUrl: game.background_image ?? undefined,
-      genres: game.genres?.map((g) => g.name) ?? [],
+      genres,
       releaseDate: game.released ?? undefined,
       releaseState: released === undefined ? 'unknown' : released ? 'released' : 'upcoming',
-      platforms: game.platforms?.map((p) => p.platform.name),
+      platforms,
+      gameplayTags,
+      suggestedPlayMode: inferPlayMode([...gameplayTags, ...genres]),
+      developers: game.developers?.map((d) => d.name),
+      publishers: game.publishers?.map((p) => p.name),
+      websiteUrl: game.website || undefined,
+      metacritic: game.metacritic ?? undefined,
+      esrbRating: game.esrb_rating?.name,
+      communityPlaytimeHours: game.playtime && game.playtime > 0 ? game.playtime : undefined,
+      storeLinks: (game.stores ?? [])
+        .filter((s) => s.store?.name)
+        .map((s) => ({ name: s.store!.name, url: s.url })),
+      communityStatusCounts: game.added_by_status,
     };
   }
 

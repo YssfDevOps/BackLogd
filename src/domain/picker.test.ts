@@ -3,6 +3,7 @@ import {
   backlogCandidates,
   compareByEstimatedHours,
   estimatedHours,
+  hoursProgressPercent,
   matchesDurationBucket,
   pickFromBacklog,
 } from './picker';
@@ -31,6 +32,24 @@ describe('estimatedHours', () => {
     expect(estimatedHours(game('G', { manualHours: 30 }))).toBe(30);
     expect(estimatedHours(movie('M', 120))).toBe(2);
     expect(estimatedHours(movie('No runtime'))).toBeUndefined();
+  });
+
+  it('falls back to RAWG community playtime when no manual/IGDB estimate exists', () => {
+    const item = buildLibraryItem({
+      mediaType: 'game',
+      metadata: { title: 'G', genres: [], releaseState: 'released', communityPlaytimeHours: 22 },
+    });
+    expect(estimatedHours(item)).toBe(22);
+  });
+});
+
+describe('hoursProgressPercent', () => {
+  it('caps hours played against the estimate at 100%', () => {
+    const item = game('G', { manualHours: 20 });
+    item.game!.hoursPlayed = 10;
+    expect(hoursProgressPercent(item)).toBe(50);
+    item.game!.hoursPlayed = 40;
+    expect(hoursProgressPercent(item)).toBe(100);
   });
 });
 
