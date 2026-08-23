@@ -732,6 +732,59 @@ textarea {
   margin: 20px 0;
 }
 
+/* ---------- Episode list ---------- */
+.episode-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 320px;
+  overflow-y: auto;
+}
+.episode-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  text-align: left;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-2);
+  color: var(--text-1);
+  transition:
+    border-color 0.15s ease,
+    background 0.15s ease;
+}
+.episode-row:hover {
+  background: var(--surface-strong);
+  border-color: var(--border-strong);
+}
+.episode-row.current {
+  border-color: rgba(110, 168, 254, 0.5);
+  background: rgba(110, 168, 254, 0.1);
+  color: var(--text-0);
+}
+.episode-row .ep-num {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--accent);
+  flex: 0 0 auto;
+  width: 34px;
+}
+.episode-row .ep-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 13.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.episode-row .ep-date {
+  flex: 0 0 auto;
+  font-size: 12px;
+  color: var(--text-3);
+}
+
 /* ---------- Search results ---------- */
 .result {
   display: flex;

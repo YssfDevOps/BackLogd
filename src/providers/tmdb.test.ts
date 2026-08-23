@@ -83,6 +83,33 @@ describe('TmdbProvider genre resolution', () => {
     expect(details.runtimeMinutes).toBe(164);
   });
 
+  it('fetches a season episode list with numbers, titles, and air dates', async () => {
+    stubFetch([
+      [
+        '/tv/1/season/2',
+        {
+          episodes: [
+            { season_number: 2, episode_number: 1, name: 'Good News', air_date: '2025-01-17' },
+            {
+              season_number: 2,
+              episode_number: 2,
+              name: 'Goodbye, Mrs. Selvig',
+              air_date: '2025-01-24',
+            },
+            { season_number: 2, episode_number: null, name: 'ignored (no number)' },
+          ],
+        },
+      ],
+    ]);
+
+    const provider = new TmdbProvider('test-key');
+    const episodes = await provider.getSeasonEpisodes('1', 2);
+
+    expect(episodes).toHaveLength(2);
+    expect(episodes[0]).toMatchObject({ seasonNumber: 2, episodeNumber: 1, name: 'Good News' });
+    expect(episodes[1].name).toBe('Goodbye, Mrs. Selvig');
+  });
+
   it('does not fail the search when the genre list request errors', async () => {
     stubFetch([
       ['/genre/movie/list', {}, 500],

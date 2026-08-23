@@ -49,6 +49,7 @@ export interface ProviderMetadata {
   nextEpisodeAirDate?: string;
   nextEpisodeSeason?: number;
   nextEpisodeNumber?: number;
+  nextEpisodeName?: string;
   /** The earliest season number beyond the last aired one, if announced. */
   nextSeasonNumber?: number;
   /** Air date of that next season, when known (null/undefined ⇒ TBA). */

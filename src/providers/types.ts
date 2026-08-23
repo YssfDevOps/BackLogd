@@ -8,6 +8,15 @@ export interface ProviderSearchResult {
   metadata: ProviderMetadata;
 }
 
+/** A single TV episode's provider metadata. */
+export interface EpisodeInfo {
+  seasonNumber: number;
+  episodeNumber: number;
+  name: string;
+  airDate?: string;
+  overview?: string;
+}
+
 export class ProviderError extends Error {
   constructor(
     message: string,

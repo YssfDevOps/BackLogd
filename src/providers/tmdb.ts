@@ -1,5 +1,10 @@
 import type { MediaType, ProviderMetadata } from '../domain/types';
-import { ProviderError, type MetadataProvider, type ProviderSearchResult } from './types';
+import {
+  ProviderError,
+  type EpisodeInfo,
+  type MetadataProvider,
+  type ProviderSearchResult,
+} from './types';
 
 const API_BASE = 'https://api.themoviedb.org/3';
 const IMAGE_BASE = 'https://image.tmdb.org/t/p';
@@ -33,6 +38,8 @@ interface TmdbEpisode {
   season_number?: number;
   episode_number?: number;
   air_date?: string | null;
+  name?: string;
+  overview?: string;
 }
 
 type TmdbGenreKind = 'movie' | 'tv';
@@ -152,6 +159,7 @@ export class TmdbProvider implements MetadataProvider {
       nextEpisodeAirDate: nextAired?.air_date ?? undefined,
       nextEpisodeSeason: nextAired?.season_number,
       nextEpisodeNumber: nextAired?.episode_number,
+      nextEpisodeName: nextAired?.name,
       nextSeasonNumber: futureSeason?.season_number,
       nextSeasonAirDate: futureSeason?.air_date ?? undefined,
     };
@@ -183,5 +191,24 @@ export class TmdbProvider implements MetadataProvider {
     const url = this.authenticatedUrl(path, {});
     const item = await this.request<TmdbSearchItem>(url);
     return this.toMetadata(item, mediaType);
+  }
+
+  /** Fetches the episode list (numbers, titles, air dates) for one TV season. */
+  async getSeasonEpisodes(
+    tvId: string,
+    seasonNumber: number,
+    signal?: AbortSignal,
+  ): Promise<EpisodeInfo[]> {
+    const url = this.authenticatedUrl(`/tv/${tvId}/season/${seasonNumber}`, {});
+    const data = await this.request<{ episodes?: TmdbEpisode[] }>(url, signal);
+    return (data.episodes ?? [])
+      .filter((e) => typeof e.episode_number === 'number')
+      .map((e) => ({
+        seasonNumber: e.season_number ?? seasonNumber,
+        episodeNumber: e.episode_number as number,
+        name: e.name ?? `Episode ${e.episode_number}`,
+        airDate: e.air_date ?? undefined,
+        overview: e.overview,
+      }));
   }
 }

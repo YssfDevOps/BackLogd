@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { LibraryItem, TrackingState } from '../domain/types';
+import { useSettings } from '../context/SettingsContext';
+import type { EpisodeInfo } from '../providers/types';
 import { TRACKING_LABELS, TRACKING_STATES } from '../domain/media';
 import {
   advanceEpisode,
@@ -32,10 +34,39 @@ export function DetailPanel({
   refreshing,
   refreshError,
 }: Props) {
+  const { registry } = useSettings();
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [positionText, setPositionText] = useState(
     formatPosition(item.progress?.positionSeconds).replace('--:--', ''),
   );
+  const [episodeSeason, setEpisodeSeason] = useState<number>(item.progress?.seasonNumber ?? 1);
+  const [episodes, setEpisodes] = useState<EpisodeInfo[] | null>(null);
+  const [episodesLoading, setEpisodesLoading] = useState(false);
+
+  const isTmdbTv = item.mediaType === 'tv' && item.provider === 'tmdb' && Boolean(item.providerId);
+
+  useEffect(() => {
+    if (!isTmdbTv || !registry.tmdb.isConfigured()) {
+      setEpisodes(null);
+      return;
+    }
+    let active = true;
+    setEpisodesLoading(true);
+    registry.tmdb
+      .getSeasonEpisodes(item.providerId!, episodeSeason)
+      .then((eps) => {
+        if (active) setEpisodes(eps);
+      })
+      .catch(() => {
+        if (active) setEpisodes(null);
+      })
+      .finally(() => {
+        if (active) setEpisodesLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [isTmdbTv, item.providerId, episodeSeason, registry]);
 
   useEffect(() => {
     const onEsc = (e: KeyboardEvent) => {
@@ -60,6 +91,32 @@ export function DetailPanel({
     if (!item.game) return;
     onChange({ game: { ...item.game, ...patch } });
   };
+
+  const episodeTitleFor = (season?: number, ep?: number): string | undefined =>
+    episodes?.find((e) => e.seasonNumber === season && e.episodeNumber === ep)?.name;
+
+  const handleNextEpisode = () => {
+    const changes = advanceEpisode(item);
+    const title = episodeTitleFor(changes.progress?.seasonNumber, changes.progress?.episodeNumber);
+    onChange({ ...changes, progress: { ...changes.progress, episodeTitle: title } });
+  };
+
+  const setToEpisode = (ep: EpisodeInfo) => {
+    onChange({
+      trackingState: item.trackingState === 'completed' ? 'completed' : 'active',
+      startedAt: item.startedAt ?? new Date().toISOString(),
+      progress: {
+        ...item.progress,
+        seasonNumber: ep.seasonNumber,
+        episodeNumber: ep.episodeNumber,
+        episodeTitle: ep.name,
+        positionSeconds: 0,
+      },
+    });
+  };
+
+  const seasonCount = Math.max(1, metadata.totalSeasons ?? item.progress?.seasonNumber ?? 1);
+  const seasonOptions = Array.from({ length: seasonCount }, (_, i) => i + 1);
 
   const estimate = item.game?.lengthEstimate;
   const lengthLine = estimate
@@ -206,7 +263,7 @@ export function DetailPanel({
             <div className="panel-actions" style={{ marginTop: 0, marginBottom: 4 }}>
               {item.mediaType === 'tv' && (
                 <>
-                  <button className="btn sm" onClick={() => onChange(advanceEpisode(item))}>
+                  <button className="btn sm" onClick={handleNextEpisode}>
                     ▸ Next episode
                   </button>
                   <button className="btn sm" onClick={() => onChange(advanceSeason(item))}>
@@ -223,6 +280,57 @@ export function DetailPanel({
                 <button className="btn sm" onClick={() => onChange(markComplete(item))}>
                   ✓ Mark {item.mediaType === 'tv' ? 'series' : 'movie'} complete
                 </button>
+              )}
+            </div>
+          )}
+
+          {isTmdbTv && (
+            <div className="section" style={{ marginTop: 12, marginBottom: 4 }}>
+              <div className="section-head">
+                <h2 style={{ fontSize: 16 }}>Episodes</h2>
+                <select
+                  value={episodeSeason}
+                  onChange={(e) => setEpisodeSeason(Number(e.target.value))}
+                  style={{ width: 'auto' }}
+                  aria-label="Season"
+                >
+                  {seasonOptions.map((n) => (
+                    <option key={n} value={n}>
+                      Season {n}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              {item.progress?.episodeTitle && (
+                <div className="notice" style={{ marginBottom: 12 }}>
+                  ▶ Now on S{item.progress.seasonNumber} · E{item.progress.episodeNumber} — “
+                  {item.progress.episodeTitle}”
+                </div>
+              )}
+              {episodesLoading ? (
+                <div className="skeleton" style={{ height: 140 }} />
+              ) : episodes && episodes.length > 0 ? (
+                <div className="episode-list">
+                  {episodes.map((ep) => {
+                    const current =
+                      item.progress?.seasonNumber === ep.seasonNumber &&
+                      item.progress?.episodeNumber === ep.episodeNumber;
+                    return (
+                      <button
+                        key={ep.episodeNumber}
+                        className={`episode-row ${current ? 'current' : ''}`}
+                        onClick={() => setToEpisode(ep)}
+                        title="Set as current episode"
+                      >
+                        <span className="ep-num">E{ep.episodeNumber}</span>
+                        <span className="ep-name">{ep.name}</span>
+                        <span className="ep-date">{ep.airDate ? formatDate(ep.airDate) : ''}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="notice">No episode data available for this season.</div>
               )}
             </div>
           )}
