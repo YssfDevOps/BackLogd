@@ -1,10 +1,15 @@
-import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { MediaCard } from '../components/MediaCard';
 import { DetailPanel } from '../components/DetailPanel';
 import { useItemsByType, useLibraryActions } from '../hooks/useLibrary';
 import type { LibraryItem, MediaType, TrackingState } from '../domain/types';
-import { MEDIA_LABELS, TRACKING_LABELS, TRACKING_STATES } from '../domain/media';
+import {
+  MEDIA_LABELS,
+  TRACKING_LABELS,
+  TRACKING_STATES,
+  matchesLibraryQuery,
+} from '../domain/media';
 
 type SortKey = 'added' | 'activity' | 'title' | 'rating' | 'release';
 
@@ -38,6 +43,7 @@ function sortItems(items: LibraryItem[], key: SortKey): LibraryItem[] {
 export function LibraryPage({ mediaType }: { mediaType: MediaType }) {
   const items = useItemsByType(mediaType);
   const { update, remove, refresh, refreshingId, refreshError } = useLibraryActions();
+  const [params, setParams] = useSearchParams();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<TrackingState | 'all'>('all');
@@ -45,15 +51,20 @@ export function LibraryPage({ mediaType }: { mediaType: MediaType }) {
   const [favOnly, setFavOnly] = useState(false);
   const [sort, setSort] = useState<SortKey>('added');
 
+  // Command palette (and deep links) open a title via ?open=<localId>.
+  useEffect(() => {
+    const open = params.get('open');
+    if (!open) return;
+    setSelectedId(open);
+    const next = new URLSearchParams(params);
+    next.delete('open');
+    setParams(next, { replace: true });
+  }, [params, setParams]);
+
   const filtered = useMemo(() => {
     let list = items ?? [];
     if (query.trim()) {
-      const q = query.toLowerCase();
-      list = list.filter(
-        (i) =>
-          i.metadata.title.toLowerCase().includes(q) ||
-          i.tags.some((t) => t.toLowerCase().includes(q)),
-      );
+      list = list.filter((i) => matchesLibraryQuery(i, query));
     }
     if (statusFilter !== 'all') list = list.filter((i) => i.trackingState === statusFilter);
     if (releaseFilter !== 'all')
