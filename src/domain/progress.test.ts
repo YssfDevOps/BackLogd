@@ -5,6 +5,7 @@ import {
   markComplete,
   moviePercent,
   saveWatchPosition,
+  setTrackingState,
 } from './progress';
 import { buildLibraryItem } from './media';
 import type { LibraryItem } from './types';
@@ -59,6 +60,29 @@ describe('progress helpers', () => {
 
     const negative = saveWatchPosition(tvItem(), -5);
     expect(negative.progress?.positionSeconds).toBe(0);
+  });
+
+  it('setTrackingState stamps a completion date when completing (for stats)', () => {
+    const changes = setTrackingState(tvItem(), 'completed');
+    expect(changes.trackingState).toBe('completed');
+    expect(changes.completedAt).toBeTruthy();
+    expect(changes.startedAt).toBeTruthy();
+  });
+
+  it('setTrackingState clears the completion date when reverting to planned', () => {
+    const item = tvItem();
+    item.completedAt = '2026-01-01T00:00:00Z';
+    const changes = setTrackingState(item, 'planned');
+    expect(changes.trackingState).toBe('planned');
+    expect(changes.completedAt).toBeUndefined();
+  });
+
+  it('setTrackingState sets startedAt for active/paused without a completion date', () => {
+    const active = setTrackingState(tvItem(), 'active');
+    expect(active.startedAt).toBeTruthy();
+    expect(active.completedAt).toBeUndefined();
+    const dropped = setTrackingState(tvItem(), 'dropped');
+    expect(dropped).toEqual({ trackingState: 'dropped' });
   });
 
   it('moviePercent computes progress from position and runtime', () => {

@@ -8,6 +8,7 @@ import {
   markComplete,
   moviePercent,
   saveWatchPosition,
+  setTrackingState,
 } from '../domain/progress';
 import { deriveTvStatus } from '../domain/tvStatus';
 import { formatDate, formatHours, formatPosition, parsePosition, releaseYear } from '../utils/time';
@@ -131,7 +132,7 @@ export function DetailPanel({
             <select
               id="tracking"
               value={item.trackingState}
-              onChange={(e) => onChange({ trackingState: e.target.value as TrackingState })}
+              onChange={(e) => onChange(setTrackingState(item, e.target.value as TrackingState))}
             >
               {TRACKING_STATES.map((s) => (
                 <option key={s} value={s}>

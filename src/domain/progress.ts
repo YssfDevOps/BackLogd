@@ -1,4 +1,4 @@
-import type { LibraryItem } from './types';
+import type { LibraryItem, TrackingState } from './types';
 
 /**
  * Pure helpers that compute the user-owned changes for common progress actions.
@@ -48,7 +48,34 @@ export function markComplete(item: LibraryItem): Partial<LibraryItem> {
   return {
     trackingState: 'completed',
     completedAt: item.completedAt ?? nowIso(),
+    startedAt: item.startedAt ?? nowIso(),
   };
+}
+
+/**
+ * Applies a tracking-state change with the right timestamp side effects, so
+ * things like completion dates (used by statistics) stay consistent no matter
+ * how the state was changed (dropdown, quick action, etc.).
+ */
+export function setTrackingState(item: LibraryItem, state: TrackingState): Partial<LibraryItem> {
+  const now = nowIso();
+  switch (state) {
+    case 'completed':
+      return {
+        trackingState: 'completed',
+        completedAt: item.completedAt ?? now,
+        startedAt: item.startedAt ?? now,
+      };
+    case 'active':
+    case 'paused':
+      return { trackingState: state, startedAt: item.startedAt ?? now };
+    case 'planned':
+      // Reverting to planned clears the completion date.
+      return { trackingState: 'planned', completedAt: undefined };
+    case 'dropped':
+    default:
+      return { trackingState: state };
+  }
 }
 
 /** Save a playback position (seconds) and move a planned item into progress. */
