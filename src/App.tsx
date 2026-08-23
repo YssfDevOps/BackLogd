@@ -6,6 +6,8 @@ import { Dashboard } from './pages/Dashboard';
 import { LibraryPage } from './pages/LibraryPage';
 import { AddPage } from './pages/AddPage';
 import { UpcomingPage } from './pages/UpcomingPage';
+import { StatsPage } from './pages/StatsPage';
+import { SurprisePage } from './pages/SurprisePage';
 import { SettingsPage } from './pages/SettingsPage';
 
 const router = createBrowserRouter([
@@ -19,6 +21,8 @@ const router = createBrowserRouter([
       { path: 'games', element: <LibraryPage mediaType="game" /> },
       { path: 'upcoming', element: <UpcomingPage /> },
       { path: 'add', element: <AddPage /> },
+      { path: 'stats', element: <StatsPage /> },
+      { path: 'surprise', element: <SurprisePage /> },
       { path: 'settings', element: <SettingsPage /> },
     ],
   },
