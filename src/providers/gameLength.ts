@@ -26,7 +26,9 @@ export class IgdbProxyGameLengthProvider implements GameLengthProvider {
 
   async getEstimate(title: string, signal?: AbortSignal): Promise<GameLengthEstimate | null> {
     if (!this.isConfigured()) return null;
-    const url = new URL(this.proxyUrl!);
+    // Supports both absolute proxy URLs and the same-origin local endpoint.
+    const base = typeof window !== 'undefined' ? window.location.origin : 'http://localhost';
+    const url = new URL(this.proxyUrl!, base);
     url.searchParams.set('title', title);
     let res: Response;
     try {
@@ -36,6 +38,14 @@ export class IgdbProxyGameLengthProvider implements GameLengthProvider {
     }
     if (!res.ok) throw new ProviderError(`Game-length proxy error (${res.status}).`, 'unknown');
     const data = (await res.json()) as ProxyResponse;
+    // No data for this title (unreleased, obscure, or not in IGDB).
+    if (
+      data.fastSeconds === undefined &&
+      data.normalSeconds === undefined &&
+      data.completionistSeconds === undefined
+    ) {
+      return null;
+    }
     return {
       provider: 'igdb',
       fastEstimateSeconds: data.fastSeconds,

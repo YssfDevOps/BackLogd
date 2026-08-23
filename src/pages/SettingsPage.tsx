@@ -120,16 +120,18 @@ export function SettingsPage() {
           <span className="hint">Get one at rawg.io/apidocs.</span>
         </div>
         <div className="field">
-          <label htmlFor="proxy">Game-length proxy URL (optional, for IGDB time-to-beat)</label>
+          <label htmlFor="proxy">Game-length proxy URL (IGDB time-to-beat)</label>
           <input
             id="proxy"
             value={proxy}
             onChange={(e) => setProxy(e.target.value)}
-            placeholder="https://your-worker.example.workers.dev"
+            placeholder="/api/igdb/time-to-beat"
           />
           <span className="hint">
-            Never put an IGDB/Twitch client secret in the app. Use a small server-side proxy that
-            you own and only store its public URL here.
+            Defaults to the built-in local proxy (<code>/api/igdb/time-to-beat</code>), which works
+            when you run the app locally with <code>TWITCH_CLIENT_ID</code> and{' '}
+            <code>TWITCH_CLIENT_SECRET</code> set. The secret stays server-side and is never put in
+            the app. For a hosted build, point this at your own serverless proxy instead.
           </span>
         </div>
         <div className="field">

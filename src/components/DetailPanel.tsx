@@ -149,6 +149,24 @@ export function DetailPanel({
   const seasonCount = Math.max(1, metadata.totalSeasons ?? item.progress?.seasonNumber ?? 1);
   const seasonOptions = Array.from({ length: seasonCount }, (_, i) => i + 1);
 
+  const [fetchingLength, setFetchingLength] = useState(false);
+  const [lengthError, setLengthError] = useState<string | undefined>();
+
+  const fetchLength = async () => {
+    if (!item.game) return;
+    setFetchingLength(true);
+    setLengthError(undefined);
+    try {
+      const est = await registry.gameLength.getEstimate(metadata.title);
+      if (est) onChange({ game: { ...item.game, lengthEstimate: est } });
+      else setLengthError('No time-to-beat data found for this title.');
+    } catch (e) {
+      setLengthError(e instanceof Error ? e.message : 'Could not fetch time to beat.');
+    } finally {
+      setFetchingLength(false);
+    }
+  };
+
   const estimate = item.game?.lengthEstimate;
   const lengthLine = estimate
     ? [
@@ -436,9 +454,19 @@ export function DetailPanel({
                 </div>
               </div>
               {lengthLine && (
-                <div className="kv" style={{ marginBottom: 16 }}>
+                <div className="kv" style={{ marginBottom: 12 }}>
                   <div className="k">Time to beat ({estimate?.provider})</div>
                   <div className="v">{lengthLine}</div>
+                </div>
+              )}
+              <div className="panel-actions" style={{ marginTop: 0, marginBottom: 4 }}>
+                <button className="btn sm" onClick={fetchLength} disabled={fetchingLength}>
+                  {fetchingLength ? 'Fetching…' : '⏱ Fetch time to beat'}
+                </button>
+              </div>
+              {lengthError && (
+                <div className="notice" style={{ marginTop: 8 }}>
+                  {lengthError}
                 </div>
               )}
             </>
