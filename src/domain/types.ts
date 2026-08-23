@@ -99,6 +99,20 @@ export interface LibraryItem {
   lastProviderRefreshAt?: string;
 }
 
+/** A locally-generated notification about a meaningful metadata change. */
+export type UpdateKind = 'released' | 'new-episode' | 'new-season' | 'metadata';
+
+export interface UpdateEvent {
+  id: string;
+  localId: string;
+  mediaType: MediaType;
+  title: string;
+  kind: UpdateKind;
+  message: string;
+  createdAt: string;
+  seen: boolean;
+}
+
 export interface AppSettings {
   id: 'app';
   tmdbApiKey?: string;
