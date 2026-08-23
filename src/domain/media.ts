@@ -83,3 +83,14 @@ export function mergeProviderMetadata(item: LibraryItem, fresh: ProviderMetadata
     lastProviderRefreshAt: new Date().toISOString(),
   };
 }
+
+/** True when the library search query matches title, original title, or tags. */
+export function matchesLibraryQuery(item: LibraryItem, query: string): boolean {
+  const q = query.trim().toLowerCase();
+  if (!q) return true;
+  return (
+    item.metadata.title.toLowerCase().includes(q) ||
+    (item.metadata.originalTitle?.toLowerCase().includes(q) ?? false) ||
+    item.tags.some((t) => t.toLowerCase().includes(q))
+  );
+}

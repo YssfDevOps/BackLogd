@@ -7,6 +7,7 @@ import { buildLibraryItem, MEDIA_LABELS, TRACKING_LABELS, TRACKING_STATES } from
 import type { MediaType, TrackingState } from '../domain/types';
 import { ProviderError, type ProviderSearchResult } from '../providers/types';
 import { releaseYear } from '../utils/time';
+import { normalizeWhitespace, truncateAtWord } from '../utils/text';
 
 const TYPES: MediaType[] = ['tv', 'movie', 'game'];
 
@@ -214,7 +215,17 @@ function SearchResultRow({
         <h4>
           {result.metadata.title} {year && <span style={{ color: 'var(--text-3)' }}>({year})</span>}
         </h4>
-        <p>{result.metadata.overview || 'No description available.'}</p>
+        {result.metadata.originalTitle &&
+          result.metadata.originalTitle !== result.metadata.title && (
+            <p style={{ marginBottom: 4, color: 'var(--text-3)' }}>
+              {result.metadata.originalTitle}
+            </p>
+          )}
+        <p>
+          {result.metadata.overview
+            ? truncateAtWord(normalizeWhitespace(result.metadata.overview), 140)
+            : 'No description available.'}
+        </p>
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         <select value={status} onChange={(e) => setStatus(e.target.value as TrackingState)}>

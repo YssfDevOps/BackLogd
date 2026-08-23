@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildLibraryItem, mergeProviderMetadata } from './media';
+import { buildLibraryItem, matchesLibraryQuery, mergeProviderMetadata } from './media';
 import type { LibraryItem, ProviderMetadata } from './types';
 
 const baseMeta: ProviderMetadata = {
@@ -77,5 +77,29 @@ describe('mergeProviderMetadata', () => {
     expect(merged.game!.manualExpectedHours).toBe(40);
     expect(merged.lastProviderRefreshAt).toBeTruthy();
     expect(Number.isNaN(new Date(merged.lastProviderRefreshAt!).getTime())).toBe(false);
+  });
+});
+
+describe('matchesLibraryQuery', () => {
+  const item = buildLibraryItem({
+    mediaType: 'tv',
+    metadata: {
+      title: 'Jujutsu Kaisen',
+      originalTitle: '呪術廻戦',
+      genres: ['Animation'],
+      releaseState: 'released',
+    },
+  });
+  item.tags = ['anime'];
+
+  it('matches English title, original title, and tags', () => {
+    expect(matchesLibraryQuery(item, 'kaisen')).toBe(true);
+    expect(matchesLibraryQuery(item, '呪術')).toBe(true);
+    expect(matchesLibraryQuery(item, 'ANIME')).toBe(true);
+  });
+
+  it('rejects unrelated queries and accepts an empty query', () => {
+    expect(matchesLibraryQuery(item, 'severance')).toBe(false);
+    expect(matchesLibraryQuery(item, '   ')).toBe(true);
   });
 });

@@ -76,6 +76,7 @@ export function Dashboard() {
       ),
       continuePlaying: all.filter((i) => i.mediaType === 'game' && i.trackingState === 'active'),
       waitingForNext: all.filter((i) => deriveTvStatus(i).waiting),
+      favorites: all.filter((i) => i.favorite),
       upcoming: all
         .filter((i) => i.metadata.releaseState === 'upcoming')
         .sort((a, b) => (a.metadata.releaseDate ?? '').localeCompare(b.metadata.releaseDate ?? '')),
@@ -155,6 +156,10 @@ export function Dashboard() {
               ))}
             </div>
           )}
+
+          {data.favorites.length > 0 ? (
+            <Rail title="Favorites" items={data.favorites} onOpen={setSelected} emptyHint="" />
+          ) : null}
 
           <Rail
             title="Continue watching"

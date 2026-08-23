@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { filterCommands, type PaletteCommand } from '../utils/commands';
+import { useAllItems } from '../hooks/useLibrary';
+import { commandsForLibraryItems, filterCommands, type PaletteCommand } from '../utils/commands';
 
 const COMMANDS: PaletteCommand[] = [
   { id: 'home', label: 'Go to Home', hint: 'dashboard', to: '/' },
@@ -17,12 +18,20 @@ const COMMANDS: PaletteCommand[] = [
 /** Global command palette opened with Cmd/Ctrl+K for quick navigation. */
 export function CommandPalette() {
   const navigate = useNavigate();
+  const items = useAllItems();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const results = useMemo(() => filterCommands(COMMANDS, query), [query]);
+  const results = useMemo(() => {
+    const nav = filterCommands(COMMANDS, query);
+    // Only mix in library titles once the user starts typing, so the empty
+    // palette stays a short jump list instead of the whole library.
+    if (!query.trim()) return nav;
+    const library = filterCommands(commandsForLibraryItems(items ?? []), query);
+    return [...nav, ...library].slice(0, 20);
+  }, [query, items]);
 
   useEffect(() => {
     const onKey = (e: globalThis.KeyboardEvent) => {

@@ -1,3 +1,6 @@
+import { MEDIA_LABELS } from '../domain/media';
+import type { LibraryItem, MediaType } from '../domain/types';
+
 export interface PaletteCommand {
   id: string;
   label: string;
@@ -12,4 +15,33 @@ export function filterCommands(commands: PaletteCommand[], query: string): Palet
   return commands.filter(
     (c) => c.label.toLowerCase().includes(q) || (c.hint?.toLowerCase().includes(q) ?? false),
   );
+}
+
+const TYPE_PATH: Record<MediaType, string> = {
+  tv: '/tv',
+  movie: '/movies',
+  game: '/games',
+};
+
+/** Library page URL that opens the given item's detail panel. */
+export function libraryItemPath(item: Pick<LibraryItem, 'mediaType' | 'localId'>): string {
+  return `${TYPE_PATH[item.mediaType]}?open=${encodeURIComponent(item.localId)}`;
+}
+
+/** Jump-to-title commands for items already in the local library. */
+export function commandsForLibraryItems(items: LibraryItem[]): PaletteCommand[] {
+  return items.map((item) => {
+    const original =
+      item.metadata.originalTitle && item.metadata.originalTitle !== item.metadata.title
+        ? item.metadata.originalTitle
+        : undefined;
+    return {
+      id: `item-${item.localId}`,
+      label: item.metadata.title,
+      hint: original
+        ? `${MEDIA_LABELS[item.mediaType]} · ${original}`
+        : MEDIA_LABELS[item.mediaType],
+      to: libraryItemPath(item),
+    };
+  });
 }
