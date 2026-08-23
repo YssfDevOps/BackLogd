@@ -547,7 +547,6 @@ textarea {
   display: flex;
   gap: 14px;
   align-items: flex-end;
-  height: 180px;
   padding: 8px 4px 0;
 }
 .bar-col {
@@ -556,10 +555,10 @@ textarea {
   flex-direction: column;
   align-items: center;
   gap: 6px;
-  height: 100%;
 }
 .bar-track {
-  flex: 1;
+  /* Fixed height so the percentage-based fill resolves reliably in flexbox. */
+  height: 140px;
   width: 100%;
   max-width: 54px;
   display: flex;
