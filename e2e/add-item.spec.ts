@@ -10,7 +10,7 @@ test.describe('BackLogd core flow', () => {
     await expect(page.getByText('Search & Add', { exact: true })).toBeVisible();
 
     await page.getByLabel('Title *').fill('Blade Runner 2049');
-    await page.getByLabel('Genres (comma separated)').fill('Sci-Fi, Drama');
+    await page.getByLabel('Genres (optional)').fill('Sci-Fi, Drama');
     await page.getByRole('button', { name: 'Add to library' }).click();
 
     await expect(page.getByText(/Added custom entry/i)).toBeVisible();

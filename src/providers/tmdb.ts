@@ -15,8 +15,17 @@ interface TmdbSearchItem {
   backdrop_path?: string | null;
   release_date?: string;
   first_air_date?: string;
+  /** Present on search results. */
   genre_ids?: number[];
+  /** Present on detail responses. */
+  genres?: { id: number; name: string }[];
+  runtime?: number;
+  episode_run_time?: number[];
+  number_of_seasons?: number;
+  number_of_episodes?: number;
 }
+
+type TmdbGenreKind = 'movie' | 'tv';
 
 /**
  * TMDB provider for movies and TV. Accepts either a v3 API key (sent as the
@@ -26,10 +35,33 @@ export class TmdbProvider implements MetadataProvider {
   readonly name = 'TMDB';
   readonly supports: MediaType[] = ['movie', 'tv'];
 
+  /** Cache of TMDB genre id → name maps, fetched lazily per kind. */
+  private genreCache: Partial<Record<TmdbGenreKind, Record<number, string>>> = {};
+
   constructor(private readonly apiKey: string | undefined) {}
 
   isConfigured(): boolean {
     return Boolean(this.apiKey && this.apiKey.trim());
+  }
+
+  /** Resolves the genre id → name map for a kind, cached after first fetch. */
+  private async genreMap(
+    kind: TmdbGenreKind,
+    signal?: AbortSignal,
+  ): Promise<Record<number, string>> {
+    const cached = this.genreCache[kind];
+    if (cached) return cached;
+    try {
+      const url = this.authenticatedUrl(`/genre/${kind}/list`, {});
+      const data = await this.request<{ genres: { id: number; name: string }[] }>(url, signal);
+      const map: Record<number, string> = {};
+      for (const g of data.genres) map[g.id] = g.name;
+      this.genreCache[kind] = map;
+      return map;
+    } catch {
+      // Genres are a nice-to-have; never fail a search because the list call failed.
+      return {};
+    }
   }
 
   private authenticatedUrl(path: string, params: Record<string, string>): string {
@@ -64,18 +96,34 @@ export class TmdbProvider implements MetadataProvider {
     return (await res.json()) as T;
   }
 
-  private toMetadata(item: TmdbSearchItem, mediaType: MediaType): ProviderMetadata {
+  private toMetadata(
+    item: TmdbSearchItem,
+    mediaType: MediaType,
+    genreLookup?: Record<number, string>,
+  ): ProviderMetadata {
     const releaseDate = mediaType === 'movie' ? item.release_date : item.first_air_date;
     const released = releaseDate ? new Date(releaseDate).getTime() <= Date.now() : undefined;
+
+    // Detail responses include a `genres` array of names; search responses only
+    // include `genre_ids`, which we map through the fetched genre list.
+    const genres =
+      item.genres?.map((g) => g.name) ??
+      (item.genre_ids ?? [])
+        .map((id) => genreLookup?.[id])
+        .filter((name): name is string => Boolean(name));
+
     return {
       title: item.title ?? item.name ?? 'Untitled',
       originalTitle: item.original_title ?? item.original_name,
       overview: item.overview,
       posterUrl: item.poster_path ? `${IMAGE_BASE}/w342${item.poster_path}` : undefined,
       backdropUrl: item.backdrop_path ? `${IMAGE_BASE}/w780${item.backdrop_path}` : undefined,
-      genres: [],
+      genres,
       releaseDate: releaseDate || undefined,
       releaseState: released === undefined ? 'unknown' : released ? 'released' : 'upcoming',
+      runtimeMinutes: item.runtime ?? item.episode_run_time?.[0],
+      totalSeasons: item.number_of_seasons,
+      totalEpisodes: item.number_of_episodes,
     };
   }
 
@@ -85,14 +133,18 @@ export class TmdbProvider implements MetadataProvider {
     signal?: AbortSignal,
   ): Promise<ProviderSearchResult[]> {
     if (mediaType === 'game') return [];
+    const kind: TmdbGenreKind = mediaType === 'movie' ? 'movie' : 'tv';
     const path = mediaType === 'movie' ? '/search/movie' : '/search/tv';
     const url = this.authenticatedUrl(path, { query, include_adult: 'false', page: '1' });
-    const data = await this.request<{ results: TmdbSearchItem[] }>(url, signal);
+    const [data, genreLookup] = await Promise.all([
+      this.request<{ results: TmdbSearchItem[] }>(url, signal),
+      this.genreMap(kind, signal),
+    ]);
     return data.results.map((item) => ({
       providerId: String(item.id),
       provider: 'tmdb' as const,
       mediaType,
-      metadata: this.toMetadata(item, mediaType),
+      metadata: this.toMetadata(item, mediaType, genreLookup),
     }));
   }
 
