@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { backlogCandidates, estimatedHours, pickFromBacklog } from './picker';
+import {
+  backlogCandidates,
+  compareByEstimatedHours,
+  estimatedHours,
+  matchesDurationBucket,
+  pickFromBacklog,
+} from './picker';
 import { buildLibraryItem } from './media';
 import type { LibraryItem } from './types';
 
@@ -52,6 +58,43 @@ describe('backlogCandidates', () => {
     const titles = under10.map((i) => i.metadata.title);
     expect(titles).toContain('Short');
     expect(titles).not.toContain('Long');
+  });
+});
+
+describe('matchesDurationBucket', () => {
+  const short = game('Short', { manualHours: 8 });
+  const mid = game('Mid', { manualHours: 18 });
+  const long = game('Long', { manualHours: 40 });
+  const epic = game('Epic', { manualHours: 80 });
+  const unknown = game('Unknown');
+
+  it('keeps every item for the all bucket', () => {
+    expect([short, mid, long, epic, unknown].every((i) => matchesDurationBucket(i, 'all'))).toBe(
+      true,
+    );
+  });
+
+  it('places items in the matching hour range', () => {
+    expect(matchesDurationBucket(short, 'under-10')).toBe(true);
+    expect(matchesDurationBucket(mid, '10-25')).toBe(true);
+    expect(matchesDurationBucket(long, '25-50')).toBe(true);
+    expect(matchesDurationBucket(epic, '50-plus')).toBe(true);
+    expect(matchesDurationBucket(unknown, 'unknown')).toBe(true);
+  });
+
+  it('excludes items outside the selected bucket', () => {
+    expect(matchesDurationBucket(short, '50-plus')).toBe(false);
+    expect(matchesDurationBucket(epic, 'under-10')).toBe(false);
+    expect(matchesDurationBucket(unknown, 'under-10')).toBe(false);
+    expect(matchesDurationBucket(mid, 'unknown')).toBe(false);
+  });
+});
+
+describe('compareByEstimatedHours', () => {
+  it('sorts shortest first and unknown last', () => {
+    const items = [game('B', { manualHours: 40 }), game('C'), game('A', { manualHours: 8 })];
+    const titles = [...items].sort(compareByEstimatedHours).map((i) => i.metadata.title);
+    expect(titles).toEqual(['A', 'B', 'C']);
   });
 });
 
