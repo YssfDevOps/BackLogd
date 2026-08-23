@@ -10,16 +10,27 @@ import {
   TRACKING_STATES,
   matchesLibraryQuery,
 } from '../domain/media';
+import {
+  DURATION_BUCKETS,
+  compareByEstimatedHours,
+  matchesDurationBucket,
+  type DurationBucket,
+} from '../domain/picker';
 
-type SortKey = 'added' | 'activity' | 'title' | 'rating' | 'release';
+type SortKey = 'added' | 'activity' | 'title' | 'rating' | 'release' | 'hours';
 
-const SORTS: { key: SortKey; label: string }[] = [
+const BASE_SORTS: { key: SortKey; label: string }[] = [
   { key: 'added', label: 'Date added' },
   { key: 'activity', label: 'Last activity' },
   { key: 'title', label: 'Title (A–Z)' },
   { key: 'rating', label: 'Rating' },
   { key: 'release', label: 'Release date' },
 ];
+
+function sortsFor(mediaType: MediaType): { key: SortKey; label: string }[] {
+  if (mediaType === 'tv') return BASE_SORTS;
+  return [...BASE_SORTS, { key: 'hours', label: 'Estimated hours' }];
+}
 
 function sortItems(items: LibraryItem[], key: SortKey): LibraryItem[] {
   const copy = [...items];
@@ -34,6 +45,8 @@ function sortItems(items: LibraryItem[], key: SortKey): LibraryItem[] {
       );
     case 'activity':
       return copy.sort((a, b) => b.lastActivityAt.localeCompare(a.lastActivityAt));
+    case 'hours':
+      return copy.sort(compareByEstimatedHours);
     case 'added':
     default:
       return copy.sort((a, b) => b.addedAt.localeCompare(a.addedAt));
@@ -49,7 +62,10 @@ export function LibraryPage({ mediaType }: { mediaType: MediaType }) {
   const [statusFilter, setStatusFilter] = useState<TrackingState | 'all'>('all');
   const [releaseFilter, setReleaseFilter] = useState<'all' | 'released' | 'upcoming'>('all');
   const [favOnly, setFavOnly] = useState(false);
+  const [duration, setDuration] = useState<DurationBucket>('all');
   const [sort, setSort] = useState<SortKey>('added');
+  const hasDuration = mediaType === 'game' || mediaType === 'movie';
+  const sorts = sortsFor(mediaType);
 
   // Command palette (and deep links) open a title via ?open=<localId>.
   useEffect(() => {
@@ -70,8 +86,11 @@ export function LibraryPage({ mediaType }: { mediaType: MediaType }) {
     if (releaseFilter !== 'all')
       list = list.filter((i) => i.metadata.releaseState === releaseFilter);
     if (favOnly) list = list.filter((i) => i.favorite);
+    if (hasDuration && duration !== 'all') {
+      list = list.filter((i) => matchesDurationBucket(i, duration));
+    }
     return sortItems(list, sort);
-  }, [items, query, statusFilter, releaseFilter, favOnly, sort]);
+  }, [items, query, statusFilter, releaseFilter, favOnly, duration, hasDuration, sort]);
 
   const selected = selectedId
     ? ((items ?? []).find((i) => i.localId === selectedId) ?? null)
@@ -121,12 +140,25 @@ export function LibraryPage({ mediaType }: { mediaType: MediaType }) {
           <option value="released">Released</option>
           <option value="upcoming">Upcoming</option>
         </select>
+        {hasDuration ? (
+          <select
+            value={duration}
+            onChange={(e) => setDuration(e.target.value as DurationBucket)}
+            aria-label="Filter by estimated length"
+          >
+            {DURATION_BUCKETS.map((b) => (
+              <option key={b.key} value={b.key}>
+                {b.label}
+              </option>
+            ))}
+          </select>
+        ) : null}
         <select
           value={sort}
           onChange={(e) => setSort(e.target.value as SortKey)}
           aria-label="Sort by"
         >
-          {SORTS.map((s) => (
+          {sorts.map((s) => (
             <option key={s.key} value={s.key}>
               Sort: {s.label}
             </option>
