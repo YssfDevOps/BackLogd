@@ -3,7 +3,13 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { MediaCard } from '../components/MediaCard';
 import { DetailPanel } from '../components/DetailPanel';
 import { useItemsByType, useLibraryActions } from '../hooks/useLibrary';
-import type { LibraryItem, MediaType, TrackingState } from '../domain/types';
+import type {
+  GamePlayState,
+  LibraryItem,
+  MediaType,
+  PlayMode,
+  TrackingState,
+} from '../domain/types';
 import {
   MEDIA_LABELS,
   TRACKING_LABELS,
@@ -16,6 +22,12 @@ import {
   matchesDurationBucket,
   type DurationBucket,
 } from '../domain/picker';
+import {
+  GAME_PLAY_LABELS,
+  GAME_PLAY_STATES,
+  PLAY_MODE_LABELS,
+  deriveGamePlayState,
+} from '../domain/game';
 
 type SortKey = 'added' | 'activity' | 'title' | 'rating' | 'release' | 'hours';
 
@@ -59,7 +71,8 @@ export function LibraryPage({ mediaType }: { mediaType: MediaType }) {
   const [params, setParams] = useSearchParams();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [query, setQuery] = useState('');
-  const [statusFilter, setStatusFilter] = useState<TrackingState | 'all'>('all');
+  const [statusFilter, setStatusFilter] = useState<TrackingState | GamePlayState | 'all'>('all');
+  const [playModeFilter, setPlayModeFilter] = useState<PlayMode | 'all'>('all');
   const [releaseFilter, setReleaseFilter] = useState<'all' | 'released' | 'upcoming'>('all');
   const [favOnly, setFavOnly] = useState(false);
   const [duration, setDuration] = useState<DurationBucket>('all');
@@ -82,7 +95,15 @@ export function LibraryPage({ mediaType }: { mediaType: MediaType }) {
     if (query.trim()) {
       list = list.filter((i) => matchesLibraryQuery(i, query));
     }
-    if (statusFilter !== 'all') list = list.filter((i) => i.trackingState === statusFilter);
+    if (statusFilter !== 'all') {
+      list =
+        mediaType === 'game'
+          ? list.filter((i) => deriveGamePlayState(i) === statusFilter)
+          : list.filter((i) => i.trackingState === statusFilter);
+    }
+    if (mediaType === 'game' && playModeFilter !== 'all') {
+      list = list.filter((i) => (i.game?.playMode ?? 'unknown') === playModeFilter);
+    }
     if (releaseFilter !== 'all')
       list = list.filter((i) => i.metadata.releaseState === releaseFilter);
     if (favOnly) list = list.filter((i) => i.favorite);
@@ -90,7 +111,18 @@ export function LibraryPage({ mediaType }: { mediaType: MediaType }) {
       list = list.filter((i) => matchesDurationBucket(i, duration));
     }
     return sortItems(list, sort);
-  }, [items, query, statusFilter, releaseFilter, favOnly, duration, hasDuration, sort]);
+  }, [
+    items,
+    query,
+    statusFilter,
+    releaseFilter,
+    favOnly,
+    duration,
+    hasDuration,
+    sort,
+    mediaType,
+    playModeFilter,
+  ]);
 
   const selected = selectedId
     ? ((items ?? []).find((i) => i.localId === selectedId) ?? null)
@@ -121,16 +153,39 @@ export function LibraryPage({ mediaType }: { mediaType: MediaType }) {
         />
         <select
           value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value as TrackingState | 'all')}
+          onChange={(e) => setStatusFilter(e.target.value as TrackingState | GamePlayState | 'all')}
           aria-label="Filter by status"
         >
           <option value="all">All statuses</option>
-          {TRACKING_STATES.map((s) => (
-            <option key={s} value={s}>
-              {TRACKING_LABELS[s]}
-            </option>
-          ))}
+          {mediaType === 'game'
+            ? GAME_PLAY_STATES.map((s) => (
+                <option key={s} value={s}>
+                  {GAME_PLAY_LABELS[s]}
+                </option>
+              ))
+            : TRACKING_STATES.map((s) => (
+                <option key={s} value={s}>
+                  {TRACKING_LABELS[s]}
+                </option>
+              ))}
         </select>
+        {mediaType === 'game' ? (
+          <select
+            value={playModeFilter}
+            onChange={(e) => setPlayModeFilter(e.target.value as PlayMode | 'all')}
+            aria-label="Filter by play mode"
+          >
+            <option value="all">Any play mode</option>
+            {(Object.keys(PLAY_MODE_LABELS) as PlayMode[])
+              .filter((m) => m !== 'unknown')
+              .map((m) => (
+                <option key={m} value={m}>
+                  {PLAY_MODE_LABELS[m]}
+                </option>
+              ))}
+            <option value="unknown">Unknown play mode</option>
+          </select>
+        ) : null}
         <select
           value={releaseFilter}
           onChange={(e) => setReleaseFilter(e.target.value as typeof releaseFilter)}

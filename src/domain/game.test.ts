@@ -1,0 +1,70 @@
+import { describe, expect, it } from 'vitest';
+import {
+  applyGamePlayState,
+  communityBeatenPercent,
+  deriveGamePlayState,
+  inferPlayMode,
+  preferredPlatform,
+} from './game';
+import { buildLibraryItem } from './media';
+
+describe('preferredPlatform', () => {
+  it('picks a PC-like platform when listed, otherwise defaults to PC', () => {
+    expect(preferredPlatform(['PlayStation 5', 'PC', 'Xbox Series S/X'])).toBe('PC');
+    expect(preferredPlatform(['PlayStation 5'])).toBe('PC');
+    expect(preferredPlatform(undefined)).toBe('PC');
+  });
+});
+
+describe('inferPlayMode', () => {
+  it('detects single-player, online, and mixed from tags', () => {
+    expect(inferPlayMode(['Singleplayer'])).toBe('single-player');
+    expect(inferPlayMode(['Multiplayer', 'Online Co-Op'])).toBe('online');
+    expect(inferPlayMode(['Singleplayer', 'Multiplayer'])).toBe('mixed');
+    expect(inferPlayMode(['Atmospheric'])).toBe('unknown');
+  });
+});
+
+describe('deriveGamePlayState / applyGamePlayState', () => {
+  it('treats old planned+owned items as backlog', () => {
+    const item = buildLibraryItem({
+      mediaType: 'game',
+      metadata: { title: 'Hades', genres: [], releaseState: 'released' },
+    });
+    expect(deriveGamePlayState(item)).toBe('backlog');
+  });
+
+  it('treats not-owned planned items as wishlist', () => {
+    const item = buildLibraryItem({
+      mediaType: 'game',
+      metadata: { title: 'Wish', genres: [], releaseState: 'released' },
+      game: { ownershipState: 'not-owned' },
+    });
+    expect(deriveGamePlayState(item)).toBe('wishlist');
+  });
+
+  it('syncs tracking and ownership when the play state changes', () => {
+    const item = buildLibraryItem({
+      mediaType: 'game',
+      metadata: { title: 'Celeste', genres: [], releaseState: 'released' },
+    });
+    const playing = applyGamePlayState(item, 'playing');
+    expect(playing.trackingState).toBe('active');
+    expect(playing.game?.playState).toBe('playing');
+    expect(playing.game?.ownershipState).toBe('owned');
+    expect(playing.startedAt).toBeTruthy();
+
+    const wish = applyGamePlayState(item, 'wishlist');
+    expect(wish.trackingState).toBe('planned');
+    expect(wish.game?.ownershipState).toBe('not-owned');
+    expect(wish.completedAt).toBeUndefined();
+  });
+});
+
+describe('communityBeatenPercent', () => {
+  it('returns the share of RAWG users who beat the game', () => {
+    expect(communityBeatenPercent({ beaten: 25, owned: 50, playing: 15, dropped: 10 })).toBe(25);
+    expect(communityBeatenPercent(undefined)).toBeUndefined();
+    expect(communityBeatenPercent({})).toBeUndefined();
+  });
+});

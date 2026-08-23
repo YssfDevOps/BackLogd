@@ -14,6 +14,10 @@ export type ReleaseState = 'upcoming' | 'released' | 'unknown';
 
 export type TrackingState = 'planned' | 'active' | 'paused' | 'completed' | 'dropped';
 
+/** Games only — how the user is actually tracking the title. */
+export type GamePlayState =
+  'wishlist' | 'backlog' | 'playing' | 'on-hold' | 'beaten' | 'completionist' | 'dropped';
+
 /** Games only. */
 export type OwnershipState = 'owned' | 'not-owned' | 'unknown';
 
@@ -38,6 +42,30 @@ export interface ProviderMetadata {
   runtimeMinutes?: number;
   /** Games: platforms when known. */
   platforms?: string[];
+  /** Games: RAWG/community tags such as Singleplayer, Multiplayer, Co-op. */
+  gameplayTags?: string[];
+  /** Games: inferred from gameplay tags; user playMode is stored separately. */
+  suggestedPlayMode?: PlayMode;
+  developers?: string[];
+  publishers?: string[];
+  websiteUrl?: string;
+  metacritic?: number;
+  esrbRating?: string;
+  /** RAWG average playtime in hours, when the API provides it. */
+  communityPlaytimeHours?: number;
+  storeLinks?: { name: string; url?: string }[];
+  /** RAWG `added_by_status` counts, when the API provides them. */
+  communityStatusCounts?: {
+    yet?: number;
+    owned?: number;
+    beaten?: number;
+    toplay?: number;
+    dropped?: number;
+    playing?: number;
+  };
+
+  /** TV: episode counts per season (season 0 = specials). */
+  seasonEpisodeCounts?: { season: number; episodes: number }[];
 
   // ----- TV airing status (used to derive "waiting for next episode/season") -----
   /** Raw provider status, e.g. "Returning Series", "Ended", "Canceled". */
@@ -79,6 +107,8 @@ export interface GameLengthEstimate {
 export interface GameData {
   ownershipState: OwnershipState;
   playMode: PlayMode;
+  /** User-facing game status; richer than the shared TV/movie trackingState. */
+  playState?: GamePlayState;
   platform?: string;
   hoursPlayed?: number;
   /** User-owned override; never overwritten by a provider refresh. */

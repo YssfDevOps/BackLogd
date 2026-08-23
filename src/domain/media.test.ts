@@ -36,13 +36,31 @@ describe('buildLibraryItem', () => {
   it('adds default game data for games', () => {
     const item = buildLibraryItem({ mediaType: 'game', metadata: baseMeta });
     expect(item.game).toEqual({
-      ownershipState: 'unknown',
+      ownershipState: 'owned',
       playMode: 'unknown',
-      platform: undefined,
+      playState: 'backlog',
+      platform: 'PC',
       hoursPlayed: undefined,
       manualExpectedHours: undefined,
       lengthEstimate: undefined,
     });
+  });
+
+  it('uses suggested play mode, preferred PC platform, and an explicit play state', () => {
+    const item = buildLibraryItem({
+      mediaType: 'game',
+      playState: 'wishlist',
+      metadata: {
+        ...baseMeta,
+        platforms: ['PlayStation 5', 'PC', 'Xbox Series S/X'],
+        suggestedPlayMode: 'mixed',
+      },
+    });
+    expect(item.game?.playState).toBe('wishlist');
+    expect(item.game?.ownershipState).toBe('not-owned');
+    expect(item.game?.platform).toBe('PC');
+    expect(item.game?.playMode).toBe('mixed');
+    expect(item.trackingState).toBe('planned');
   });
 });
 

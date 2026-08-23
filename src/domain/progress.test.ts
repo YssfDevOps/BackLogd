@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   advanceEpisode,
   advanceSeason,
+  clampTvProgress,
   markComplete,
   moviePercent,
   saveWatchPosition,
@@ -39,12 +40,47 @@ describe('progress helpers', () => {
     expect(changes.progress?.positionSeconds).toBe(0);
   });
 
-  it('advanceSeason bumps the season and resets to episode 1', () => {
+  it('does not invent episodes past the season length; rolls to the next season', () => {
     const item = tvItem();
+    item.metadata.seasonEpisodeCounts = [
+      { season: 1, episodes: 8 },
+      { season: 2, episodes: 10 },
+    ];
+    item.metadata.totalSeasons = 2;
     item.progress = { seasonNumber: 1, episodeNumber: 8 };
+    const next = advanceEpisode(item);
+    expect(next.progress?.seasonNumber).toBe(2);
+    expect(next.progress?.episodeNumber).toBe(1);
+  });
+
+  it('stays on the last episode of the last season instead of overflowing', () => {
+    const item = tvItem();
+    item.metadata.seasonEpisodeCounts = [{ season: 1, episodes: 6 }];
+    item.metadata.totalSeasons = 1;
+    item.progress = { seasonNumber: 1, episodeNumber: 6 };
+    const next = advanceEpisode(item);
+    expect(next.progress?.seasonNumber).toBe(1);
+    expect(next.progress?.episodeNumber).toBe(6);
+  });
+
+  it('clamps typed season/episode values to known counts', () => {
+    const item = tvItem();
+    item.metadata.seasonEpisodeCounts = [
+      { season: 1, episodes: 12 },
+      { season: 2, episodes: 10 },
+    ];
+    item.metadata.totalSeasons = 2;
+    expect(clampTvProgress(item, 1, 20)).toEqual({ seasonNumber: 1, episodeNumber: 12 });
+    expect(clampTvProgress(item, 9, 3)).toEqual({ seasonNumber: 2, episodeNumber: 3 });
+    expect(clampTvProgress(item, 2, 0).episodeNumber).toBe(1);
+  });
+
+  it('advanceSeason does not go past the last known season', () => {
+    const item = tvItem();
+    item.metadata.totalSeasons = 2;
+    item.progress = { seasonNumber: 2, episodeNumber: 4 };
     const changes = advanceSeason(item);
     expect(changes.progress?.seasonNumber).toBe(2);
-    expect(changes.progress?.episodeNumber).toBe(1);
   });
 
   it('markComplete sets completed state and a completion date', () => {

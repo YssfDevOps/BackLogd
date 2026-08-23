@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useAllItems } from '../hooks/useLibrary';
 import { computeStats } from '../domain/stats';
 import { MEDIA_LABELS } from '../domain/media';
+import { GAME_PLAY_LABELS, GAME_PLAY_STATES } from '../domain/game';
 
 export function StatsPage() {
   const items = useAllItems();
@@ -118,6 +119,26 @@ export function StatsPage() {
           ))
         )}
       </div>
+
+      {GAME_PLAY_STATES.some((s) => stats.byGamePlay[s] > 0) ? (
+        <div className="section">
+          <div className="section-head">
+            <h2>Games by play state</h2>
+          </div>
+          <div className="stat-grid">
+            {GAME_PLAY_STATES.filter((s) => stats.byGamePlay[s] > 0).map((s) => (
+              <div className="stat" key={s}>
+                <div className="num">{stats.byGamePlay[s]}</div>
+                <div className="label">{GAME_PLAY_LABELS[s]}</div>
+              </div>
+            ))}
+            <div className="stat">
+              <div className="num">{stats.gamesBeaten}</div>
+              <div className="label">Beaten or 100%</div>
+            </div>
+          </div>
+        </div>
+      ) : null}
 
       <div className="section">
         <div className="section-head">
