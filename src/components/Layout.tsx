@@ -19,6 +19,8 @@ const PRIMARY: NavItem[] = [
 
 const SECONDARY: NavItem[] = [
   { to: '/add', label: 'Search / Add', icon: '＋' },
+  { to: '/stats', label: 'Statistics', icon: '📊' },
+  { to: '/surprise', label: 'Surprise me', icon: '🎲' },
   { to: '/settings', label: 'Settings', icon: '⚙' },
 ];
 
