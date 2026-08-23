@@ -1,0 +1,29 @@
+import { describe, expect, it } from 'vitest';
+import { normalizeWhitespace, truncateAtWord } from './text';
+
+describe('truncateAtWord', () => {
+  it('returns short text unchanged', () => {
+    expect(truncateAtWord('A short overview.', 280)).toBe('A short overview.');
+  });
+
+  it('truncates at a word boundary and appends an ellipsis', () => {
+    const text = 'The quick brown fox jumps over the lazy dog again and again and again';
+    const out = truncateAtWord(text, 20);
+    expect(out.endsWith('…')).toBe(true);
+    // The kept text is a whitespace-delimited prefix (i.e. not cut mid-word).
+    const body = out.slice(0, -1);
+    expect(text.startsWith(body)).toBe(true);
+    expect(text.charAt(body.length)).toBe(' ');
+  });
+
+  it('falls back to a hard cut when there is no good word boundary', () => {
+    const out = truncateAtWord('Supercalifragilisticexpialidocious', 10);
+    expect(out).toBe('Supercalif…');
+  });
+});
+
+describe('normalizeWhitespace', () => {
+  it('collapses newlines and repeated spaces', () => {
+    expect(normalizeWhitespace('a\n\n  b   c\t d')).toBe('a b c d');
+  });
+});

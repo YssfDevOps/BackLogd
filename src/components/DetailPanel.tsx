@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { LibraryItem, TrackingState } from '../domain/types';
 import { useSettings } from '../context/SettingsContext';
+import { ExpandableText } from './ExpandableText';
 import type { EpisodeInfo } from '../providers/types';
 import { TRACKING_LABELS, TRACKING_STATES } from '../domain/media';
 import {
@@ -231,7 +232,7 @@ export function DetailPanel({
             </div>
           )}
 
-          {metadata.overview && <p className="overview">{metadata.overview}</p>}
+          {metadata.overview && <ExpandableText className="overview" text={metadata.overview} />}
 
           <div className="field">
             <label htmlFor="tracking">Status</label>

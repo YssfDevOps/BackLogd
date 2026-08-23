@@ -42,6 +42,7 @@ export function LibraryPage({ mediaType }: { mediaType: MediaType }) {
   const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<TrackingState | 'all'>('all');
   const [releaseFilter, setReleaseFilter] = useState<'all' | 'released' | 'upcoming'>('all');
+  const [favOnly, setFavOnly] = useState(false);
   const [sort, setSort] = useState<SortKey>('added');
 
   const filtered = useMemo(() => {
@@ -57,8 +58,9 @@ export function LibraryPage({ mediaType }: { mediaType: MediaType }) {
     if (statusFilter !== 'all') list = list.filter((i) => i.trackingState === statusFilter);
     if (releaseFilter !== 'all')
       list = list.filter((i) => i.metadata.releaseState === releaseFilter);
+    if (favOnly) list = list.filter((i) => i.favorite);
     return sortItems(list, sort);
-  }, [items, query, statusFilter, releaseFilter, sort]);
+  }, [items, query, statusFilter, releaseFilter, favOnly, sort]);
 
   const selected = selectedId
     ? ((items ?? []).find((i) => i.localId === selectedId) ?? null)
@@ -119,6 +121,15 @@ export function LibraryPage({ mediaType }: { mediaType: MediaType }) {
             </option>
           ))}
         </select>
+        <button
+          type="button"
+          className={`btn sm ${favOnly ? 'primary' : ''}`}
+          aria-pressed={favOnly}
+          onClick={() => setFavOnly((v) => !v)}
+          title="Show favorites only"
+        >
+          ★ Favorites
+        </button>
       </div>
 
       {items === undefined ? (
