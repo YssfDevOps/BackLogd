@@ -97,6 +97,8 @@ Key design principles:
 - **The UI depends on abstractions**, not on raw API responses: storage goes through `LibraryRepository`, and external metadata goes through the `MetadataProvider` / `GameLengthProvider` interfaces, so engines/providers can be swapped later.
 - **The database schema is explicitly versioned** in `src/db/database.ts` to support forward migrations.
 
+For a full layer-by-layer tour (directory responsibilities, dependency direction, and data flow), see [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md).
+
 ## Deployment
 
 `npm run build` produces a fully static site in `dist/` that can be hosted for free on GitHub Pages, Cloudflare Pages, Netlify, Vercel, or any static host. No server or database is required.
