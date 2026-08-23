@@ -301,10 +301,12 @@ export function DetailPanel({
                   ))}
                 </select>
               </div>
-              {item.progress?.episodeTitle && (
+              {(item.progress?.seasonNumber !== undefined ||
+                item.progress?.episodeNumber !== undefined) && (
                 <div className="notice" style={{ marginBottom: 12 }}>
-                  ▶ Now on S{item.progress.seasonNumber} · E{item.progress.episodeNumber} — “
-                  {item.progress.episodeTitle}”
+                  ▶ Now on S{item.progress?.seasonNumber ?? '?'} · E
+                  {item.progress?.episodeNumber ?? '?'}
+                  {item.progress?.episodeTitle ? ` — “${item.progress.episodeTitle}”` : ''}
                 </div>
               )}
               {episodesLoading ? (
