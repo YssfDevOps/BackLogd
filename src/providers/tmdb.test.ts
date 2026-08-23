@@ -83,6 +83,39 @@ describe('TmdbProvider genre resolution', () => {
     expect(details.runtimeMinutes).toBe(164);
   });
 
+  it('maps season episode counts from a TV detail response', async () => {
+    stubFetch([
+      [
+        '/tv/1396',
+        {
+          id: 1396,
+          name: 'Breaking Bad',
+          number_of_seasons: 5,
+          number_of_episodes: 62,
+          genres: [{ id: 18, name: 'Drama' }],
+          first_air_date: '2008-01-20',
+          seasons: [
+            { season_number: 0, episode_count: 7 },
+            { season_number: 1, episode_count: 7 },
+            { season_number: 2, episode_count: 13 },
+            { season_number: 5, episode_count: 16 },
+          ],
+        },
+      ],
+    ]);
+
+    const provider = new TmdbProvider('test-key');
+    const details = await provider.getDetails('1396', 'tv');
+
+    expect(details.totalSeasons).toBe(5);
+    expect(details.seasonEpisodeCounts).toEqual([
+      { season: 0, episodes: 7 },
+      { season: 1, episodes: 7 },
+      { season: 2, episodes: 13 },
+      { season: 5, episodes: 16 },
+    ]);
+  });
+
   it('fetches a season episode list with numbers, titles, and air dates', async () => {
     stubFetch([
       [

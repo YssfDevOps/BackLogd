@@ -1,4 +1,5 @@
 import type { LibraryItem, MediaType } from './types';
+import { deriveGamePlayState } from './game';
 
 export interface PickerFilters {
   mediaType?: MediaType | 'all';
@@ -16,7 +17,9 @@ export function estimatedHours(item: LibraryItem): number | undefined {
   if (item.mediaType === 'game') {
     if (item.game?.manualExpectedHours) return item.game.manualExpectedHours;
     const normal = item.game?.lengthEstimate?.normalEstimateSeconds;
-    return normal ? normal / 3600 : undefined;
+    if (normal) return normal / 3600;
+    if (item.metadata.communityPlaytimeHours) return item.metadata.communityPlaytimeHours;
+    return undefined;
   }
   if (item.mediaType === 'movie' && item.metadata.runtimeMinutes) {
     return item.metadata.runtimeMinutes / 60;
@@ -58,12 +61,22 @@ export function compareByEstimatedHours(a: LibraryItem, b: LibraryItem): number 
   return ha - hb;
 }
 
+/** Hours played as a 0–100 percent of the best available estimate. */
+export function hoursProgressPercent(item: LibraryItem): number | undefined {
+  const target = estimatedHours(item);
+  const played = item.game?.hoursPlayed;
+  if (!target || target <= 0 || played === undefined) return undefined;
+  return Math.min(100, Math.max(0, Math.round((played / target) * 100)));
+}
+
 /** Items in the "backlog" (planned) matching the given filters. */
 export function backlogCandidates(
   items: LibraryItem[],
   filters: PickerFilters = {},
 ): LibraryItem[] {
-  let list = items.filter((i) => i.trackingState === 'planned');
+  let list = items.filter((i) =>
+    i.mediaType === 'game' ? deriveGamePlayState(i) === 'backlog' : i.trackingState === 'planned',
+  );
   if (filters.mediaType && filters.mediaType !== 'all') {
     list = list.filter((i) => i.mediaType === filters.mediaType);
   }

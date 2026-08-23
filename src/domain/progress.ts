@@ -10,17 +10,83 @@ function nowIso(): string {
   return new Date().toISOString();
 }
 
+/** TV: how many episodes this season has, when the provider told us. */
+export function episodeCountForSeason(item: LibraryItem, season: number): number | undefined {
+  const row = item.metadata.seasonEpisodeCounts?.find((s) => s.season === season);
+  if (row && row.episodes > 0) return row.episodes;
+  return undefined;
+}
+
+/** Highest numbered real season (ignores specials / season 0). */
+export function maxSeasonNumber(item: LibraryItem): number | undefined {
+  const fromCounts = (item.metadata.seasonEpisodeCounts ?? [])
+    .filter((s) => s.season > 0)
+    .reduce((m, s) => Math.max(m, s.season), 0);
+  const total = item.metadata.totalSeasons ?? 0;
+  const n = Math.max(fromCounts, total);
+  return n > 0 ? n : undefined;
+}
+
+/** Clamp a season/episode pair to known provider limits. */
+export function clampTvProgress(
+  item: LibraryItem,
+  season: number | undefined,
+  episode: number | undefined,
+  episodeCountOverride?: number,
+): { seasonNumber?: number; episodeNumber?: number } {
+  let seasonNumber = season;
+  const maxSeason = maxSeasonNumber(item);
+  if (seasonNumber !== undefined) {
+    const minSeason = 0;
+    const cap = maxSeason ?? seasonNumber;
+    seasonNumber = Math.min(cap, Math.max(minSeason, Math.round(seasonNumber)));
+  }
+  let episodeNumber = episode;
+  if (episodeNumber !== undefined && seasonNumber !== undefined) {
+    const maxEp = episodeCountOverride ?? episodeCountForSeason(item, seasonNumber);
+    const cap = maxEp ?? episodeNumber;
+    episodeNumber = Math.min(cap, Math.max(1, Math.round(episodeNumber)));
+  }
+  return { seasonNumber, episodeNumber };
+}
+
 /** Advance to the next episode of the current season (starts at S1E1). */
-export function advanceEpisode(item: LibraryItem): Partial<LibraryItem> {
+export function advanceEpisode(
+  item: LibraryItem,
+  episodeCountOverride?: number,
+): Partial<LibraryItem> {
   const seasonNumber = item.progress?.seasonNumber ?? 1;
-  const episodeNumber = (item.progress?.episodeNumber ?? 0) + 1;
+  const current = item.progress?.episodeNumber ?? 0;
+  const maxEp = episodeCountOverride ?? episodeCountForSeason(item, seasonNumber);
+  const nextEp = current + 1;
+
+  if (maxEp !== undefined && nextEp > maxEp) {
+    const maxSeason = maxSeasonNumber(item);
+    if (maxSeason !== undefined && seasonNumber < maxSeason) {
+      return advanceSeason(item);
+    }
+    // Last episode of the last known season — do not invent extra episodes.
+    return {
+      trackingState: 'active',
+      startedAt: item.startedAt ?? nowIso(),
+      progress: {
+        ...item.progress,
+        seasonNumber,
+        episodeNumber: maxEp,
+        episodeTitle: undefined,
+        positionSeconds: 0,
+      },
+    };
+  }
+
+  const clamped = clampTvProgress(item, seasonNumber, nextEp || 1, episodeCountOverride);
   return {
     trackingState: 'active',
     startedAt: item.startedAt ?? nowIso(),
     progress: {
       ...item.progress,
-      seasonNumber,
-      episodeNumber,
+      seasonNumber: clamped.seasonNumber,
+      episodeNumber: clamped.episodeNumber,
       episodeTitle: undefined,
       positionSeconds: 0,
     },
@@ -29,14 +95,34 @@ export function advanceEpisode(item: LibraryItem): Partial<LibraryItem> {
 
 /** Move to the next season, resetting to episode 1. */
 export function advanceSeason(item: LibraryItem): Partial<LibraryItem> {
-  const seasonNumber = (item.progress?.seasonNumber ?? 0) + 1;
+  const current = item.progress?.seasonNumber ?? 0;
+  const maxSeason = maxSeasonNumber(item);
+  if (maxSeason !== undefined && current >= maxSeason) {
+    const clamped = clampTvProgress(
+      item,
+      current,
+      item.progress?.episodeNumber ?? episodeCountForSeason(item, current) ?? 1,
+    );
+    return {
+      trackingState: 'active',
+      startedAt: item.startedAt ?? nowIso(),
+      progress: {
+        ...item.progress,
+        seasonNumber: clamped.seasonNumber,
+        episodeNumber: clamped.episodeNumber,
+        positionSeconds: 0,
+      },
+    };
+  }
+  const seasonNumber = current + 1;
+  const clamped = clampTvProgress(item, seasonNumber, 1);
   return {
     trackingState: 'active',
     startedAt: item.startedAt ?? nowIso(),
     progress: {
       ...item.progress,
-      seasonNumber,
-      episodeNumber: 1,
+      seasonNumber: clamped.seasonNumber,
+      episodeNumber: clamped.episodeNumber ?? 1,
       episodeTitle: undefined,
       positionSeconds: 0,
     },
@@ -95,13 +181,14 @@ export function catchUpToLatest(item: LibraryItem): Partial<LibraryItem> {
   const season = item.metadata.lastAiredSeason;
   const episode = item.metadata.lastAiredEpisode;
   if (season === undefined) return {};
+  const clamped = clampTvProgress(item, season, episode ?? item.progress?.episodeNumber);
   return {
     trackingState: 'active',
     startedAt: item.startedAt ?? nowIso(),
     progress: {
       ...item.progress,
-      seasonNumber: season,
-      episodeNumber: episode ?? item.progress?.episodeNumber,
+      seasonNumber: clamped.seasonNumber,
+      episodeNumber: clamped.episodeNumber,
       positionSeconds: 0,
     },
   };

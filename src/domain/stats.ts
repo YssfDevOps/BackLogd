@@ -1,5 +1,6 @@
-import type { LibraryItem, MediaType, TrackingState } from './types';
+import type { GamePlayState, LibraryItem, MediaType, TrackingState } from './types';
 import { TRACKING_STATES } from './media';
+import { deriveGamePlayState, deriveOwnership, GAME_PLAY_STATES } from './game';
 
 export interface GenreCount {
   genre: string;
@@ -18,8 +19,12 @@ export interface LibraryStats {
   total: number;
   byType: Record<MediaType, number>;
   byTracking: Record<TrackingState, number>;
+  byGamePlay: Record<GamePlayState, number>;
   completed: number;
   backlog: number;
+  gamesBeaten: number;
+  gamesOwned: number;
+  gamesWanted: number;
   favorites: number;
   gameHoursPlayed: number;
   averageRating?: number;
@@ -63,6 +68,10 @@ export function computeStats(items: LibraryItem[], now: Date = new Date()): Libr
     TrackingState,
     number
   >;
+  const byGamePlay = Object.fromEntries(GAME_PLAY_STATES.map((s) => [s, 0])) as Record<
+    GamePlayState,
+    number
+  >;
 
   const genreTally = new Map<string, number>();
   let favorites = 0;
@@ -76,6 +85,7 @@ export function computeStats(items: LibraryItem[], now: Date = new Date()): Libr
   for (const item of items) {
     byType[item.mediaType] += 1;
     byTracking[item.trackingState] += 1;
+    if (item.mediaType === 'game') byGamePlay[deriveGamePlayState(item)] += 1;
     if (item.favorite) favorites += 1;
     if (item.mediaType === 'game' && item.game?.hoursPlayed) {
       gameHoursPlayed += item.game.hoursPlayed;
@@ -102,8 +112,20 @@ export function computeStats(items: LibraryItem[], now: Date = new Date()): Libr
     total: items.length,
     byType,
     byTracking,
+    byGamePlay,
     completed: byTracking.completed,
-    backlog: byTracking.planned,
+    backlog: items.filter((item) =>
+      item.mediaType === 'game'
+        ? deriveGamePlayState(item) === 'backlog'
+        : item.trackingState === 'planned',
+    ).length,
+    gamesBeaten: byGamePlay.beaten + byGamePlay.completionist,
+    gamesOwned: items.filter(
+      (item) => item.mediaType === 'game' && deriveOwnership(item) === 'owned',
+    ).length,
+    gamesWanted: items.filter(
+      (item) => item.mediaType === 'game' && deriveOwnership(item) === 'not-owned',
+    ).length,
     favorites,
     gameHoursPlayed,
     averageRating: ratingCount > 0 ? ratingSum / ratingCount : undefined,
