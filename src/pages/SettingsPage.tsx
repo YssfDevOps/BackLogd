@@ -92,8 +92,9 @@ export function SettingsPage() {
           <h2>Provider API keys</h2>
         </div>
         <div className="notice">
-          Keys are stored only in this browser (IndexedDB) and are never committed or uploaded. TMDB
-          v3 keys and v4 read-access tokens are both supported.
+          Keys are stored only in this browser and are never uploaded. TMDB and RAWG are enough for
+          search and add. IGDB time-to-beat is optional — skip it and type “My expected hours” on a
+          game if you want.
         </div>
         <div className="field">
           <label htmlFor="tmdb">TMDB API key / token (movies & TV)</label>
@@ -128,10 +129,10 @@ export function SettingsPage() {
             placeholder="/api/igdb/time-to-beat"
           />
           <span className="hint">
-            Defaults to the built-in local proxy (<code>/api/igdb/time-to-beat</code>), which works
-            when you run the app locally with <code>TWITCH_CLIENT_ID</code> and{' '}
-            <code>TWITCH_CLIENT_SECRET</code> set. The secret stays server-side and is never put in
-            the app. For a hosted build, point this at your own serverless proxy instead.
+            Optional. The app works without this. Time-to-beat needs a server-side Twitch/IGDB
+            secret (browsers are not allowed to hold it), so it only works with{' '}
+            <code>npm start</code> on your PC, or your own tiny proxy. Default:{' '}
+            <code>/api/igdb/time-to-beat</code>.
           </span>
         </div>
         <div className="field">
