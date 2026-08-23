@@ -4,10 +4,12 @@ import { TRACKING_LABELS, TRACKING_STATES } from '../domain/media';
 import {
   advanceEpisode,
   advanceSeason,
+  catchUpToLatest,
   markComplete,
   moviePercent,
   saveWatchPosition,
 } from '../domain/progress';
+import { deriveTvStatus } from '../domain/tvStatus';
 import { formatDate, formatHours, formatPosition, parsePosition, releaseYear } from '../utils/time';
 
 interface Props {
@@ -44,6 +46,11 @@ export function DetailPanel({
 
   const { metadata } = item;
   const year = releaseYear(metadata.releaseDate);
+  const tvStatus = deriveTvStatus(item);
+  const showOriginal =
+    metadata.originalTitle && metadata.originalTitle !== metadata.title
+      ? metadata.originalTitle
+      : undefined;
 
   const setProgress = (patch: Partial<NonNullable<LibraryItem['progress']>>) => {
     onChange({ progress: { ...item.progress, ...patch } });
@@ -89,6 +96,9 @@ export function DetailPanel({
         />
         <div className="panel-body">
           <h2>{metadata.title}</h2>
+          {showOriginal && (
+            <div style={{ color: 'var(--text-2)', fontSize: 14, marginTop: 2 }}>{showOriginal}</div>
+          )}
           <div className="card-meta" style={{ marginTop: 8 }}>
             {year && <span>{year}</span>}
             <span>·</span>
@@ -97,6 +107,12 @@ export function DetailPanel({
               <span className="badge upcoming">Upcoming</span>
             )}
           </div>
+
+          {tvStatus.waiting && (
+            <div className="notice warn" style={{ marginTop: 14, marginBottom: 0 }}>
+              ⏳ {tvStatus.label}
+            </div>
+          )}
 
           {metadata.genres.length > 0 && (
             <div className="genres">
@@ -195,6 +211,11 @@ export function DetailPanel({
                   <button className="btn sm" onClick={() => onChange(advanceSeason(item))}>
                     ＋ Next season
                   </button>
+                  {item.metadata.lastAiredSeason !== undefined && (
+                    <button className="btn sm" onClick={() => onChange(catchUpToLatest(item))}>
+                      ✓ Caught up to latest
+                    </button>
+                  )}
                 </>
               )}
               {item.trackingState !== 'completed' && (

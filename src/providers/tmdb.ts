@@ -23,6 +23,16 @@ interface TmdbSearchItem {
   episode_run_time?: number[];
   number_of_seasons?: number;
   number_of_episodes?: number;
+  status?: string;
+  last_episode_to_air?: TmdbEpisode | null;
+  next_episode_to_air?: TmdbEpisode | null;
+  seasons?: { season_number: number; air_date?: string | null; episode_count?: number }[];
+}
+
+interface TmdbEpisode {
+  season_number?: number;
+  episode_number?: number;
+  air_date?: string | null;
 }
 
 type TmdbGenreKind = 'movie' | 'tv';
@@ -112,6 +122,18 @@ export class TmdbProvider implements MetadataProvider {
         .map((id) => genreLookup?.[id])
         .filter((name): name is string => Boolean(name));
 
+    const lastAired = item.last_episode_to_air ?? undefined;
+    const nextAired = item.next_episode_to_air ?? undefined;
+
+    // Find the earliest real season (ignoring specials, season 0) beyond the
+    // last aired one — this powers "Waiting for Season N" even when TMDB has no
+    // air date yet.
+    const lastAiredSeason = lastAired?.season_number;
+    const futureSeason = (item.seasons ?? [])
+      .filter((s) => s.season_number > 0)
+      .filter((s) => lastAiredSeason === undefined || s.season_number > lastAiredSeason)
+      .sort((a, b) => a.season_number - b.season_number)[0];
+
     return {
       title: item.title ?? item.name ?? 'Untitled',
       originalTitle: item.original_title ?? item.original_name,
@@ -124,6 +146,14 @@ export class TmdbProvider implements MetadataProvider {
       runtimeMinutes: item.runtime ?? item.episode_run_time?.[0],
       totalSeasons: item.number_of_seasons,
       totalEpisodes: item.number_of_episodes,
+      showStatus: item.status,
+      lastAiredSeason,
+      lastAiredEpisode: lastAired?.episode_number,
+      nextEpisodeAirDate: nextAired?.air_date ?? undefined,
+      nextEpisodeSeason: nextAired?.season_number,
+      nextEpisodeNumber: nextAired?.episode_number,
+      nextSeasonNumber: futureSeason?.season_number,
+      nextSeasonAirDate: futureSeason?.air_date ?? undefined,
     };
   }
 

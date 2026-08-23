@@ -1,23 +1,76 @@
 import { useMemo, useState } from 'react';
 import { useAllItems } from '../hooks/useLibrary';
-import type { MediaType } from '../domain/types';
+import type { LibraryItem, MediaType } from '../domain/types';
 import { MEDIA_LABELS } from '../domain/media';
 import { formatDate } from '../utils/time';
 
 const TYPE_EMOJI: Record<MediaType, string> = { tv: '📺', movie: '🎬', game: '🎮' };
 
+interface UpcomingEntry {
+  key: string;
+  item: LibraryItem;
+  date: string;
+  label: string;
+}
+
+function todayIso(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
+/** Builds every dated future entry: releases plus TV episode/season air dates. */
+function buildEntries(items: LibraryItem[]): UpcomingEntry[] {
+  const today = todayIso();
+  const entries: UpcomingEntry[] = [];
+
+  for (const item of items) {
+    const md = item.metadata;
+
+    // Unreleased movie/game (or any upcoming title) release date.
+    const releaseFuture =
+      (md.releaseDate && md.releaseDate > today) || md.releaseState === 'upcoming';
+    if (releaseFuture && md.releaseDate) {
+      entries.push({
+        key: `${item.localId}-release`,
+        item,
+        date: md.releaseDate,
+        label: 'Release',
+      });
+    }
+
+    // TV: next scheduled episode.
+    if (md.nextEpisodeAirDate && md.nextEpisodeAirDate >= today) {
+      const label =
+        md.nextEpisodeSeason && md.nextEpisodeNumber
+          ? `S${md.nextEpisodeSeason}·E${md.nextEpisodeNumber}`
+          : 'Next episode';
+      entries.push({ key: `${item.localId}-ep`, item, date: md.nextEpisodeAirDate, label });
+    }
+
+    // TV: next season with a known air date (distinct from the next-episode date).
+    if (
+      md.nextSeasonAirDate &&
+      md.nextSeasonAirDate >= today &&
+      md.nextSeasonAirDate !== md.nextEpisodeAirDate
+    ) {
+      entries.push({
+        key: `${item.localId}-season`,
+        item,
+        date: md.nextSeasonAirDate,
+        label: md.nextSeasonNumber ? `Season ${md.nextSeasonNumber}` : 'New season',
+      });
+    }
+  }
+
+  return entries.sort((a, b) => a.date.localeCompare(b.date));
+}
+
 export function UpcomingPage() {
   const items = useAllItems();
   const [typeFilter, setTypeFilter] = useState<MediaType | 'all'>('all');
 
-  const upcoming = useMemo(() => {
-    let list = (items ?? []).filter(
-      (i) => i.metadata.releaseState === 'upcoming' || (i.metadata.releaseDate ?? '') > todayIso(),
-    );
-    if (typeFilter !== 'all') list = list.filter((i) => i.mediaType === typeFilter);
-    return list.sort((a, b) =>
-      (a.metadata.releaseDate ?? '9999').localeCompare(b.metadata.releaseDate ?? '9999'),
-    );
+  const entries = useMemo(() => {
+    const built = buildEntries(items ?? []);
+    return typeFilter === 'all' ? built : built.filter((e) => e.item.mediaType === typeFilter);
   }, [items, typeFilter]);
 
   return (
@@ -25,7 +78,7 @@ export function UpcomingPage() {
       <div className="page-header">
         <div>
           <div className="page-title">Upcoming</div>
-          <div className="page-subtitle">Release dates across your whole library.</div>
+          <div className="page-subtitle">Releases and TV air dates across your whole library.</div>
         </div>
         <select
           value={typeFilter}
@@ -42,36 +95,39 @@ export function UpcomingPage() {
 
       {items === undefined ? (
         <div className="skeleton" style={{ height: 200 }} />
-      ) : upcoming.length === 0 ? (
+      ) : entries.length === 0 ? (
         <div className="empty">
           <div className="emoji">📅</div>
           <h3>Nothing upcoming</h3>
-          <p>Add unreleased movies, shows, or games to track their release dates here.</p>
+          <p>
+            Add unreleased movies, shows, or games — or catch up on a returning show — to see dates
+            here. Shows without an announced date appear in “Waiting for next season” on Home.
+          </p>
         </div>
       ) : (
         <div>
-          {upcoming.map((item) => (
-            <div className="result" key={item.localId}>
+          {entries.map((entry) => (
+            <div className="result" key={entry.key}>
               <div
                 className="thumb"
                 style={
-                  item.metadata.posterUrl
-                    ? { backgroundImage: `url(${item.metadata.posterUrl})` }
+                  entry.item.metadata.posterUrl
+                    ? { backgroundImage: `url(${entry.item.metadata.posterUrl})` }
                     : undefined
                 }
               />
               <div className="info">
                 <h4>
-                  {TYPE_EMOJI[item.mediaType]} {item.metadata.title}
+                  {TYPE_EMOJI[entry.item.mediaType]} {entry.item.metadata.title}
                 </h4>
                 <p>
-                  {MEDIA_LABELS[item.mediaType]} · {item.metadata.genres.join(', ') || 'No genres'}
+                  {MEDIA_LABELS[entry.item.mediaType]} · {entry.label}
                 </p>
               </div>
               <div style={{ textAlign: 'right' }}>
-                <div style={{ fontWeight: 700 }}>{formatDate(item.metadata.releaseDate)}</div>
+                <div style={{ fontWeight: 700 }}>{formatDate(entry.date)}</div>
                 <div className="badge upcoming" style={{ position: 'static', marginTop: 6 }}>
-                  Upcoming
+                  {entry.label}
                 </div>
               </div>
             </div>
@@ -80,8 +136,4 @@ export function UpcomingPage() {
       )}
     </div>
   );
-}
-
-function todayIso(): string {
-  return new Date().toISOString().slice(0, 10);
 }

@@ -1,5 +1,6 @@
 import type { LibraryItem } from '../domain/types';
 import { TRACKING_LABELS } from '../domain/media';
+import { deriveTvStatus } from '../domain/tvStatus';
 import { releaseYear } from '../utils/time';
 
 const TYPE_EMOJI: Record<LibraryItem['mediaType'], string> = {
@@ -16,6 +17,7 @@ interface Props {
 export function MediaCard({ item, onOpen }: Props) {
   const { metadata } = item;
   const year = releaseYear(metadata.releaseDate);
+  const tvStatus = deriveTvStatus(item);
   return (
     <div
       className="card"
@@ -42,9 +44,13 @@ export function MediaCard({ item, onOpen }: Props) {
         <div className="card-title">{metadata.title}</div>
         <div className="card-meta">
           {year && <span>{year}</span>}
-          <span className={`status-pill ${item.trackingState}`}>
-            {TRACKING_LABELS[item.trackingState]}
-          </span>
+          {tvStatus.waiting ? (
+            <span className="status-pill paused">{tvStatus.label}</span>
+          ) : (
+            <span className={`status-pill ${item.trackingState}`}>
+              {TRACKING_LABELS[item.trackingState]}
+            </span>
+          )}
         </div>
       </div>
     </div>
