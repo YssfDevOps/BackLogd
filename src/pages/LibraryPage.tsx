@@ -1,0 +1,223 @@
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { MediaCard } from '../components/MediaCard';
+import { DetailPanel } from '../components/DetailPanel';
+import { useItemsByType, useLibraryActions } from '../hooks/useLibrary';
+import type { LibraryItem, MediaType, TrackingState } from '../domain/types';
+import {
+  MEDIA_LABELS,
+  TRACKING_LABELS,
+  TRACKING_STATES,
+  matchesLibraryQuery,
+} from '../domain/media';
+import {
+  DURATION_BUCKETS,
+  compareByEstimatedHours,
+  matchesDurationBucket,
+  type DurationBucket,
+} from '../domain/picker';
+
+type SortKey = 'added' | 'activity' | 'title' | 'rating' | 'release' | 'hours';
+
+const BASE_SORTS: { key: SortKey; label: string }[] = [
+  { key: 'added', label: 'Date added' },
+  { key: 'activity', label: 'Last activity' },
+  { key: 'title', label: 'Title (A–Z)' },
+  { key: 'rating', label: 'Rating' },
+  { key: 'release', label: 'Release date' },
+];
+
+function sortsFor(mediaType: MediaType): { key: SortKey; label: string }[] {
+  if (mediaType === 'tv') return BASE_SORTS;
+  return [...BASE_SORTS, { key: 'hours', label: 'Estimated hours' }];
+}
+
+function sortItems(items: LibraryItem[], key: SortKey): LibraryItem[] {
+  const copy = [...items];
+  switch (key) {
+    case 'title':
+      return copy.sort((a, b) => a.metadata.title.localeCompare(b.metadata.title));
+    case 'rating':
+      return copy.sort((a, b) => (b.personalRating ?? -1) - (a.personalRating ?? -1));
+    case 'release':
+      return copy.sort((a, b) =>
+        (b.metadata.releaseDate ?? '').localeCompare(a.metadata.releaseDate ?? ''),
+      );
+    case 'activity':
+      return copy.sort((a, b) => b.lastActivityAt.localeCompare(a.lastActivityAt));
+    case 'hours':
+      return copy.sort(compareByEstimatedHours);
+    case 'added':
+    default:
+      return copy.sort((a, b) => b.addedAt.localeCompare(a.addedAt));
+  }
+}
+
+export function LibraryPage({ mediaType }: { mediaType: MediaType }) {
+  const items = useItemsByType(mediaType);
+  const { update, remove, refresh, refreshingId, refreshError } = useLibraryActions();
+  const [params, setParams] = useSearchParams();
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [query, setQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState<TrackingState | 'all'>('all');
+  const [releaseFilter, setReleaseFilter] = useState<'all' | 'released' | 'upcoming'>('all');
+  const [favOnly, setFavOnly] = useState(false);
+  const [duration, setDuration] = useState<DurationBucket>('all');
+  const [sort, setSort] = useState<SortKey>('added');
+  const hasDuration = mediaType === 'game' || mediaType === 'movie';
+  const sorts = sortsFor(mediaType);
+
+  // Command palette (and deep links) open a title via ?open=<localId>.
+  useEffect(() => {
+    const open = params.get('open');
+    if (!open) return;
+    setSelectedId(open);
+    const next = new URLSearchParams(params);
+    next.delete('open');
+    setParams(next, { replace: true });
+  }, [params, setParams]);
+
+  const filtered = useMemo(() => {
+    let list = items ?? [];
+    if (query.trim()) {
+      list = list.filter((i) => matchesLibraryQuery(i, query));
+    }
+    if (statusFilter !== 'all') list = list.filter((i) => i.trackingState === statusFilter);
+    if (releaseFilter !== 'all')
+      list = list.filter((i) => i.metadata.releaseState === releaseFilter);
+    if (favOnly) list = list.filter((i) => i.favorite);
+    if (hasDuration && duration !== 'all') {
+      list = list.filter((i) => matchesDurationBucket(i, duration));
+    }
+    return sortItems(list, sort);
+  }, [items, query, statusFilter, releaseFilter, favOnly, duration, hasDuration, sort]);
+
+  const selected = selectedId
+    ? ((items ?? []).find((i) => i.localId === selectedId) ?? null)
+    : null;
+  const total = items?.length ?? 0;
+
+  return (
+    <div>
+      <div className="page-header">
+        <div>
+          <div className="page-title">{MEDIA_LABELS[mediaType]}</div>
+          <div className="page-subtitle">
+            {total} {total === 1 ? 'title' : 'titles'} in your library
+          </div>
+        </div>
+        <Link to={`/add?type=${mediaType}`} className="btn primary">
+          ＋ Add {mediaType === 'game' ? 'game' : mediaType === 'tv' ? 'show' : 'movie'}
+        </Link>
+      </div>
+
+      <div className="toolbar">
+        <input
+          className="search"
+          placeholder={`Search your ${MEDIA_LABELS[mediaType].toLowerCase()}…`}
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          aria-label="Search library"
+        />
+        <select
+          value={statusFilter}
+          onChange={(e) => setStatusFilter(e.target.value as TrackingState | 'all')}
+          aria-label="Filter by status"
+        >
+          <option value="all">All statuses</option>
+          {TRACKING_STATES.map((s) => (
+            <option key={s} value={s}>
+              {TRACKING_LABELS[s]}
+            </option>
+          ))}
+        </select>
+        <select
+          value={releaseFilter}
+          onChange={(e) => setReleaseFilter(e.target.value as typeof releaseFilter)}
+          aria-label="Filter by release"
+        >
+          <option value="all">Released & upcoming</option>
+          <option value="released">Released</option>
+          <option value="upcoming">Upcoming</option>
+        </select>
+        {hasDuration ? (
+          <select
+            value={duration}
+            onChange={(e) => setDuration(e.target.value as DurationBucket)}
+            aria-label="Filter by estimated length"
+          >
+            {DURATION_BUCKETS.map((b) => (
+              <option key={b.key} value={b.key}>
+                {b.label}
+              </option>
+            ))}
+          </select>
+        ) : null}
+        <select
+          value={sort}
+          onChange={(e) => setSort(e.target.value as SortKey)}
+          aria-label="Sort by"
+        >
+          {sorts.map((s) => (
+            <option key={s.key} value={s.key}>
+              Sort: {s.label}
+            </option>
+          ))}
+        </select>
+        <button
+          type="button"
+          className={`btn sm ${favOnly ? 'primary' : ''}`}
+          aria-pressed={favOnly}
+          onClick={() => setFavOnly((v) => !v)}
+          title="Show favorites only"
+        >
+          ★ Favorites
+        </button>
+      </div>
+
+      {items === undefined ? (
+        <div className="grid">
+          {Array.from({ length: 8 }).map((_, i) => (
+            <div key={i} className="skeleton" style={{ aspectRatio: '2 / 3' }} />
+          ))}
+        </div>
+      ) : total === 0 ? (
+        <div className="empty">
+          <div className="emoji">🎞️</div>
+          <h3>No {MEDIA_LABELS[mediaType].toLowerCase()} yet</h3>
+          <p>Search a provider or add a custom entry to get started.</p>
+          <Link to={`/add?type=${mediaType}`} className="btn primary" style={{ marginTop: 14 }}>
+            Add {MEDIA_LABELS[mediaType].toLowerCase()}
+          </Link>
+        </div>
+      ) : filtered.length === 0 ? (
+        <div className="empty">
+          <div className="emoji">🔍</div>
+          <h3>No matches</h3>
+          <p>Try clearing filters or searching a different term.</p>
+        </div>
+      ) : (
+        <div className="grid">
+          {filtered.map((item) => (
+            <MediaCard key={item.localId} item={item} onOpen={(i) => setSelectedId(i.localId)} />
+          ))}
+        </div>
+      )}
+
+      {selected && (
+        <DetailPanel
+          item={selected}
+          onClose={() => setSelectedId(null)}
+          onChange={(changes) => update(selected.localId, changes)}
+          onRemove={() => {
+            remove(selected.localId);
+            setSelectedId(null);
+          }}
+          onRefresh={() => refresh(selected)}
+          refreshing={refreshingId === selected.localId}
+          refreshError={refreshError}
+        />
+      )}
+    </div>
+  );
+}

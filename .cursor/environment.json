@@ -1,0 +1,11 @@
+{
+  "name": "BackLogd",
+  "install": "npm ci && npx playwright install --with-deps chromium",
+  "terminals": [
+    {
+      "name": "vite-dev",
+      "command": "npm run dev"
+    }
+  ],
+  "ports": [5173]
+}
