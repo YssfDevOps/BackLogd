@@ -4,7 +4,7 @@ import { useSettings } from '../context/SettingsContext';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { libraryRepository } from '../db/repository';
 import { buildLibraryItem, MEDIA_LABELS, TRACKING_LABELS, TRACKING_STATES } from '../domain/media';
-import { GAME_PLAY_LABELS, GAME_PLAY_STATES } from '../domain/game';
+import { GAME_ADD_LABELS, GAME_ADD_STATES } from '../domain/game';
 import type { GamePlayState, MediaType, TrackingState } from '../domain/types';
 import { ProviderError, type ProviderSearchResult } from '../providers/types';
 import { releaseYear } from '../utils/time';
@@ -253,9 +253,9 @@ function SearchResultRow({
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         {result.mediaType === 'game' ? (
           <select value={playState} onChange={(e) => setPlayState(e.target.value as GamePlayState)}>
-            {GAME_PLAY_STATES.map((s) => (
+            {GAME_ADD_STATES.map((s) => (
               <option key={s} value={s}>
-                {GAME_PLAY_LABELS[s]}
+                {GAME_ADD_LABELS[s]}
               </option>
             ))}
           </select>
@@ -384,16 +384,18 @@ function ManualAddForm({
             </span>
           </div>
           <div className="field" style={{ margin: 0 }}>
-            <label htmlFor="m-status">Initial status</label>
+            <label htmlFor="m-status">
+              {mediaType === 'game' ? 'Owned or want to buy' : 'Initial status'}
+            </label>
             {mediaType === 'game' ? (
               <select
                 id="m-status"
                 value={form.playState}
                 onChange={(e) => setForm({ ...form, playState: e.target.value as GamePlayState })}
               >
-                {GAME_PLAY_STATES.map((s) => (
+                {GAME_ADD_STATES.map((s) => (
                   <option key={s} value={s}>
-                    {GAME_PLAY_LABELS[s]}
+                    {GAME_ADD_LABELS[s]}
                   </option>
                 ))}
               </select>

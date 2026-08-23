@@ -6,11 +6,14 @@ import type { EpisodeInfo } from '../providers/types';
 import { TRACKING_LABELS, TRACKING_STATES } from '../domain/media';
 import {
   GAME_PLAY_LABELS,
-  GAME_PLAY_STATES,
+  OWNED_PLAY_STATES,
+  OWNERSHIP_LABELS,
   PLAY_MODE_LABELS,
   applyGamePlayState,
+  applyOwnership,
   communityBeatenPercent,
   deriveGamePlayState,
+  deriveOwnership,
   preferredPlatform,
 } from '../domain/game';
 import { estimatedHours, hoursProgressPercent } from '../domain/picker';
@@ -214,6 +217,7 @@ export function DetailPanel({
     currentSeason >= (maxSeasonNumber(item) ?? currentSeason);
 
   const playState = item.mediaType === 'game' ? deriveGamePlayState(item) : undefined;
+  const ownership = item.mediaType === 'game' ? deriveOwnership(item) : undefined;
   const platformChoices = (() => {
     const listed = item.metadata.platforms ?? [];
     const preferred = preferredPlatform(listed);
@@ -497,8 +501,8 @@ export function DetailPanel({
           {item.mediaType === 'game' && item.game && (
             <>
               <p className="hint" style={{ marginTop: 4, marginBottom: 10 }}>
-                Games use their own states — not TV/movie statuses. Play mode is inferred from RAWG
-                tags when possible; override it if the guess is wrong
+                Split games you already own from games you still want to buy. Play mode is inferred
+                from RAWG tags when possible
                 {item.metadata.suggestedPlayMode && item.metadata.suggestedPlayMode !== 'unknown'
                   ? ` (catalog guess: ${PLAY_MODE_LABELS[item.metadata.suggestedPlayMode]})`
                   : ''}
@@ -506,21 +510,36 @@ export function DetailPanel({
               </p>
               <div className="detail-grid">
                 <div className="field" style={{ margin: 0 }}>
-                  <label htmlFor="playstate">Play state</label>
+                  <label htmlFor="ownership">Collection</label>
                   <select
-                    id="playstate"
-                    value={playState}
+                    id="ownership"
+                    value={ownership}
                     onChange={(e) =>
-                      onChange(applyGamePlayState(item, e.target.value as GamePlayState))
+                      onChange(applyOwnership(item, e.target.value as 'owned' | 'not-owned'))
                     }
                   >
-                    {GAME_PLAY_STATES.map((state) => (
-                      <option key={state} value={state}>
-                        {GAME_PLAY_LABELS[state]}
-                      </option>
-                    ))}
+                    <option value="owned">{OWNERSHIP_LABELS.owned}</option>
+                    <option value="not-owned">{OWNERSHIP_LABELS['not-owned']}</option>
                   </select>
                 </div>
+                {ownership === 'owned' ? (
+                  <div className="field" style={{ margin: 0 }}>
+                    <label htmlFor="playstate">Play state</label>
+                    <select
+                      id="playstate"
+                      value={playState === 'wishlist' ? 'backlog' : playState}
+                      onChange={(e) =>
+                        onChange(applyGamePlayState(item, e.target.value as GamePlayState))
+                      }
+                    >
+                      {OWNED_PLAY_STATES.map((state) => (
+                        <option key={state} value={state}>
+                          {GAME_PLAY_LABELS[state]}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                ) : null}
                 <div className="field" style={{ margin: 0 }}>
                   <label htmlFor="playmode">Play mode</label>
                   <select
@@ -549,19 +568,23 @@ export function DetailPanel({
                     ))}
                   </select>
                 </div>
-                <div className="field" style={{ margin: 0 }}>
-                  <label htmlFor="hoursPlayed">Hours played</label>
-                  <input
-                    id="hoursPlayed"
-                    type="number"
-                    min={0}
-                    step={0.5}
-                    value={item.game.hoursPlayed ?? ''}
-                    onChange={(e) =>
-                      setGame({ hoursPlayed: e.target.value ? Number(e.target.value) : undefined })
-                    }
-                  />
-                </div>
+                {ownership === 'owned' ? (
+                  <div className="field" style={{ margin: 0 }}>
+                    <label htmlFor="hoursPlayed">Hours played</label>
+                    <input
+                      id="hoursPlayed"
+                      type="number"
+                      min={0}
+                      step={0.5}
+                      value={item.game.hoursPlayed ?? ''}
+                      onChange={(e) =>
+                        setGame({
+                          hoursPlayed: e.target.value ? Number(e.target.value) : undefined,
+                        })
+                      }
+                    />
+                  </div>
+                ) : null}
                 <div className="field" style={{ margin: 0 }}>
                   <label htmlFor="manualHours">My expected hours</label>
                   <input
@@ -578,7 +601,12 @@ export function DetailPanel({
                   />
                 </div>
               </div>
-              {hourTarget ? (
+              {ownership === 'not-owned' ? (
+                <div className="notice" style={{ marginTop: 8 }}>
+                  On your buy list — not in the owned library yet.
+                </div>
+              ) : null}
+              {ownership === 'owned' && hourTarget ? (
                 <div className="kv" style={{ marginBottom: 12 }}>
                   <div className="k">Progress vs estimate</div>
                   <div className="v">
@@ -594,34 +622,49 @@ export function DetailPanel({
                     </div>
                   </div>
                 </div>
-              ) : (
-                <p className="hint">Add your own hour estimate if the catalog has none.</p>
-              )}
-              <div className="panel-actions" style={{ marginTop: 0, marginBottom: 8 }}>
-                <button
-                  className="btn sm"
-                  onClick={() => onChange(applyGamePlayState(item, 'playing'))}
-                >
-                  Start playing
-                </button>
-                <button
-                  className="btn sm"
-                  onClick={() => onChange(applyGamePlayState(item, 'beaten'))}
-                >
-                  Beat story
-                </button>
-                <button
-                  className="btn sm"
-                  onClick={() => onChange(applyGamePlayState(item, 'completionist'))}
-                >
-                  100%
-                </button>
-                <button
-                  className="btn sm"
-                  onClick={() => onChange(applyGamePlayState(item, 'dropped'))}
-                >
-                  Drop
-                </button>
+              ) : null}
+              <div className="panel-actions" style={{ marginTop: 8, marginBottom: 8 }}>
+                {ownership === 'not-owned' ? (
+                  <button
+                    className="btn primary sm"
+                    onClick={() => onChange(applyOwnership(item, 'owned'))}
+                  >
+                    I own this now
+                  </button>
+                ) : (
+                  <>
+                    <button
+                      className="btn sm"
+                      onClick={() => onChange(applyGamePlayState(item, 'playing'))}
+                    >
+                      Start playing
+                    </button>
+                    <button
+                      className="btn sm"
+                      onClick={() => onChange(applyGamePlayState(item, 'beaten'))}
+                    >
+                      Beat story
+                    </button>
+                    <button
+                      className="btn sm"
+                      onClick={() => onChange(applyGamePlayState(item, 'completionist'))}
+                    >
+                      100%
+                    </button>
+                    <button
+                      className="btn sm"
+                      onClick={() => onChange(applyGamePlayState(item, 'dropped'))}
+                    >
+                      Drop
+                    </button>
+                    <button
+                      className="btn sm"
+                      onClick={() => onChange(applyOwnership(item, 'not-owned'))}
+                    >
+                      Move to want to buy
+                    </button>
+                  </>
+                )}
               </div>
               {lengthLine && (
                 <div className="kv" style={{ marginBottom: 12 }}>

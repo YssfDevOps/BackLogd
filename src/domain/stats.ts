@@ -1,6 +1,6 @@
 import type { GamePlayState, LibraryItem, MediaType, TrackingState } from './types';
 import { TRACKING_STATES } from './media';
-import { deriveGamePlayState, GAME_PLAY_STATES } from './game';
+import { deriveGamePlayState, deriveOwnership, GAME_PLAY_STATES } from './game';
 
 export interface GenreCount {
   genre: string;
@@ -23,6 +23,8 @@ export interface LibraryStats {
   completed: number;
   backlog: number;
   gamesBeaten: number;
+  gamesOwned: number;
+  gamesWanted: number;
   favorites: number;
   gameHoursPlayed: number;
   averageRating?: number;
@@ -118,6 +120,12 @@ export function computeStats(items: LibraryItem[], now: Date = new Date()): Libr
         : item.trackingState === 'planned',
     ).length,
     gamesBeaten: byGamePlay.beaten + byGamePlay.completionist,
+    gamesOwned: items.filter(
+      (item) => item.mediaType === 'game' && deriveOwnership(item) === 'owned',
+    ).length,
+    gamesWanted: items.filter(
+      (item) => item.mediaType === 'game' && deriveOwnership(item) === 'not-owned',
+    ).length,
     favorites,
     gameHoursPlayed,
     averageRating: ratingCount > 0 ? ratingSum / ratingCount : undefined,

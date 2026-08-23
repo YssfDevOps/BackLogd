@@ -18,13 +18,29 @@ export const GAME_PLAY_STATES: GamePlayState[] = [
 ];
 
 export const GAME_PLAY_LABELS: Record<GamePlayState, string> = {
-  wishlist: 'Wishlist',
+  wishlist: 'Want to buy',
   backlog: 'Backlog',
   playing: 'Playing now',
   'on-hold': 'On hold',
   beaten: 'Beaten',
   completionist: '100%',
   dropped: 'Dropped',
+};
+
+/** Play states that only apply once the game is in your library (owned). */
+export const OWNED_PLAY_STATES: GamePlayState[] = GAME_PLAY_STATES.filter((s) => s !== 'wishlist');
+
+export const OWNERSHIP_LABELS: Record<'owned' | 'not-owned', string> = {
+  owned: 'Owned',
+  'not-owned': 'Want to buy',
+};
+
+export const GAME_ADD_STATES = ['wishlist', 'backlog', 'playing'] as const;
+
+export const GAME_ADD_LABELS: Record<(typeof GAME_ADD_STATES)[number], string> = {
+  wishlist: 'Want to buy',
+  backlog: 'I own this',
+  playing: 'Playing now',
 };
 
 export const PLAY_MODE_LABELS: Record<PlayMode, string> = {
@@ -105,6 +121,34 @@ export function playStateToTracking(state: GamePlayState): TrackingState {
 
 export function playStateToOwnership(state: GamePlayState): OwnershipState {
   return state === 'wishlist' ? 'not-owned' : 'owned';
+}
+
+/** Owned vs want-to-buy, independent of whether you are currently playing it. */
+export function deriveOwnership(item: LibraryItem): 'owned' | 'not-owned' {
+  if (deriveGamePlayState(item) === 'wishlist') return 'not-owned';
+  if (item.game?.ownershipState === 'not-owned') return 'not-owned';
+  return 'owned';
+}
+
+export function isOwned(item: LibraryItem): boolean {
+  return deriveOwnership(item) === 'owned';
+}
+
+/** Move a game between “I own this” and “I want to buy it”. */
+export function applyOwnership(
+  item: LibraryItem,
+  ownership: 'owned' | 'not-owned',
+): Partial<LibraryItem> {
+  if (ownership === 'not-owned') return applyGamePlayState(item, 'wishlist');
+  if (deriveGamePlayState(item) === 'wishlist') return applyGamePlayState(item, 'backlog');
+  const playState = deriveGamePlayState(item);
+  return {
+    game: {
+      ...(item.game ?? { playMode: 'unknown' as PlayMode, ownershipState: 'owned' }),
+      ownershipState: 'owned',
+      playState,
+    },
+  };
 }
 
 /** Apply a game-specific status, keeping trackingState/ownership in sync. */
