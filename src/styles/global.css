@@ -397,16 +397,16 @@ textarea {
   color: var(--warning);
 }
 .card .badge.owned {
-  top: auto;
-  bottom: 8px;
   color: var(--success);
   border: 1px solid rgba(74, 222, 128, 0.35);
 }
 .card .badge.want {
-  top: auto;
-  bottom: 8px;
   color: var(--warning);
   border: 1px solid rgba(251, 191, 36, 0.35);
+}
+.card .badge.upcoming + .badge.owned,
+.card .badge.upcoming + .badge.want {
+  top: 36px;
 }
 .card .fav {
   position: absolute;
