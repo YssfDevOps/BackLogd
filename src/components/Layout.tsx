@@ -1,6 +1,7 @@
 import { NavLink, Outlet } from 'react-router-dom';
 import { useAutoRefresh, useUnseenUpdateCount } from '../hooks/useRefresh';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
+import { CommandPalette } from './CommandPalette';
 
 interface NavItem {
   to: string;
@@ -68,8 +69,13 @@ export function Layout() {
         <Links items={primary} />
         <div className="nav-section">Library</div>
         <Links items={SECONDARY} />
-        <div className="sidebar-footer">Local-first · Your data stays on this device.</div>
+        <div className="sidebar-footer">
+          Press <kbd>⌘/Ctrl</kbd> + <kbd>K</kbd> to jump anywhere.
+          <br />
+          Local-first · Your data stays on this device.
+        </div>
       </nav>
+      <CommandPalette />
       <main className="content">
         {!online && (
           <div className="offline-banner" role="status">
