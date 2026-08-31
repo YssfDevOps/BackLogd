@@ -1,3 +1,4 @@
+import { hoursProgressPercent } from './picker';
 import type { LibraryItem, TrackingState } from './types';
 
 /**
@@ -201,4 +202,61 @@ export function moviePercent(item: LibraryItem): number | undefined {
   if (!runtime || runtime <= 0 || position === undefined) return undefined;
   const pct = Math.round((position / (runtime * 60)) * 100);
   return Math.min(100, Math.max(0, pct));
+}
+
+/** Episodes finished so far, counting prior seasons when TMDB gave per-season counts. */
+export function tvEpisodesWatched(item: LibraryItem): number {
+  const season = item.progress?.seasonNumber;
+  const episode = item.progress?.episodeNumber ?? 0;
+  if (season === undefined) return 0;
+  const counts = item.metadata.seasonEpisodeCounts;
+  if (!counts?.length) return Math.max(0, episode);
+  let watched = 0;
+  for (const row of counts) {
+    if (row.season < season) watched += row.episodes;
+    else if (row.season === season) watched += Math.min(Math.max(0, episode), row.episodes);
+  }
+  return watched;
+}
+
+/** Series completion as a 0–100 percent, when total episode count is known. */
+export function tvProgressPercent(item: LibraryItem): number | undefined {
+  const total = item.metadata.totalEpisodes;
+  if (!total || total <= 0) return undefined;
+  if (item.trackingState === 'completed') return 100;
+  const watched = tvEpisodesWatched(item);
+  if (!watched) return undefined;
+  return Math.min(100, Math.round((watched / total) * 100));
+}
+
+/** Best-effort progress bar for library cards. */
+export function cardProgressPercent(item: LibraryItem): number | undefined {
+  if (item.mediaType === 'movie') {
+    if (item.trackingState === 'completed') return 100;
+    return moviePercent(item);
+  }
+  if (item.mediaType === 'tv') return tvProgressPercent(item);
+  if (item.mediaType === 'game') return hoursProgressPercent(item);
+  return undefined;
+}
+
+/** Minutes the user has actually spent, used by Statistics. */
+export function minutesInvested(item: LibraryItem): number {
+  if (item.mediaType === 'movie') {
+    if (item.trackingState === 'completed') return item.metadata.runtimeMinutes ?? 0;
+    const pos = item.progress?.positionSeconds;
+    return pos ? Math.round(pos / 60) : 0;
+  }
+  if (item.mediaType === 'tv') {
+    const epMin = item.metadata.runtimeMinutes ?? 0;
+    if (!epMin) return 0;
+    if (item.trackingState === 'completed') {
+      return epMin * (item.metadata.totalEpisodes ?? 0);
+    }
+    return epMin * tvEpisodesWatched(item);
+  }
+  if (item.mediaType === 'game') {
+    return Math.round((item.game?.hoursPlayed ?? 0) * 60);
+  }
+  return 0;
 }

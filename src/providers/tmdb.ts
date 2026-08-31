@@ -1,4 +1,5 @@
 import type { MediaType, ProviderMetadata } from '../domain/types';
+import { pickWatchProviderNames, regionFromLocale } from '../domain/watchProviders';
 import {
   ProviderError,
   type EpisodeInfo,
@@ -32,6 +33,17 @@ interface TmdbSearchItem {
   last_episode_to_air?: TmdbEpisode | null;
   next_episode_to_air?: TmdbEpisode | null;
   seasons?: { season_number: number; air_date?: string | null; episode_count?: number }[];
+  'watch/providers'?: {
+    results?: Record<
+      string,
+      {
+        flatrate?: { provider_name?: string }[];
+        rent?: { provider_name?: string }[];
+        buy?: { provider_name?: string }[];
+        ads?: { provider_name?: string }[];
+      }
+    >;
+  };
 }
 
 interface TmdbEpisode {
@@ -191,9 +203,12 @@ export class TmdbProvider implements MetadataProvider {
 
   async getDetails(providerId: string, mediaType: MediaType): Promise<ProviderMetadata> {
     const path = mediaType === 'movie' ? `/movie/${providerId}` : `/tv/${providerId}`;
-    const url = this.authenticatedUrl(path, {});
+    const url = this.authenticatedUrl(path, { append_to_response: 'watch/providers' });
     const item = await this.request<TmdbSearchItem>(url);
-    return this.toMetadata(item, mediaType);
+    const metadata = this.toMetadata(item, mediaType);
+    const region = typeof navigator !== 'undefined' ? regionFromLocale(navigator.language) : 'US';
+    const watchProviders = pickWatchProviderNames(item['watch/providers'], region);
+    return watchProviders.length > 0 ? { ...metadata, watchProviders } : metadata;
   }
 
   /** Fetches the episode list (numbers, titles, air dates) for one TV season. */

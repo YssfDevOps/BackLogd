@@ -3,6 +3,7 @@ import { useAllItems } from '../hooks/useLibrary';
 import type { LibraryItem, MediaType } from '../domain/types';
 import { MEDIA_LABELS } from '../domain/media';
 import { formatDate } from '../utils/time';
+import { formatRelative } from '../utils/relativeTime';
 
 const TYPE_EMOJI: Record<MediaType, string> = { tv: '📺', movie: '🎬', game: '🎮' };
 
@@ -73,6 +74,47 @@ export function UpcomingPage() {
     return typeFilter === 'all' ? built : built.filter((e) => e.item.mediaType === typeFilter);
   }, [items, typeFilter]);
 
+  const groups = useMemo(() => {
+    const weekLimit = new Date();
+    weekLimit.setDate(weekLimit.getDate() + 7);
+    const weekIso = weekLimit.toISOString().slice(0, 10);
+    const thisWeek: UpcomingEntry[] = [];
+    const later: UpcomingEntry[] = [];
+    for (const entry of entries) {
+      if (entry.date <= weekIso) thisWeek.push(entry);
+      else later.push(entry);
+    }
+    return { thisWeek, later };
+  }, [entries]);
+
+  const renderEntry = (entry: UpcomingEntry) => (
+    <div className="result" key={entry.key}>
+      <div
+        className="thumb"
+        style={
+          entry.item.metadata.posterUrl
+            ? { backgroundImage: `url(${entry.item.metadata.posterUrl})` }
+            : undefined
+        }
+      />
+      <div className="info">
+        <h4>
+          {TYPE_EMOJI[entry.item.mediaType]} {entry.item.metadata.title}
+        </h4>
+        <p>
+          {MEDIA_LABELS[entry.item.mediaType]} · {entry.label}
+        </p>
+      </div>
+      <div style={{ textAlign: 'right' }}>
+        <div style={{ fontWeight: 700 }}>{formatDate(entry.date)}</div>
+        <div className="upcoming-when">{formatRelative(entry.date)}</div>
+        <div className="badge upcoming" style={{ position: 'static', marginTop: 6 }}>
+          {entry.label}
+        </div>
+      </div>
+    </div>
+  );
+
   return (
     <div>
       <div className="page-header">
@@ -106,32 +148,22 @@ export function UpcomingPage() {
         </div>
       ) : (
         <div>
-          {entries.map((entry) => (
-            <div className="result" key={entry.key}>
-              <div
-                className="thumb"
-                style={
-                  entry.item.metadata.posterUrl
-                    ? { backgroundImage: `url(${entry.item.metadata.posterUrl})` }
-                    : undefined
-                }
-              />
-              <div className="info">
-                <h4>
-                  {TYPE_EMOJI[entry.item.mediaType]} {entry.item.metadata.title}
-                </h4>
-                <p>
-                  {MEDIA_LABELS[entry.item.mediaType]} · {entry.label}
-                </p>
+          {groups.thisWeek.length > 0 ? (
+            <div className="section">
+              <div className="section-head">
+                <h2>This week</h2>
               </div>
-              <div style={{ textAlign: 'right' }}>
-                <div style={{ fontWeight: 700 }}>{formatDate(entry.date)}</div>
-                <div className="badge upcoming" style={{ position: 'static', marginTop: 6 }}>
-                  {entry.label}
-                </div>
-              </div>
+              {groups.thisWeek.map(renderEntry)}
             </div>
-          ))}
+          ) : null}
+          {groups.later.length > 0 ? (
+            <div className="section">
+              <div className="section-head">
+                <h2>Later</h2>
+              </div>
+              {groups.later.map(renderEntry)}
+            </div>
+          ) : null}
         </div>
       )}
     </div>
