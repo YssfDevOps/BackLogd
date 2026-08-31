@@ -1,5 +1,6 @@
 import type { LibraryItem, MediaType } from './types';
 import { deriveGamePlayState } from './game';
+import { isQueued } from './queue';
 
 export interface PickerFilters {
   mediaType?: MediaType | 'all';
@@ -101,6 +102,8 @@ export function pickFromBacklog(
 ): LibraryItem | undefined {
   const candidates = backlogCandidates(items, filters);
   if (candidates.length === 0) return undefined;
-  const index = Math.min(candidates.length - 1, Math.floor(rng() * candidates.length));
-  return candidates[index];
+  const queued = candidates.filter(isQueued);
+  const pool = queued.length > 0 ? queued : candidates;
+  const index = Math.min(pool.length - 1, Math.floor(rng() * pool.length));
+  return pool[index];
 }

@@ -72,6 +72,11 @@ describe('TmdbProvider genre resolution', () => {
           genres: [{ id: 878, name: 'Science Fiction' }],
           runtime: 164,
           release_date: '2017-10-06',
+          'watch/providers': {
+            results: {
+              US: { flatrate: [{ provider_name: 'Netflix' }, { provider_name: 'Max' }] },
+            },
+          },
         },
       ],
     ]);
@@ -81,6 +86,7 @@ describe('TmdbProvider genre resolution', () => {
 
     expect(details.genres).toEqual(['Science Fiction']);
     expect(details.runtimeMinutes).toBe(164);
+    expect(details.watchProviders).toEqual(['Netflix', 'Max']);
   });
 
   it('maps season episode counts from a TV detail response', async () => {

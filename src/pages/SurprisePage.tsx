@@ -67,6 +67,7 @@ export function SurprisePage() {
         </button>
         <span style={{ color: 'var(--text-2)', fontSize: 13 }}>
           {candidateCount} match{candidateCount === 1 ? '' : 'es'} in backlog
+          {candidateCount > 0 ? ' · Up next titles are preferred' : ''}
         </span>
       </div>
 
