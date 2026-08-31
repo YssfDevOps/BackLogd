@@ -12,3 +12,4 @@ BackLogd is a local-first Vite + React PWA. Library data lives in IndexedDB (`ba
 - TMDB `getDetails` requests `append_to_response=watch/providers`. Region comes from Settings `watchProviderRegion` or the browser locale.
 - Diary (`/activity`) is built from `activityLog`. If an item has a log but `completedAt` / `startedAt` never made it in (older game finishes), those timestamps are still shown.
 - Home rails start with Continue watching / Continue playing, then Up next. There is no “Because you liked…” recommendations rail.
+- Collections (`/collections`) splits **#tag shelves** from **streaming services** so they no longer share the same chip cloud.
