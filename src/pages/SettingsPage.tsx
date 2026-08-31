@@ -12,6 +12,7 @@ export function SettingsPage() {
   const [rawg, setRawg] = useState(settings.rawgApiKey ?? '');
   const [proxy, setProxy] = useState(settings.gameLengthProxyUrl ?? '');
   const [ttl, setTtl] = useState(settings.refreshTtlHours);
+  const [region, setRegion] = useState(settings.watchProviderRegion ?? '');
   const [savedFlash, setSavedFlash] = useState('');
   const [importFlash, setImportFlash] = useState<{ kind: string; msg: string } | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
@@ -23,6 +24,7 @@ export function SettingsPage() {
       rawgApiKey: rawg.trim() || undefined,
       gameLengthProxyUrl: proxy.trim() || undefined,
       refreshTtlHours: Number(ttl) || 24,
+      watchProviderRegion: region.trim().toUpperCase() || undefined,
     });
     setSavedFlash('Settings saved locally.');
     setTimeout(() => setSavedFlash(''), 2500);
@@ -133,6 +135,20 @@ export function SettingsPage() {
             secret (browsers are not allowed to hold it), so it only works with{' '}
             <code>npm start</code> on your PC, or your own tiny proxy. Default:{' '}
             <code>/api/igdb/time-to-beat</code>.
+          </span>
+        </div>
+        <div className="field">
+          <label htmlFor="region">Watch-provider region</label>
+          <input
+            id="region"
+            value={region}
+            onChange={(e) => setRegion(e.target.value)}
+            placeholder="US"
+            maxLength={2}
+          />
+          <span className="hint">
+            Two-letter country code for TMDB “Where to watch” (US, ES, GB…). Leave blank to use this
+            browser’s locale.
           </span>
         </div>
         <div className="field">

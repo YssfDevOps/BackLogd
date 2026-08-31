@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { useAllItems } from '../hooks/useLibrary';
 import { computeStats } from '../domain/stats';
+import { libraryPathFor } from '../domain/activity';
 import { MEDIA_LABELS } from '../domain/media';
 import { GAME_PLAY_LABELS, GAME_PLAY_STATES } from '../domain/game';
 
@@ -89,14 +90,75 @@ export function StatsPage() {
           <div className="label">Want to buy</div>
         </div>
         <div className="stat">
-          <div className="num">{Math.round(stats.gameHoursPlayed)}</div>
-          <div className="label">Game hours played</div>
+          <div className="num">{stats.rewatchTotal}</div>
+          <div className="label">Rewatches</div>
+        </div>
+        <div className="stat">
+          <div className="num">
+            {stats.backlogHours < 10 ? stats.backlogHours : Math.round(stats.backlogHours)}
+          </div>
+          <div className="label">Backlog hours left</div>
         </div>
         <div className="stat">
           <div className="num">{stats.averageRating ? stats.averageRating.toFixed(1) : '—'}</div>
           <div className="label">Average rating</div>
         </div>
       </div>
+
+      <div className="section">
+        <div className="section-head">
+          <h2>Activity calendar</h2>
+        </div>
+        <div className="heat-grid" role="img" aria-label="Finishes and rewatches over recent weeks">
+          {stats.heatmap.map((day) => (
+            <span
+              key={day.date}
+              className={`heat-cell heat-${Math.min(4, day.count)}`}
+              title={`${day.date}: ${day.count}`}
+            />
+          ))}
+        </div>
+        <p className="hint">Each square is a day. Darker means more finishes or rewatches.</p>
+      </div>
+
+      <div className="section">
+        <div className="section-head">
+          <h2>Hours invested by type</h2>
+        </div>
+        <div className="stat-grid">
+          {(['tv', 'movie', 'game'] as const).map((t) => (
+            <div className="stat" key={t}>
+              <div className="num">{stats.hoursByType[t]}</div>
+              <div className="label">{MEDIA_LABELS[t]} hours</div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {stats.ratingBuckets.some((b) => b.count > 0) ? (
+        <div className="section">
+          <div className="section-head">
+            <h2>Ratings</h2>
+          </div>
+          <div className="bars">
+            {stats.ratingBuckets.map((b) => (
+              <div className="bar-col" key={b.score}>
+                <div className="bar-track">
+                  <div
+                    className="bar-fill"
+                    style={{
+                      height: `${(b.count / Math.max(1, ...stats.ratingBuckets.map((x) => x.count))) * 100}%`,
+                    }}
+                    title={`${b.count} rated ${b.score}`}
+                  />
+                </div>
+                <div className="bar-value">{b.count}</div>
+                <div className="bar-label">{b.score}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : null}
 
       <div className="section">
         <div className="section-head">
@@ -127,13 +189,17 @@ export function StatsPage() {
           <div className="notice">No genres yet — add titles from a provider to populate this.</div>
         ) : (
           stats.topGenres.map((g) => (
-            <div className="genre-row" key={g.genre}>
+            <Link
+              className="genre-row"
+              key={g.genre}
+              to={`${libraryPathFor('movie')}?genre=${encodeURIComponent(g.genre)}`}
+            >
               <div className="genre-name">{g.genre}</div>
               <div className="genre-track">
                 <div className="genre-fill" style={{ width: `${(g.count / maxGenre) * 100}%` }} />
               </div>
               <div className="genre-count">{g.count}</div>
-            </div>
+            </Link>
           ))
         )}
       </div>

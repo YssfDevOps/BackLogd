@@ -30,9 +30,9 @@ import {
   deriveGamePlayState,
   deriveOwnership,
 } from '../domain/game';
-import { isQueued } from '../domain/queue';
+import { isQueued, queuedItems } from '../domain/queue';
 
-type SortKey = 'added' | 'activity' | 'title' | 'rating' | 'release' | 'hours';
+type SortKey = 'added' | 'activity' | 'title' | 'rating' | 'release' | 'hours' | 'queue';
 
 const BASE_SORTS: { key: SortKey; label: string }[] = [
   { key: 'added', label: 'Date added' },
@@ -43,8 +43,9 @@ const BASE_SORTS: { key: SortKey; label: string }[] = [
 ];
 
 function sortsFor(mediaType: MediaType): { key: SortKey; label: string }[] {
-  if (mediaType === 'tv') return BASE_SORTS;
-  return [...BASE_SORTS, { key: 'hours', label: 'Estimated hours' }];
+  const extra: { key: SortKey; label: string }[] = [{ key: 'queue', label: 'Up next rank' }];
+  if (mediaType === 'tv') return [...BASE_SORTS, ...extra];
+  return [...BASE_SORTS, { key: 'hours', label: 'Estimated hours' }, ...extra];
 }
 
 function sortItems(items: LibraryItem[], key: SortKey): LibraryItem[] {
@@ -62,6 +63,8 @@ function sortItems(items: LibraryItem[], key: SortKey): LibraryItem[] {
       return copy.sort((a, b) => b.lastActivityAt.localeCompare(a.lastActivityAt));
     case 'hours':
       return copy.sort(compareByEstimatedHours);
+    case 'queue':
+      return queuedItems(copy).concat(copy.filter((i) => !isQueued(i)));
     case 'added':
     default:
       return copy.sort((a, b) => b.addedAt.localeCompare(a.addedAt));
@@ -99,13 +102,26 @@ export function LibraryPage({ mediaType }: { mediaType: MediaType }) {
     if (shelf === 'owned' || shelf === 'want') {
       setOwnershipFilter(shelf === 'want' ? 'not-owned' : 'owned');
     }
-    if (!open && !shelf) return;
+    if (params.get('queue') === '1') setQueueOnly(true);
+    if (!open && !shelf && params.get('queue') !== '1') return;
     if (open) setSelectedId(open);
     const next = new URLSearchParams(params);
     next.delete('open');
     next.delete('shelf');
+    next.delete('queue');
     setParams(next, { replace: true });
   }, [params, setParams]);
+
+  const genreFilter = params.get('genre') ?? '';
+  const tagFilter = params.get('tag') ?? '';
+  const watchFilter = params.get('watch') ?? '';
+
+  const setParam = (key: string, value: string) => {
+    const next = new URLSearchParams(params);
+    if (value) next.set(key, value);
+    else next.delete(key);
+    setParams(next, { replace: true });
+  };
 
   const filtered = useMemo(() => {
     let list = items ?? [];
@@ -128,6 +144,15 @@ export function LibraryPage({ mediaType }: { mediaType: MediaType }) {
       list = list.filter((i) => i.metadata.releaseState === releaseFilter);
     if (favOnly) list = list.filter((i) => i.favorite);
     if (queueOnly) list = list.filter(isQueued);
+    if (genreFilter) {
+      list = list.filter((i) => i.metadata.genres.includes(genreFilter));
+    }
+    if (tagFilter) {
+      list = list.filter((i) => i.tags.includes(tagFilter));
+    }
+    if (watchFilter) {
+      list = list.filter((i) => (i.metadata.watchProviders ?? []).includes(watchFilter));
+    }
     if (hasDuration && duration !== 'all') {
       list = list.filter((i) => matchesDurationBucket(i, duration));
     }
@@ -139,6 +164,9 @@ export function LibraryPage({ mediaType }: { mediaType: MediaType }) {
     releaseFilter,
     favOnly,
     queueOnly,
+    genreFilter,
+    tagFilter,
+    watchFilter,
     duration,
     hasDuration,
     sort,
@@ -157,6 +185,11 @@ export function LibraryPage({ mediaType }: { mediaType: MediaType }) {
     mediaType === 'game'
       ? (items ?? []).filter((i) => deriveOwnership(i) === 'not-owned').length
       : 0;
+  const genres = [...new Set((items ?? []).flatMap((i) => i.metadata.genres))].sort();
+  const tags = [...new Set((items ?? []).flatMap((i) => i.tags))].sort();
+  const providers = [
+    ...new Set((items ?? []).flatMap((i) => i.metadata.watchProviders ?? [])),
+  ].sort();
   const gameStatusOptions =
     ownershipFilter === 'owned'
       ? OWNED_PLAY_STATES
@@ -292,6 +325,48 @@ export function LibraryPage({ mediaType }: { mediaType: MediaType }) {
             ))}
           </select>
         ) : null}
+        {genres.length > 0 ? (
+          <select
+            value={genreFilter}
+            onChange={(e) => setParam('genre', e.target.value)}
+            aria-label="Filter by genre"
+          >
+            <option value="">All genres</option>
+            {genres.map((g) => (
+              <option key={g} value={g}>
+                {g}
+              </option>
+            ))}
+          </select>
+        ) : null}
+        {tags.length > 0 ? (
+          <select
+            value={tagFilter}
+            onChange={(e) => setParam('tag', e.target.value)}
+            aria-label="Filter by tag"
+          >
+            <option value="">All tags</option>
+            {tags.map((t) => (
+              <option key={t} value={t}>
+                {t}
+              </option>
+            ))}
+          </select>
+        ) : null}
+        {providers.length > 0 ? (
+          <select
+            value={watchFilter}
+            onChange={(e) => setParam('watch', e.target.value)}
+            aria-label="Filter by streaming service"
+          >
+            <option value="">Any service</option>
+            {providers.map((p) => (
+              <option key={p} value={p}>
+                {p}
+              </option>
+            ))}
+          </select>
+        ) : null}
         <select
           value={sort}
           onChange={(e) => setSort(e.target.value as SortKey)}
@@ -395,6 +470,12 @@ export function LibraryPage({ mediaType }: { mediaType: MediaType }) {
               key={item.localId}
               item={item}
               layout={layout}
+              rank={
+                queueOnly || sort === 'queue'
+                  ? queuedItems(items ?? []).findIndex((i) => i.localId === item.localId) + 1 ||
+                    undefined
+                  : undefined
+              }
               onOpen={(i) => setSelectedId(i.localId)}
             />
           ))}
