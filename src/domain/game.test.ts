@@ -56,6 +56,18 @@ describe('deriveGamePlayState / applyGamePlayState', () => {
     expect(playing.game?.playState).toBe('playing');
     expect(playing.game?.ownershipState).toBe('owned');
     expect(playing.startedAt).toBeTruthy();
+    expect(playing.activityLog?.some((e) => e.kind === 'started')).toBe(true);
+
+    const inProgress = { ...item, ...playing, game: playing.game! };
+    const beaten = applyGamePlayState(inProgress, 'beaten');
+    expect(beaten.trackingState).toBe('completed');
+    expect(beaten.activityLog?.some((e) => e.kind === 'completed')).toBe(true);
+
+    const alreadyBeaten = applyGamePlayState(
+      { ...inProgress, ...beaten, game: beaten.game!, trackingState: 'completed' },
+      'completionist',
+    );
+    expect(alreadyBeaten.activityLog).toBeUndefined();
 
     const wish = applyGamePlayState(item, 'wishlist');
     expect(wish.trackingState).toBe('planned');

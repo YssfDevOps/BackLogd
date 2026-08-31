@@ -1,3 +1,4 @@
+import { appendActivity } from './activity';
 import type {
   GamePlayState,
   LibraryItem,
@@ -177,6 +178,19 @@ export function applyGamePlayState(
   }
   if (playState === 'wishlist' || playState === 'backlog') {
     patch.completedAt = undefined;
+  }
+  if (
+    playState === 'playing' &&
+    item.trackingState !== 'active' &&
+    item.trackingState !== 'completed'
+  ) {
+    patch.activityLog = appendActivity(item, 'started', now);
+  }
+  if (
+    (playState === 'beaten' || playState === 'completionist') &&
+    item.trackingState !== 'completed'
+  ) {
+    patch.activityLog = appendActivity(item, 'completed', now);
   }
   return patch;
 }

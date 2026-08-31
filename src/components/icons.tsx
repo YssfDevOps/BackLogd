@@ -39,13 +39,10 @@ export function FilmIcon() {
 export function GameIcon() {
   return (
     <svg viewBox="0 0 24 24" aria-hidden="true" className="nav-icon">
-      <path
-        {...stroke}
-        d="M7.2 8.5h9.6A3.7 3.7 0 0 1 20.5 12.8l-.8 3.2a2.6 2.6 0 0 1-3.3 1.8l-1.6-.5a3 3 0 0 0-1.6 0l-1.6.5a2.6 2.6 0 0 1-3.3-1.8l-.8-3.2A3.7 3.7 0 0 1 7.2 8.5Z"
-      />
-      <path {...stroke} d="M8.6 13.2h2.4M9.8 12v2.4" />
-      <path fill="currentColor" stroke="none" d="M15.1 12.3a.9.9 0 1 1 0 1.8.9.9 0 0 1 0-1.8Z" />
-      <path fill="currentColor" stroke="none" d="M16.8 13.7a.9.9 0 1 1 0 1.8.9.9 0 0 1 0-1.8Z" />
+      <rect {...stroke} x="3.2" y="8.2" width="17.6" height="8.8" rx="4.4" />
+      <path {...stroke} d="M8 11.2v3.6M6.2 13h3.6" />
+      <circle fill="currentColor" stroke="none" cx="15.15" cy="12.15" r="1.05" />
+      <circle fill="currentColor" stroke="none" cx="17.25" cy="14.1" r="1.05" />
     </svg>
   );
 }
@@ -93,10 +90,11 @@ export function DiceIcon() {
 export function GearIcon() {
   return (
     <svg viewBox="0 0 24 24" aria-hidden="true" className="nav-icon">
-      <circle {...stroke} cx="12" cy="12" r="3" />
+      <circle {...stroke} cx="12" cy="12" r="3.1" />
+      <circle {...stroke} cx="12" cy="12" r="6.15" />
       <path
         {...stroke}
-        d="M19.4 13.5a7.6 7.6 0 0 0 .06-1.5 7.6 7.6 0 0 0-.06-1.5l1.7-1.3-1.6-2.8-2 .8a7.4 7.4 0 0 0-2.6-1.5l-.3-2.2h-3.2l-.3 2.2a7.4 7.4 0 0 0-2.6 1.5l-2-.8-1.6 2.8 1.7 1.3a7.6 7.6 0 0 0-.06 1.5 7.6 7.6 0 0 0 .06 1.5L3.3 16l1.6 2.8 2-.8a7.4 7.4 0 0 0 2.6 1.5l.3 2.2h3.2l.3-2.2a7.4 7.4 0 0 0 2.6-1.5l2 .8 1.6-2.8-1.7-1.3Z"
+        d="M12 4.35v1.9M12 17.75v1.9M4.35 12h1.9M17.75 12h1.9M6.6 6.6l1.35 1.35M16.05 16.05l1.35 1.35M6.6 17.4l1.35-1.35M16.05 7.95l1.35-1.35"
       />
     </svg>
   );
