@@ -3,8 +3,13 @@ import { Link } from 'react-router-dom';
 import { useAllItems, useLibraryActions } from '../hooks/useLibrary';
 import { MediaCard } from '../components/MediaCard';
 import { DetailPanel } from '../components/DetailPanel';
+import { TagIcon, TvIcon } from '../components/icons';
 import { uniqueTags, uniqueWatchProviders } from '../domain/activity';
 import type { LibraryItem } from '../domain/types';
+
+function titleCount(n: number): string {
+  return n === 1 ? '1 title' : `${n} titles`;
+}
 
 export function CollectionsPage() {
   const items = useAllItems();
@@ -29,8 +34,8 @@ export function CollectionsPage() {
         <div>
           <div className="page-title">Collections</div>
           <div className="page-subtitle">
-            Tags you add on titles become shelves. Streaming services from TMDB jump into the
-            matching library filter.
+            Tags become shelves on the left. Streaming services sit on the right and jump into your
+            library.
           </div>
         </div>
       </div>
@@ -38,76 +43,90 @@ export function CollectionsPage() {
       {items === undefined ? (
         <div className="skeleton" style={{ height: 180 }} />
       ) : (
-        <>
-          <div className="section">
-            <div className="section-head">
-              <h2>Your tags</h2>
+        <div className="collection-board">
+          <section className="collection-panel" aria-labelledby="tags-heading">
+            <div className="collection-kicker">
+              <TagIcon />
+              Shelves
             </div>
+            <h2 id="tags-heading">Your tags</h2>
+            <p className="collection-lede">Click a shelf to see every title with that tag.</p>
             {tags.length === 0 ? (
               <div className="notice">
                 Open a title and add tags like <code>comfort</code> or <code>2026-goals</code> to
                 build collections.
               </div>
             ) : (
-              <div className="chip-cloud">
+              <div className="tag-shelf-grid">
                 {tags.map((row) => (
                   <button
                     type="button"
                     key={row.tag}
-                    className={`chip clickable ${tag === row.tag ? 'active' : ''}`}
+                    className={`tag-shelf ${tag === row.tag ? 'active' : ''}`}
+                    aria-pressed={tag === row.tag}
                     onClick={() => setTag(tag === row.tag ? null : row.tag)}
                   >
-                    {row.tag}
-                    <span className="chip-count">{row.count}</span>
+                    <span className="tag-hash">#</span>
+                    <span className="tag-name">{row.tag}</span>
+                    <span className="tag-meta">{titleCount(row.count)}</span>
                   </button>
                 ))}
               </div>
             )}
-          </div>
-
-          {tag ? (
-            <div className="section">
-              <div className="section-head">
-                <h2>Tagged “{tag}”</h2>
-                <button type="button" className="btn ghost sm" onClick={() => setTag(null)}>
-                  Clear
-                </button>
-              </div>
-              {tagged.length === 0 ? (
-                <div className="notice">No titles with that tag.</div>
-              ) : (
-                <div className="grid">
-                  {tagged.map((item) => (
-                    <MediaCard key={item.localId} item={item} onOpen={setSelected} />
-                  ))}
+            {tag ? (
+              <div className="collection-results">
+                <div className="section-head">
+                  <h3>
+                    #{tag}
+                    <span className="collection-result-count">{titleCount(tagged.length)}</span>
+                  </h3>
+                  <button type="button" className="btn ghost sm" onClick={() => setTag(null)}>
+                    Clear
+                  </button>
                 </div>
-              )}
-            </div>
-          ) : null}
+                {tagged.length === 0 ? (
+                  <div className="notice">No titles with that tag.</div>
+                ) : (
+                  <div className="grid">
+                    {tagged.map((item) => (
+                      <MediaCard key={item.localId} item={item} onOpen={setSelected} />
+                    ))}
+                  </div>
+                )}
+              </div>
+            ) : null}
+          </section>
 
-          <div className="section">
-            <div className="section-head">
-              <h2>Where you can watch</h2>
+          <section
+            className="collection-panel collection-panel-services"
+            aria-labelledby="watch-heading"
+          >
+            <div className="collection-kicker">
+              <TvIcon />
+              Streaming
             </div>
+            <h2 id="watch-heading">Where you can watch</h2>
+            <p className="collection-lede">Opens Movies filtered to that service.</p>
             {providers.length === 0 ? (
               <div className="notice">
                 Refresh movie or TV metadata to pull streaming services for your region.
               </div>
             ) : (
-              <div className="chip-cloud">
+              <div className="service-list">
                 {providers.map((name) => (
                   <Link
                     key={name}
-                    className="chip clickable"
+                    className="service-row"
                     to={`/movies?watch=${encodeURIComponent(name)}`}
                   >
-                    {name}
+                    <span>{name}</span>
+                    <span className="service-go">View</span>
                   </Link>
                 ))}
               </div>
             )}
-          </div>
-        </>
+          </section>
+        </div>
       )}
 
       {current && (
