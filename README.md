@@ -19,7 +19,7 @@ BackLogd is a static Progressive Web App (PWA). Your entire library lives in you
 
 ## Features
 
-- **Three modes + dashboard** — TV Shows, Movies, Games, plus Home with counts, ranked **Up next**, Because you liked…, Favorites, Continue Watching/Playing, waiting-for-next, and a single **Recent** rail. Empty rails stay hidden. Dated releases live on **Upcoming**. What’s new stays until you mark it read.
+- **Three modes + dashboard** — TV Shows, Movies, Games, plus Home with counts, **Continue watching/playing** first, then ranked **Up next**, Favorites, waiting-for-next, and a single **Recent** rail. Empty rails stay hidden. Dated releases live on **Upcoming**. What’s new stays until you mark it read.
 - **Search & add** — TMDB (TV/movies, including anime) and RAWG (games), or a **custom entry with no API key**. Overviews truncate; original titles are shown. Movie/TV details include **Where to watch** (TMDB providers, region in Settings).
 - **Progress tracking** — TV season/episode numbers stay inside the real season length. Movies: % watched. Games: **Owned vs Want to buy**. Status and play-state dropdowns are the source of truth; completed titles get **Log rewatch** (diary stamp) and **Start over** / **New playthrough** (reset progress).
 - **Diary & collections** — `/activity` is a Letterboxd-style log of added/started/finished/rewatched. `/collections` turns your tags into shelves and lists streaming services.
