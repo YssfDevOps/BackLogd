@@ -36,6 +36,24 @@ export function buildDiary(items: LibraryItem[]): DiaryEntry[] {
       item.activityLog.forEach((log, idx) => {
         entries.push({ key: `${item.localId}-${idx}`, at: log.at, kind: log.kind, item });
       });
+      const kinds = new Set(item.activityLog.map((log) => log.kind));
+      // Older game completions set completedAt without appending to activityLog.
+      if (
+        item.startedAt &&
+        item.startedAt !== item.addedAt &&
+        item.startedAt !== item.completedAt &&
+        !kinds.has('started')
+      ) {
+        entries.push({ key: `${item.localId}-started`, at: item.startedAt, kind: 'started', item });
+      }
+      if (item.completedAt && !kinds.has('completed')) {
+        entries.push({
+          key: `${item.localId}-completed`,
+          at: item.completedAt,
+          kind: 'completed',
+          item,
+        });
+      }
       continue;
     }
     entries.push({ key: `${item.localId}-added`, at: item.addedAt, kind: 'added', item });
