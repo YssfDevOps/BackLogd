@@ -65,6 +65,8 @@ describe('computeStats', () => {
     const s = computeStats([movie, game], now);
     expect(s.hoursInvested).toBe(5);
     expect(s.queued).toBe(1);
+    expect(s.hoursByType.movie).toBe(2);
+    expect(s.ratingBuckets[7].count).toBeGreaterThanOrEqual(0);
   });
 
   it('builds a top-genre breakdown sorted by frequency', () => {

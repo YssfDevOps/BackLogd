@@ -138,6 +138,8 @@ export interface LibraryItem {
   priority?: number;
   /** How many times the user has rewatched a completed title. */
   rewatchCount?: number;
+  /** Diary of user actions (Letterboxd-style log). Optional; older items synthesize from timestamps. */
+  activityLog?: ActivityLogEntry[];
 
   /** TV/movie progress. */
   progress?: WatchProgress;
@@ -153,6 +155,13 @@ export interface LibraryItem {
 
 /** A locally-generated notification about a meaningful metadata change. */
 export type UpdateKind = 'released' | 'new-episode' | 'new-season' | 'metadata';
+
+export type ActivityKind = 'added' | 'started' | 'completed' | 'rewatch';
+
+export interface ActivityLogEntry {
+  at: string;
+  kind: ActivityKind;
+}
 
 export interface UpdateEvent {
   id: string;
@@ -172,6 +181,8 @@ export interface AppSettings {
   gameLengthProxyUrl?: string;
   theme: 'dark';
   refreshTtlHours: number;
+  /** ISO 3166-1 region for TMDB watch providers (e.g. US, ES). */
+  watchProviderRegion?: string;
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {

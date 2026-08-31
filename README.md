@@ -19,13 +19,14 @@ BackLogd is a static Progressive Web App (PWA). Your entire library lives in you
 
 ## Features
 
-- **Three modes + dashboard** — TV Shows, Movies, Games, plus Home with counts, **Up next**, Favorites, Continue Watching/Playing, waiting-for-next, Upcoming, Recently active, and Recently added. Empty rails stay hidden.
-- **Search & add** — TMDB (TV/movies, including anime) and RAWG (games), or a **custom entry with no API key**. Overviews truncate; original titles are shown. Movie/TV details include **Where to watch** (TMDB providers).
-- **Progress tracking** — TV season/episode numbers stay inside the real season length (Next episode rolls into the following season instead of inventing E13). Movies: % watched. Games: **Owned vs Want to buy**, then Backlog / Playing now / On hold / Beaten / 100% / Dropped, PC-first platform, story vs online inferred from RAWG tags, hours vs estimate, store links. Cards show a progress bar, S·E, stars, and queue badges.
+- **Three modes + dashboard** — TV Shows, Movies, Games, plus Home with counts, ranked **Up next** (Jump in), Because you liked…, Favorites, Continue Watching/Playing, waiting-for-next, Upcoming, Recently active, and Recently added. Empty rails stay hidden. What’s new stays until you mark it read.
+- **Search & add** — TMDB (TV/movies, including anime) and RAWG (games), or a **custom entry with no API key**. Overviews truncate; original titles are shown. Movie/TV details include **Where to watch** (TMDB providers, region in Settings).
+- **Progress tracking** — TV season/episode numbers stay inside the real season length. Movies: % watched. Games: **Owned vs Want to buy**. **Start rewatch** resets progress and bumps the rewatch count; **Log today** stamps the diary.
+- **Diary & collections** — `/activity` is a Letterboxd-style log of added/started/finished/rewatched. `/collections` turns your tags into shelves and lists streaming services.
+- **Library tools** — search, status/release/favorites/Up next/**genre/tag/streaming** filters, **grid or list view**, sort by queue rank, command palette (`⌘/Ctrl+K`).
+- **Stats & Surprise me** — completions, ratings histogram, activity calendar, hours invested vs backlog hours left, rewatches, and a random backlog pick that prefers Up next.
 - **Game length** — IGDB fast/normal/100% estimates via a local proxy, plus a manual expected-hours override that refresh never overwrites. Games and movies can be **filtered and sorted by estimated length** (`Under 10 hours`, `10–25`, `25–50`, `50+`).
-- **Library tools** — search (including original titles and tags), status/release/favorites/**Up next** filters, **grid or list view**, sorting, command palette (`⌘/Ctrl+K`).
 - **Freshness** — TTL metadata refresh, local “What’s new” events, Upcoming dates grouped into **This week** vs **Later**.
-- **Stats & Surprise me** — completions, genres, hours played, **hours invested**, queue size, and a random backlog pick that prefers Up next titles.
 - **Local-first** — IndexedDB via Dexie, JSON export/import (merge or replace), installable PWA, usable offline.
 - **Accessible dark UI** — SVG nav (including a proper home mark), off-canvas mobile sidebar, keyboard-navigable, focus-trapped dialogs, reduced-motion aware.
 

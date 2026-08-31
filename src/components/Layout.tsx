@@ -12,8 +12,10 @@ import {
   GameIcon,
   GearIcon,
   HomeIcon,
+  JournalIcon,
   MenuIcon,
   PlusIcon,
+  TagIcon,
   TvIcon,
 } from './icons';
 
@@ -31,10 +33,12 @@ const PRIMARY: NavItem[] = [
   { to: '/movies', label: 'Movies', Icon: FilmIcon },
   { to: '/games', label: 'Games', Icon: GameIcon },
   { to: '/upcoming', label: 'Upcoming', Icon: CalendarIcon },
+  { to: '/activity', label: 'Diary', Icon: JournalIcon },
 ];
 
 const SECONDARY: NavItem[] = [
   { to: '/add', label: 'Search / Add', Icon: PlusIcon },
+  { to: '/collections', label: 'Collections', Icon: TagIcon },
   { to: '/stats', label: 'Statistics', Icon: ChartIcon },
   { to: '/surprise', label: 'Surprise me', Icon: DiceIcon },
   { to: '/settings', label: 'Settings', Icon: GearIcon },

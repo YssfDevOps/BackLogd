@@ -13,8 +13,13 @@ export class ProviderRegistry {
   readonly rawg: RawgProvider;
   readonly gameLength: GameLengthProvider;
 
-  constructor(settings: Pick<AppSettings, 'tmdbApiKey' | 'rawgApiKey' | 'gameLengthProxyUrl'>) {
-    this.tmdb = new TmdbProvider(settings.tmdbApiKey);
+  constructor(
+    settings: Pick<
+      AppSettings,
+      'tmdbApiKey' | 'rawgApiKey' | 'gameLengthProxyUrl' | 'watchProviderRegion'
+    >,
+  ) {
+    this.tmdb = new TmdbProvider(settings.tmdbApiKey, settings.watchProviderRegion);
     this.rawg = new RawgProvider(settings.rawgApiKey);
     this.gameLength = new IgdbProxyGameLengthProvider(settings.gameLengthProxyUrl);
   }

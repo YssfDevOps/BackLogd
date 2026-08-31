@@ -4,11 +4,13 @@ import {
   advanceSeason,
   cardProgressPercent,
   clampTvProgress,
+  logWatchToday,
   markComplete,
   minutesInvested,
   moviePercent,
   saveWatchPosition,
   setTrackingState,
+  startRewatch,
   tvEpisodesWatched,
   tvProgressPercent,
 } from './progress';
@@ -196,5 +198,29 @@ describe('progress helpers', () => {
       game: { hoursPlayed: 2 },
     });
     expect(minutesInvested(game)).toBe(120);
+  });
+
+  it('startRewatch bumps the count and resets TV progress', () => {
+    const item = tvItem();
+    item.trackingState = 'completed';
+    item.progress = { seasonNumber: 5, episodeNumber: 8 };
+    const next = startRewatch(item);
+    expect(next.trackingState).toBe('active');
+    expect(next.rewatchCount).toBe(1);
+    expect(next.progress?.seasonNumber).toBe(1);
+    expect(next.progress?.episodeNumber).toBe(1);
+    expect(next.activityLog?.some((e) => e.kind === 'rewatch')).toBe(true);
+  });
+
+  it('logWatchToday increments rewatch on an already completed title', () => {
+    const movie = buildLibraryItem({
+      mediaType: 'movie',
+      metadata: { title: 'Film', genres: [], releaseState: 'released' },
+      trackingState: 'completed',
+    });
+    movie.completedAt = '2026-01-01T00:00:00Z';
+    const next = logWatchToday(movie);
+    expect(next.rewatchCount).toBe(1);
+    expect(next.activityLog?.some((e) => e.kind === 'rewatch')).toBe(true);
   });
 });

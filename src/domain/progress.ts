@@ -1,5 +1,7 @@
 import { hoursProgressPercent } from './picker';
 import type { LibraryItem, TrackingState } from './types';
+import { appendActivity } from './activity';
+import { applyGamePlayState } from './game';
 
 /**
  * Pure helpers that compute the user-owned changes for common progress actions.
@@ -132,10 +134,12 @@ export function advanceSeason(item: LibraryItem): Partial<LibraryItem> {
 
 /** Mark the whole title complete. */
 export function markComplete(item: LibraryItem): Partial<LibraryItem> {
+  const now = nowIso();
   return {
     trackingState: 'completed',
-    completedAt: item.completedAt ?? nowIso(),
-    startedAt: item.startedAt ?? nowIso(),
+    completedAt: item.completedAt ?? now,
+    startedAt: item.startedAt ?? now,
+    activityLog: appendActivity(item, 'completed', now),
   };
 }
 
@@ -148,14 +152,17 @@ export function setTrackingState(item: LibraryItem, state: TrackingState): Parti
   const now = nowIso();
   switch (state) {
     case 'completed':
-      return {
-        trackingState: 'completed',
-        completedAt: item.completedAt ?? now,
-        startedAt: item.startedAt ?? now,
-      };
+      return markComplete(item);
     case 'active':
     case 'paused':
-      return { trackingState: state, startedAt: item.startedAt ?? now };
+      return {
+        trackingState: state,
+        startedAt: item.startedAt ?? now,
+        activityLog:
+          state === 'active' && !item.startedAt
+            ? appendActivity(item, 'started', now)
+            : item.activityLog,
+      };
     case 'planned':
       // Reverting to planned clears the completion date.
       return { trackingState: 'planned', completedAt: undefined };
@@ -163,6 +170,41 @@ export function setTrackingState(item: LibraryItem, state: TrackingState): Parti
     default:
       return { trackingState: state };
   }
+}
+
+/** Start the title again, bumping rewatch count and resetting playback progress. */
+export function startRewatch(item: LibraryItem): Partial<LibraryItem> {
+  const now = nowIso();
+  const log = appendActivity(item, 'rewatch', now);
+  if (item.mediaType === 'game') {
+    return {
+      ...applyGamePlayState(item, 'playing'),
+      rewatchCount: (item.rewatchCount ?? 0) + 1,
+      activityLog: log,
+    };
+  }
+  return {
+    trackingState: 'active',
+    rewatchCount: (item.rewatchCount ?? 0) + 1,
+    startedAt: now,
+    progress:
+      item.mediaType === 'tv'
+        ? { seasonNumber: 1, episodeNumber: 1, positionSeconds: 0 }
+        : { ...item.progress, positionSeconds: 0 },
+    activityLog: log,
+  };
+}
+
+/** Log a watch/play for today without forcing a full rewatch reset. */
+export function logWatchToday(item: LibraryItem): Partial<LibraryItem> {
+  const now = nowIso();
+  if (item.trackingState === 'completed') {
+    return {
+      rewatchCount: (item.rewatchCount ?? 0) + 1,
+      activityLog: appendActivity(item, 'rewatch', now),
+    };
+  }
+  return markComplete(item);
 }
 
 /** Save a playback position (seconds) and move a planned item into progress. */
