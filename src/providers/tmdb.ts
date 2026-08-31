@@ -67,7 +67,10 @@ export class TmdbProvider implements MetadataProvider {
   /** Cache of TMDB genre id → name maps, fetched lazily per kind. */
   private genreCache: Partial<Record<TmdbGenreKind, Record<number, string>>> = {};
 
-  constructor(private readonly apiKey: string | undefined) {}
+  constructor(
+    private readonly apiKey: string | undefined,
+    private readonly region?: string,
+  ) {}
 
   isConfigured(): boolean {
     return Boolean(this.apiKey && this.apiKey.trim());
@@ -206,7 +209,9 @@ export class TmdbProvider implements MetadataProvider {
     const url = this.authenticatedUrl(path, { append_to_response: 'watch/providers' });
     const item = await this.request<TmdbSearchItem>(url);
     const metadata = this.toMetadata(item, mediaType);
-    const region = typeof navigator !== 'undefined' ? regionFromLocale(navigator.language) : 'US';
+    const region =
+      this.region?.trim().toUpperCase() ||
+      (typeof navigator !== 'undefined' ? regionFromLocale(navigator.language) : 'US');
     const watchProviders = pickWatchProviderNames(item['watch/providers'], region);
     return watchProviders.length > 0 ? { ...metadata, watchProviders } : metadata;
   }

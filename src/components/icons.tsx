@@ -148,3 +148,24 @@ export function ListIcon() {
     </svg>
   );
 }
+
+export function JournalIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" className="nav-icon">
+      <rect {...stroke} x="5" y="3.5" width="14" height="17" rx="2" />
+      <path {...stroke} d="M9 3.5v17M12.5 8h4M12.5 12h4" />
+    </svg>
+  );
+}
+
+export function TagIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" className="nav-icon">
+      <path
+        {...stroke}
+        d="M4.5 12.5 12.2 4.8A2 2 0 0 1 13.6 4.2H19a1 1 0 0 1 1 1v5.4a2 2 0 0 1-.6 1.4L11.5 19.5a1.5 1.5 0 0 1-2.1 0L4.5 14.6a1.5 1.5 0 0 1 0-2.1Z"
+      />
+      <circle fill="currentColor" stroke="none" cx="16" cy="8" r="1.15" />
+    </svg>
+  );
+}

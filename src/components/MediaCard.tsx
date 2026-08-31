@@ -20,6 +20,7 @@ interface Props {
   item: LibraryItem;
   onOpen: (item: LibraryItem) => void;
   layout?: 'grid' | 'list';
+  rank?: number;
 }
 
 function TypeMark({ type }: { type: LibraryItem['mediaType'] }) {
@@ -39,7 +40,7 @@ function StarRow({ value }: { value?: number }) {
   );
 }
 
-export function MediaCard({ item, onOpen, layout = 'grid' }: Props) {
+export function MediaCard({ item, onOpen, layout = 'grid', rank }: Props) {
   const { metadata } = item;
   const year = releaseYear(metadata.releaseDate);
   const tvStatus = deriveTvStatus(item);
@@ -81,7 +82,7 @@ export function MediaCard({ item, onOpen, layout = 'grid' }: Props) {
         {metadata.releaseState === 'upcoming' && <span className="badge upcoming">Upcoming</span>}
         {ownership === 'owned' && <span className="badge owned">Owned</span>}
         {ownership === 'not-owned' && <span className="badge want">Want to buy</span>}
-        {queued && <span className="badge queue">Up next</span>}
+        {queued && <span className="badge queue">{rank ? `#${rank} Up next` : 'Up next'}</span>}
         {item.favorite && <span className="fav">★</span>}
         {progress !== undefined && (
           <div
@@ -109,6 +110,11 @@ export function MediaCard({ item, onOpen, layout = 'grid' }: Props) {
             <span>{PLAY_MODE_LABELS[playMode]}</span>
           ) : null}
           {item.rewatchCount ? <span>{item.rewatchCount}× rewatch</span> : null}
+          {metadata.watchProviders?.[0] ? <span>{metadata.watchProviders[0]}</span> : null}
+          {item.tags[0] ? <span>#{item.tags[0]}</span> : null}
+          {tvStatus.waiting && item.metadata.nextEpisodeAirDate ? (
+            <span>{formatRelative(item.metadata.nextEpisodeAirDate)}</span>
+          ) : null}
           <StarRow value={item.personalRating} />
           {tvStatus.waiting ? (
             <span className="status-pill paused">{tvStatus.label}</span>

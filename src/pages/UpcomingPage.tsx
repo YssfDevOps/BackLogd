@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
-import { useAllItems } from '../hooks/useLibrary';
+import { useAllItems, useLibraryActions } from '../hooks/useLibrary';
+import { DetailPanel } from '../components/DetailPanel';
 import type { LibraryItem, MediaType } from '../domain/types';
 import { MEDIA_LABELS } from '../domain/media';
 import { formatDate } from '../utils/time';
@@ -67,7 +68,9 @@ function buildEntries(items: LibraryItem[]): UpcomingEntry[] {
 
 export function UpcomingPage() {
   const items = useAllItems();
+  const { update, remove, refresh, refreshingId, refreshError } = useLibraryActions();
   const [typeFilter, setTypeFilter] = useState<MediaType | 'all'>('all');
+  const [selectedId, setSelectedId] = useState<string | null>(null);
 
   const entries = useMemo(() => {
     const built = buildEntries(items ?? []);
@@ -87,8 +90,17 @@ export function UpcomingPage() {
     return { thisWeek, later };
   }, [entries]);
 
+  const selected = selectedId
+    ? ((items ?? []).find((i) => i.localId === selectedId) ?? null)
+    : null;
+
   const renderEntry = (entry: UpcomingEntry) => (
-    <div className="result" key={entry.key}>
+    <button
+      type="button"
+      className="result diary-row"
+      key={entry.key}
+      onClick={() => setSelectedId(entry.item.localId)}
+    >
       <div
         className="thumb"
         style={
@@ -112,7 +124,7 @@ export function UpcomingPage() {
           {entry.label}
         </div>
       </div>
-    </div>
+    </button>
   );
 
   return (
@@ -165,6 +177,21 @@ export function UpcomingPage() {
             </div>
           ) : null}
         </div>
+      )}
+
+      {selected && (
+        <DetailPanel
+          item={selected}
+          onClose={() => setSelectedId(null)}
+          onChange={(changes) => update(selected.localId, changes)}
+          onRemove={() => {
+            remove(selected.localId);
+            setSelectedId(null);
+          }}
+          onRefresh={() => refresh(selected)}
+          refreshing={refreshingId === selected.localId}
+          refreshError={refreshError}
+        />
       )}
     </div>
   );

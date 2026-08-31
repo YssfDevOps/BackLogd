@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import type { GamePlayState, LibraryItem, PlayMode, TrackingState } from '../domain/types';
+import { Link } from 'react-router-dom';
 import { useSettings } from '../context/SettingsContext';
+import { useAllItems, useLibraryActions } from '../hooks/useLibrary';
 import { ExpandableText } from './ExpandableText';
 import type { EpisodeInfo } from '../providers/types';
 import { TRACKING_LABELS, TRACKING_STATES } from '../domain/media';
@@ -28,9 +30,12 @@ import {
   moviePercent,
   saveWatchPosition,
   setTrackingState,
+  startRewatch,
+  logWatchToday,
 } from '../domain/progress';
 import { deriveTvStatus } from '../domain/tvStatus';
-import { isQueued, setRewatchCount, toggleQueue } from '../domain/queue';
+import { isQueued, moveInQueue, queueRank, setRewatchCount, toggleQueue } from '../domain/queue';
+import { libraryPathFor } from '../domain/activity';
 import { formatDate, formatHours, formatPosition, parsePosition, releaseYear } from '../utils/time';
 import { formatRelative } from '../utils/relativeTime';
 
@@ -54,6 +59,8 @@ export function DetailPanel({
   refreshError,
 }: Props) {
   const { registry } = useSettings();
+  const allItems = useAllItems() ?? [];
+  const { update: persist } = useLibraryActions();
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [positionText, setPositionText] = useState(
     formatPosition(item.progress?.positionSeconds).replace('--:--', ''),
@@ -321,9 +328,13 @@ export function DetailPanel({
             <div className="watch-providers" aria-label="Where to watch">
               <span className="watch-label">Where to watch</span>
               {metadata.watchProviders.map((name) => (
-                <span className="chip" key={name}>
+                <Link
+                  className="chip clickable"
+                  key={name}
+                  to={`${libraryPathFor(item.mediaType)}?watch=${encodeURIComponent(name)}`}
+                >
                   {name}
-                </span>
+                </Link>
               ))}
             </div>
           )}
@@ -333,10 +344,36 @@ export function DetailPanel({
               type="button"
               className={`btn sm ${isQueued(item) ? 'primary' : ''}`}
               aria-pressed={isQueued(item)}
-              onClick={() => onChange(toggleQueue(item))}
+              onClick={() => onChange(toggleQueue(item, allItems))}
             >
-              {isQueued(item) ? 'In Up next' : 'Add to Up next'}
+              {isQueued(item)
+                ? `In Up next${queueRank(item, allItems) ? ` · #${queueRank(item, allItems)}` : ''}`
+                : 'Add to Up next'}
             </button>
+            {isQueued(item) ? (
+              <>
+                <button
+                  type="button"
+                  className="btn sm"
+                  onClick={() =>
+                    moveInQueue(item, allItems, 'up').forEach((p) => persist(p.localId, p.changes))
+                  }
+                >
+                  Move up
+                </button>
+                <button
+                  type="button"
+                  className="btn sm"
+                  onClick={() =>
+                    moveInQueue(item, allItems, 'down').forEach((p) =>
+                      persist(p.localId, p.changes),
+                    )
+                  }
+                >
+                  Move down
+                </button>
+              </>
+            ) : null}
             <button
               type="button"
               className={`btn sm ${item.favorite ? 'primary' : ''}`}
@@ -475,27 +512,35 @@ export function DetailPanel({
                 </button>
               )}
               {item.trackingState === 'completed' && (
-                <div className="rewatch-stepper">
-                  <span className="hint">Rewatches</span>
-                  <button
-                    type="button"
-                    className="btn sm"
-                    aria-label="Decrease rewatch count"
-                    onClick={() => onChange(setRewatchCount((item.rewatchCount ?? 0) - 1))}
-                    disabled={!item.rewatchCount}
-                  >
-                    −
+                <>
+                  <button className="btn sm" onClick={() => onChange(startRewatch(item))}>
+                    Start rewatch
                   </button>
-                  <strong>{item.rewatchCount ?? 0}</strong>
-                  <button
-                    type="button"
-                    className="btn sm"
-                    aria-label="Increase rewatch count"
-                    onClick={() => onChange(setRewatchCount((item.rewatchCount ?? 0) + 1))}
-                  >
-                    +
+                  <button className="btn sm" onClick={() => onChange(logWatchToday(item))}>
+                    Log today
                   </button>
-                </div>
+                  <div className="rewatch-stepper">
+                    <span className="hint">Rewatches</span>
+                    <button
+                      type="button"
+                      className="btn sm"
+                      aria-label="Decrease rewatch count"
+                      onClick={() => onChange(setRewatchCount((item.rewatchCount ?? 0) - 1))}
+                      disabled={!item.rewatchCount}
+                    >
+                      −
+                    </button>
+                    <strong>{item.rewatchCount ?? 0}</strong>
+                    <button
+                      type="button"
+                      className="btn sm"
+                      aria-label="Increase rewatch count"
+                      onClick={() => onChange(setRewatchCount((item.rewatchCount ?? 0) + 1))}
+                    >
+                      +
+                    </button>
+                  </div>
+                </>
               )}
             </div>
           )}
@@ -694,6 +739,11 @@ export function DetailPanel({
                     >
                       Start playing
                     </button>
+                    {playState === 'beaten' || playState === 'completionist' ? (
+                      <button className="btn sm" onClick={() => onChange(startRewatch(item))}>
+                        Start rewatch
+                      </button>
+                    ) : null}
                     <button
                       className="btn sm"
                       onClick={() => onChange(applyGamePlayState(item, 'beaten'))}
@@ -829,6 +879,21 @@ export function DetailPanel({
                   })
                 }
               />
+              {item.tags.length > 0 ? (
+                <div className="chip-cloud" style={{ marginTop: 8 }}>
+                  {item.tags.map((tag) => (
+                    <Link
+                      key={tag}
+                      className="chip clickable"
+                      to={`${libraryPathFor(item.mediaType)}?tag=${encodeURIComponent(tag)}`}
+                    >
+                      {tag}
+                    </Link>
+                  ))}
+                </div>
+              ) : (
+                <span className="hint">e.g. comfort, 2026-goals, with-friends</span>
+              )}
             </div>
           </div>
 

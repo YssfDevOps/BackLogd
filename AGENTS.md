@@ -8,5 +8,6 @@ BackLogd is a local-first Vite + React PWA. Library data lives in IndexedDB (`ba
 - Standard commands are in `package.json` and `README.md`: `npm run typecheck`, `npm run lint`, `npm run format:check`, `npm run test`, `npm run build`.
 - Optional TMDB / RAWG keys live in Settings (or `VITE_TMDB_API_KEY` / `VITE_RAWG_API_KEY` for local demos). Never commit `.env` or keys.
 - Nav under 860px is an off-canvas sidebar (hamburger in the mobile top bar). Library grid vs list is stored in `localStorage` key `backlogd-library-layout`.
-- **Up next** is the existing `priority` field (`> 0` = queued). Surprise me prefers queued backlog titles when any exist.
-- TMDB `getDetails` requests `append_to_response=watch/providers` and stores names on `metadata.watchProviders`.
+- **Up next** is a ranked queue: `priority` 1 is next, then 2, 3…. Surprise me prefers queued backlog titles when any exist. Move up/down from the detail panel.
+- TMDB `getDetails` requests `append_to_response=watch/providers`. Region comes from Settings `watchProviderRegion` or the browser locale.
+- Diary (`/activity`) is synthesized from `activityLog` plus timestamps. Collections (`/collections`) are user tags.
