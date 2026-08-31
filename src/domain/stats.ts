@@ -1,6 +1,8 @@
 import type { GamePlayState, LibraryItem, MediaType, TrackingState } from './types';
 import { TRACKING_STATES } from './media';
 import { deriveGamePlayState, deriveOwnership, GAME_PLAY_STATES } from './game';
+import { minutesInvested } from './progress';
+import { isQueued } from './queue';
 
 export interface GenreCount {
   genre: string;
@@ -27,6 +29,8 @@ export interface LibraryStats {
   gamesWanted: number;
   favorites: number;
   gameHoursPlayed: number;
+  hoursInvested: number;
+  queued: number;
   averageRating?: number;
   topGenres: GenreCount[];
   completionsByMonth: MonthCount[];
@@ -76,6 +80,8 @@ export function computeStats(items: LibraryItem[], now: Date = new Date()): Libr
   const genreTally = new Map<string, number>();
   let favorites = 0;
   let gameHoursPlayed = 0;
+  let minutes = 0;
+  let queued = 0;
   let ratingSum = 0;
   let ratingCount = 0;
 
@@ -87,6 +93,8 @@ export function computeStats(items: LibraryItem[], now: Date = new Date()): Libr
     byTracking[item.trackingState] += 1;
     if (item.mediaType === 'game') byGamePlay[deriveGamePlayState(item)] += 1;
     if (item.favorite) favorites += 1;
+    if (isQueued(item)) queued += 1;
+    minutes += minutesInvested(item);
     if (item.mediaType === 'game' && item.game?.hoursPlayed) {
       gameHoursPlayed += item.game.hoursPlayed;
     }
@@ -128,6 +136,8 @@ export function computeStats(items: LibraryItem[], now: Date = new Date()): Libr
     ).length,
     favorites,
     gameHoursPlayed,
+    hoursInvested: Math.round((minutes / 60) * 10) / 10,
+    queued,
     averageRating: ratingCount > 0 ? ratingSum / ratingCount : undefined,
     topGenres,
     completionsByMonth: months.map((m) => ({ ...m, count: monthCounts.get(m.month) ?? 0 })),

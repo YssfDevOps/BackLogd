@@ -1,32 +1,46 @@
-import { NavLink, Outlet } from 'react-router-dom';
+import { useEffect, useState, type ComponentType } from 'react';
+import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useAutoRefresh, useUnseenUpdateCount } from '../hooks/useRefresh';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { CommandPalette } from './CommandPalette';
+import {
+  CalendarIcon,
+  ChartIcon,
+  CloseIcon,
+  DiceIcon,
+  FilmIcon,
+  GameIcon,
+  GearIcon,
+  HomeIcon,
+  MenuIcon,
+  PlusIcon,
+  TvIcon,
+} from './icons';
 
 interface NavItem {
   to: string;
   label: string;
-  icon: string;
+  Icon: ComponentType;
   end?: boolean;
   badge?: number;
 }
 
 const PRIMARY: NavItem[] = [
-  { to: '/', label: 'Home', icon: '⌂', end: true },
-  { to: '/tv', label: 'TV Shows', icon: '📺' },
-  { to: '/movies', label: 'Movies', icon: '🎬' },
-  { to: '/games', label: 'Games', icon: '🎮' },
-  { to: '/upcoming', label: 'Upcoming', icon: '📅' },
+  { to: '/', label: 'Home', Icon: HomeIcon, end: true },
+  { to: '/tv', label: 'TV Shows', Icon: TvIcon },
+  { to: '/movies', label: 'Movies', Icon: FilmIcon },
+  { to: '/games', label: 'Games', Icon: GameIcon },
+  { to: '/upcoming', label: 'Upcoming', Icon: CalendarIcon },
 ];
 
 const SECONDARY: NavItem[] = [
-  { to: '/add', label: 'Search / Add', icon: '＋' },
-  { to: '/stats', label: 'Statistics', icon: '📊' },
-  { to: '/surprise', label: 'Surprise me', icon: '🎲' },
-  { to: '/settings', label: 'Settings', icon: '⚙' },
+  { to: '/add', label: 'Search / Add', Icon: PlusIcon },
+  { to: '/stats', label: 'Statistics', Icon: ChartIcon },
+  { to: '/surprise', label: 'Surprise me', Icon: DiceIcon },
+  { to: '/settings', label: 'Settings', Icon: GearIcon },
 ];
 
-function Links({ items }: { items: NavItem[] }) {
+function Links({ items, onNavigate }: { items: NavItem[]; onNavigate?: () => void }) {
   return (
     <>
       {items.map((item) => (
@@ -35,9 +49,10 @@ function Links({ items }: { items: NavItem[] }) {
           to={item.to}
           end={item.end}
           className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
+          onClick={onNavigate}
         >
           <span className="icon" aria-hidden>
-            {item.icon}
+            <item.Icon />
           </span>
           {item.label}
           {item.badge ? (
@@ -55,22 +70,63 @@ export function Layout() {
   useAutoRefresh();
   const unseen = useUnseenUpdateCount();
   const online = useOnlineStatus();
+  const location = useLocation();
+  const [navOpen, setNavOpen] = useState(false);
   const primary = PRIMARY.map((item) => (item.to === '/' ? { ...item, badge: unseen } : item));
+  const brandSrc = `${import.meta.env.BASE_URL}favicon.svg`;
+
+  useEffect(() => {
+    setNavOpen(false);
+  }, [location.pathname]);
+
+  useEffect(() => {
+    if (!navOpen) return undefined;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setNavOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [navOpen]);
+
   return (
     <div className="app-shell">
-      <nav className="sidebar" aria-label="Primary">
+      <header className="mobile-topbar">
+        <button
+          type="button"
+          className="menu-toggle"
+          aria-label={navOpen ? 'Close menu' : 'Open menu'}
+          aria-expanded={navOpen}
+          aria-controls="primary-nav"
+          onClick={() => setNavOpen((open) => !open)}
+        >
+          {navOpen ? <CloseIcon /> : <MenuIcon />}
+        </button>
+        <div className="brand compact">
+          <img src={brandSrc} alt="" />
+          <div className="name">BackLogd</div>
+        </div>
+      </header>
+      {navOpen ? (
+        <button
+          type="button"
+          className="nav-backdrop"
+          aria-label="Close menu"
+          onClick={() => setNavOpen(false)}
+        />
+      ) : null}
+      <nav id="primary-nav" className={`sidebar ${navOpen ? 'open' : ''}`} aria-label="Primary">
         <div className="brand">
-          <img src="/favicon.svg" alt="" />
+          <img src={brandSrc} alt="" />
           <div>
             <div className="name">BackLogd</div>
             <div className="tag">Watch · Play · Track</div>
           </div>
         </div>
-        <Links items={primary} />
+        <Links items={primary} onNavigate={() => setNavOpen(false)} />
         <div className="nav-section">Library</div>
-        <Links items={SECONDARY} />
+        <Links items={SECONDARY} onNavigate={() => setNavOpen(false)} />
         <div className="sidebar-footer">
-          Press <kbd>⌘/Ctrl</kbd> + <kbd>K</kbd> to jump anywhere.
+          Press <kbd>⌘</kbd> / <kbd>Ctrl</kbd> + <kbd>K</kbd> to jump anywhere.
           <br />
           Local-first · Your data stays on this device.
         </div>
@@ -79,7 +135,7 @@ export function Layout() {
       <main className="content">
         {!online && (
           <div className="offline-banner" role="status">
-            ⚠ You're offline — your library still works. Search and metadata refresh need a
+            You're offline — your library still works. Search and metadata refresh need a
             connection.
           </div>
         )}

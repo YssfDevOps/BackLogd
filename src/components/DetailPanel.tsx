@@ -30,7 +30,9 @@ import {
   setTrackingState,
 } from '../domain/progress';
 import { deriveTvStatus } from '../domain/tvStatus';
+import { isQueued, setRewatchCount, toggleQueue } from '../domain/queue';
 import { formatDate, formatHours, formatPosition, parsePosition, releaseYear } from '../utils/time';
+import { formatRelative } from '../utils/relativeTime';
 
 interface Props {
   item: LibraryItem;
@@ -315,6 +317,36 @@ export function DetailPanel({
 
           {metadata.overview && <ExpandableText className="overview" text={metadata.overview} />}
 
+          {metadata.watchProviders && metadata.watchProviders.length > 0 && (
+            <div className="watch-providers" aria-label="Where to watch">
+              <span className="watch-label">Where to watch</span>
+              {metadata.watchProviders.map((name) => (
+                <span className="chip" key={name}>
+                  {name}
+                </span>
+              ))}
+            </div>
+          )}
+
+          <div className="panel-actions" style={{ marginTop: 12, marginBottom: 4 }}>
+            <button
+              type="button"
+              className={`btn sm ${isQueued(item) ? 'primary' : ''}`}
+              aria-pressed={isQueued(item)}
+              onClick={() => onChange(toggleQueue(item))}
+            >
+              {isQueued(item) ? 'In Up next' : 'Add to Up next'}
+            </button>
+            <button
+              type="button"
+              className={`btn sm ${item.favorite ? 'primary' : ''}`}
+              aria-pressed={item.favorite}
+              onClick={() => onChange({ favorite: !item.favorite })}
+            >
+              {item.favorite ? 'Favorited' : 'Favorite'}
+            </button>
+          </div>
+
           {item.mediaType !== 'game' && (
             <div className="field">
               <label htmlFor="tracking">Status</label>
@@ -441,6 +473,29 @@ export function DetailPanel({
                 <button className="btn sm" onClick={() => onChange(markComplete(item))}>
                   ✓ Mark {item.mediaType === 'tv' ? 'series' : 'movie'} complete
                 </button>
+              )}
+              {item.trackingState === 'completed' && (
+                <div className="rewatch-stepper">
+                  <span className="hint">Rewatches</span>
+                  <button
+                    type="button"
+                    className="btn sm"
+                    aria-label="Decrease rewatch count"
+                    onClick={() => onChange(setRewatchCount((item.rewatchCount ?? 0) - 1))}
+                    disabled={!item.rewatchCount}
+                  >
+                    −
+                  </button>
+                  <strong>{item.rewatchCount ?? 0}</strong>
+                  <button
+                    type="button"
+                    className="btn sm"
+                    aria-label="Increase rewatch count"
+                    onClick={() => onChange(setRewatchCount((item.rewatchCount ?? 0) + 1))}
+                  >
+                    +
+                  </button>
+                </div>
               )}
             </div>
           )}
@@ -786,25 +841,15 @@ export function DetailPanel({
             />
           </div>
 
-          <label className="nav-link" style={{ padding: '8px 0' }}>
-            <input
-              type="checkbox"
-              style={{ width: 'auto' }}
-              checked={item.favorite}
-              onChange={(e) => onChange({ favorite: e.target.checked })}
-            />
-            Favorite
-          </label>
-
           <div className="divider" />
           <div className="detail-grid">
             <div className="kv">
               <div className="k">Added</div>
-              <div className="v">{formatDate(item.addedAt)}</div>
+              <div className="v">{formatRelative(item.addedAt)}</div>
             </div>
             <div className="kv">
               <div className="k">Last updated</div>
-              <div className="v">{formatDate(item.lastActivityAt)}</div>
+              <div className="v">{formatRelative(item.lastActivityAt)}</div>
             </div>
             <div className="kv">
               <div className="k">Source</div>

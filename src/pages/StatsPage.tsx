@@ -71,6 +71,16 @@ export function StatsPage() {
           <div className="label">Favorites</div>
         </div>
         <div className="stat">
+          <div className="num">{stats.queued}</div>
+          <div className="label">Up next</div>
+        </div>
+        <div className="stat">
+          <div className="num">
+            {stats.hoursInvested < 10 ? stats.hoursInvested : Math.round(stats.hoursInvested)}
+          </div>
+          <div className="label">Hours invested</div>
+        </div>
+        <div className="stat">
           <div className="num">{stats.gamesOwned}</div>
           <div className="label">Games owned</div>
         </div>
