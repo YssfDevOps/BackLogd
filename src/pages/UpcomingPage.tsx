@@ -1,12 +1,19 @@
 import { useMemo, useState } from 'react';
+import { FilmIcon, GameIcon, TvIcon } from '../components/icons';
 import { useAllItems, useLibraryActions } from '../hooks/useLibrary';
 import { DetailPanel } from '../components/DetailPanel';
 import type { LibraryItem, MediaType } from '../domain/types';
-import { MEDIA_LABELS } from '../domain/media';
 import { formatDate } from '../utils/time';
 import { formatRelative } from '../utils/relativeTime';
 
-const TYPE_EMOJI: Record<MediaType, string> = { tv: '📺', movie: '🎬', game: '🎮' };
+function TypeMark({ type }: { type: MediaType }) {
+  const Icon = type === 'tv' ? TvIcon : type === 'movie' ? FilmIcon : GameIcon;
+  return (
+    <span className="upcoming-type" aria-hidden>
+      <Icon />
+    </span>
+  );
+}
 
 interface UpcomingEntry {
   key: string;
@@ -111,11 +118,10 @@ export function UpcomingPage() {
       />
       <div className="info">
         <h4>
-          {TYPE_EMOJI[entry.item.mediaType]} {entry.item.metadata.title}
+          <TypeMark type={entry.item.mediaType} />
+          {entry.item.metadata.title}
         </h4>
-        <p>
-          {MEDIA_LABELS[entry.item.mediaType]} · {entry.label}
-        </p>
+        <p>{entry.label}</p>
       </div>
       <div style={{ textAlign: 'right' }}>
         <div style={{ fontWeight: 700 }}>{formatDate(entry.date)}</div>

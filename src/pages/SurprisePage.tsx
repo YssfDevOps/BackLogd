@@ -63,7 +63,7 @@ export function SurprisePage() {
           style={{ width: 220 }}
         />
         <button className="btn primary" onClick={roll} disabled={(items?.length ?? 0) === 0}>
-          🎲 Pick for me
+          {livePick ? 'Pick again' : 'Pick for me'}
         </button>
         <span style={{ color: 'var(--text-2)', fontSize: 13 }}>
           {candidateCount} match{candidateCount === 1 ? '' : 'es'} in backlog
@@ -89,9 +89,6 @@ export function SurprisePage() {
       {livePick && (
         <div style={{ maxWidth: 240 }}>
           <MediaCard item={livePick} onOpen={(i) => setSelectedId(i.localId)} />
-          <button className="btn" style={{ marginTop: 12, width: '100%' }} onClick={roll}>
-            🎲 Try again
-          </button>
         </div>
       )}
 

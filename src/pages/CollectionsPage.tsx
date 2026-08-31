@@ -3,8 +3,7 @@ import { Link } from 'react-router-dom';
 import { useAllItems, useLibraryActions } from '../hooks/useLibrary';
 import { MediaCard } from '../components/MediaCard';
 import { DetailPanel } from '../components/DetailPanel';
-import { uniqueTags, uniqueWatchProviders, libraryPathFor } from '../domain/activity';
-import { MEDIA_LABELS } from '../domain/media';
+import { uniqueTags, uniqueWatchProviders } from '../domain/activity';
 import type { LibraryItem } from '../domain/types';
 
 export function CollectionsPage() {
@@ -107,20 +106,6 @@ export function CollectionsPage() {
                 ))}
               </div>
             )}
-          </div>
-
-          <div className="section">
-            <div className="section-head">
-              <h2>Jump to a library</h2>
-            </div>
-            <div className="stat-grid">
-              {(['tv', 'movie', 'game'] as const).map((t) => (
-                <Link key={t} to={libraryPathFor(t)} className="stat">
-                  <div className="num">{(items ?? []).filter((i) => i.mediaType === t).length}</div>
-                  <div className="label">{MEDIA_LABELS[t]}</div>
-                </Link>
-              ))}
-            </div>
           </div>
         </>
       )}
