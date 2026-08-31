@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { MediaCard } from '../components/MediaCard';
 import { DetailPanel } from '../components/DetailPanel';
@@ -7,7 +7,8 @@ import { markUpdatesSeen, useUpdates } from '../hooks/useRefresh';
 import type { LibraryItem } from '../domain/types';
 import { MEDIA_LABELS } from '../domain/media';
 import { deriveGamePlayState, deriveOwnership } from '../domain/game';
-import { isQueued } from '../domain/queue';
+import { queuedItems } from '../domain/queue';
+import { becauseYouLiked } from '../domain/recommend';
 import { deriveTvStatus } from '../domain/tvStatus';
 import { formatRelative } from '../utils/relativeTime';
 
@@ -48,11 +49,7 @@ export function Dashboard() {
   const { update, remove, refresh, refreshingId, refreshError } = useLibraryActions();
   const [selected, setSelected] = useState<LibraryItem | null>(null);
 
-  useEffect(() => {
-    if (updates && updates.some((u) => !u.seen)) {
-      markUpdatesSeen();
-    }
-  }, [updates]);
+  const unseenUpdates = updates?.filter((u) => !u.seen) ?? [];
 
   const data = useMemo(() => {
     const all = items ?? [];
@@ -82,7 +79,8 @@ export function Dashboard() {
       continuePlaying,
       wantToBuy,
       ownedGames,
-      upNext: all.filter(isQueued),
+      upNext: queuedItems(all),
+      becauseYouLiked: becauseYouLiked(all),
       waitingForNext: all.filter((i) => deriveTvStatus(i).waiting),
       favorites: all.filter((i) => i.favorite),
       upcoming: all
@@ -106,6 +104,7 @@ export function Dashboard() {
       data.waitingForNext.length +
       data.upcoming.length +
       data.favorites.length +
+      data.becauseYouLiked.length +
       data.recent.length >
     0;
 
@@ -173,6 +172,11 @@ export function Dashboard() {
             <div className="section">
               <div className="section-head">
                 <h2>What's new</h2>
+                {unseenUpdates.length > 0 ? (
+                  <button type="button" className="btn ghost sm" onClick={() => markUpdatesSeen()}>
+                    Mark as read
+                  </button>
+                ) : null}
               </div>
               {updates.map((u) => (
                 <div className="update-item" key={u.id}>
@@ -184,7 +188,26 @@ export function Dashboard() {
             </div>
           )}
 
-          <Rail title="Up next" items={data.upNext} onOpen={setSelected} />
+          {data.upNext.length > 0 ? (
+            <div className="section">
+              <div className="section-head">
+                <h2>Up next</h2>
+                <button
+                  type="button"
+                  className="btn sm primary"
+                  onClick={() => setSelected(data.upNext[0])}
+                >
+                  Jump in
+                </button>
+              </div>
+              <div className="row">
+                {data.upNext.map((item, index) => (
+                  <MediaCard key={item.localId} item={item} rank={index + 1} onOpen={setSelected} />
+                ))}
+              </div>
+            </div>
+          ) : null}
+          <Rail title="Because you liked…" items={data.becauseYouLiked} onOpen={setSelected} />
           <Rail title="Favorites" items={data.favorites} onOpen={setSelected} />
           <Rail
             title="Continue watching"

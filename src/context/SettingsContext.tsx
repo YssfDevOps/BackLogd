@@ -61,8 +61,14 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
         tmdbApiKey: settings.tmdbApiKey,
         rawgApiKey: settings.rawgApiKey,
         gameLengthProxyUrl: settings.gameLengthProxyUrl,
+        watchProviderRegion: settings.watchProviderRegion,
       }),
-    [settings.tmdbApiKey, settings.rawgApiKey, settings.gameLengthProxyUrl],
+    [
+      settings.tmdbApiKey,
+      settings.rawgApiKey,
+      settings.gameLengthProxyUrl,
+      settings.watchProviderRegion,
+    ],
   );
 
   const value = useMemo(

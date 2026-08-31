@@ -61,6 +61,7 @@ export function buildLibraryItem(input: NewItemInput): LibraryItem {
     tags: [],
     addedAt: now,
     lastActivityAt: now,
+    activityLog: [{ at: now, kind: 'added' }],
     lastProviderRefreshAt: input.provider && input.provider !== 'manual' ? now : undefined,
   };
 
