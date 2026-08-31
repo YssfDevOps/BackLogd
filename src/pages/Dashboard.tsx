@@ -8,7 +8,6 @@ import type { LibraryItem } from '../domain/types';
 import { MEDIA_LABELS } from '../domain/media';
 import { deriveGamePlayState, deriveOwnership } from '../domain/game';
 import { queuedItems } from '../domain/queue';
-import { becauseYouLiked } from '../domain/recommend';
 import { deriveTvStatus } from '../domain/tvStatus';
 import { formatRelative } from '../utils/relativeTime';
 
@@ -88,7 +87,6 @@ export function Dashboard() {
       wantToBuy,
       ownedGames,
       upNext: queuedItems(all),
-      becauseYouLiked: becauseYouLiked(all),
       waitingForNext: all.filter((i) => deriveTvStatus(i).waiting),
       favorites: all.filter((i) => i.favorite),
       recent,
@@ -107,7 +105,6 @@ export function Dashboard() {
       data.wantToBuy.length +
       data.waitingForNext.length +
       data.favorites.length +
-      data.becauseYouLiked.length +
       data.recent.length >
     0;
 
@@ -191,20 +188,6 @@ export function Dashboard() {
             </div>
           )}
 
-          {data.upNext.length > 0 ? (
-            <div className="section">
-              <div className="section-head">
-                <h2>Up next</h2>
-              </div>
-              <div className="row">
-                {data.upNext.map((item, index) => (
-                  <MediaCard key={item.localId} item={item} rank={index + 1} onOpen={setSelected} />
-                ))}
-              </div>
-            </div>
-          ) : null}
-          <Rail title="Because you liked…" items={data.becauseYouLiked} onOpen={setSelected} />
-          <Rail title="Favorites" items={data.favorites} onOpen={setSelected} />
           <Rail
             title="Continue watching"
             items={data.continueWatching}
@@ -217,6 +200,19 @@ export function Dashboard() {
             onOpen={setSelected}
             href="/games?shelf=owned"
           />
+          {data.upNext.length > 0 ? (
+            <div className="section">
+              <div className="section-head">
+                <h2>Up next</h2>
+              </div>
+              <div className="row">
+                {data.upNext.map((item, index) => (
+                  <MediaCard key={item.localId} item={item} rank={index + 1} onOpen={setSelected} />
+                ))}
+              </div>
+            </div>
+          ) : null}
+          <Rail title="Favorites" items={data.favorites} onOpen={setSelected} />
           <Rail
             title="Want to buy"
             items={data.wantToBuy}
