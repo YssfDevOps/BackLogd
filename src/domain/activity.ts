@@ -38,7 +38,12 @@ export function buildDiary(items: LibraryItem[]): DiaryEntry[] {
       });
       const kinds = new Set(item.activityLog.map((log) => log.kind));
       // Older game completions set completedAt without appending to activityLog.
-      if (item.startedAt && item.startedAt !== item.addedAt && !kinds.has('started')) {
+      if (
+        item.startedAt &&
+        item.startedAt !== item.addedAt &&
+        item.startedAt !== item.completedAt &&
+        !kinds.has('started')
+      ) {
         entries.push({ key: `${item.localId}-started`, at: item.startedAt, kind: 'started', item });
       }
       if (item.completedAt && !kinds.has('completed')) {

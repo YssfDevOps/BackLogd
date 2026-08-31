@@ -46,6 +46,24 @@ describe('diary helpers', () => {
     expect(diary.some((e) => e.kind === 'completed' && e.at === '2026-08-20T00:00:00Z')).toBe(true);
   });
 
+  it('does not invent a Started entry when start and finish share a timestamp', () => {
+    const game = buildLibraryItem({
+      mediaType: 'game',
+      metadata: { title: 'Celeste', genres: [], releaseState: 'released' },
+    });
+    const done = '2026-08-31T19:00:00Z';
+    game.startedAt = done;
+    game.completedAt = done;
+    game.activityLog = [
+      { at: game.addedAt, kind: 'added' },
+      { at: done, kind: 'completed' },
+    ];
+    expect(buildDiary([game]).map((e) => e.kind)).toEqual(
+      expect.arrayContaining(['added', 'completed']),
+    );
+    expect(buildDiary([game]).some((e) => e.kind === 'started')).toBe(false);
+  });
+
   it('counts completed and rewatch days on the heatmap', () => {
     const item = buildLibraryItem({
       mediaType: 'movie',
