@@ -8,6 +8,7 @@ const COMMANDS: PaletteCommand[] = [
   { id: 'tv', label: 'Go to TV Shows', to: '/tv' },
   { id: 'movies', label: 'Go to Movies', to: '/movies' },
   { id: 'games', label: 'Go to Games', to: '/games' },
+  { id: 'want', label: 'Go to Want to buy', hint: 'games shopping list', to: '/games?shelf=want' },
   { id: 'upcoming', label: 'Go to Upcoming', hint: 'release dates', to: '/upcoming' },
   { id: 'add', label: 'Add / Search a title', hint: 'new', to: '/add' },
   { id: 'stats', label: 'Go to Statistics', hint: 'insights', to: '/stats' },
@@ -118,7 +119,7 @@ export function CommandPalette() {
             ))
           )}
         </div>
-        <div className="palette-footer">↑↓ navigate · ↵ open · Esc close</div>
+        <div className="palette-footer">↑↓ navigate · ↵ open · Esc close · ⌘/Ctrl K</div>
       </div>
     </div>
   );

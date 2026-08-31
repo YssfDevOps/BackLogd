@@ -133,4 +133,12 @@ describe('pickFromBacklog', () => {
     expect(pickFromBacklog(items, { maxHours: 1 })).toBeUndefined();
     expect(pickFromBacklog([], {})).toBeUndefined();
   });
+
+  it('prefers titles on the Up next queue', () => {
+    const queued = game('Queued', { manualHours: 5 });
+    queued.priority = 10;
+    const pool = [game('A', { manualHours: 5 }), queued, game('C', { manualHours: 5 })];
+    expect(pickFromBacklog(pool, {}, () => 0)?.metadata.title).toBe('Queued');
+    expect(pickFromBacklog(pool, {}, () => 0.99)?.metadata.title).toBe('Queued');
+  });
 });

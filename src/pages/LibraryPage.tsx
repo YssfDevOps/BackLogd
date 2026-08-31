@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { MediaCard } from '../components/MediaCard';
 import { DetailPanel } from '../components/DetailPanel';
+import { GridIcon, ListIcon } from '../components/icons';
 import { useItemsByType, useLibraryActions } from '../hooks/useLibrary';
 import type {
   GamePlayState,
@@ -29,6 +30,7 @@ import {
   deriveGamePlayState,
   deriveOwnership,
 } from '../domain/game';
+import { isQueued } from '../domain/queue';
 
 type SortKey = 'added' | 'activity' | 'title' | 'rating' | 'release' | 'hours';
 
@@ -77,6 +79,14 @@ export function LibraryPage({ mediaType }: { mediaType: MediaType }) {
   const [playModeFilter, setPlayModeFilter] = useState<PlayMode | 'all'>('all');
   const [releaseFilter, setReleaseFilter] = useState<'all' | 'released' | 'upcoming'>('all');
   const [favOnly, setFavOnly] = useState(false);
+  const [queueOnly, setQueueOnly] = useState(false);
+  const [layout, setLayout] = useState<'grid' | 'list'>(() => {
+    try {
+      return localStorage.getItem('backlogd-library-layout') === 'list' ? 'list' : 'grid';
+    } catch {
+      return 'grid';
+    }
+  });
   const [duration, setDuration] = useState<DurationBucket>('all');
   const [sort, setSort] = useState<SortKey>('added');
   const hasDuration = mediaType === 'game' || mediaType === 'movie';
@@ -117,6 +127,7 @@ export function LibraryPage({ mediaType }: { mediaType: MediaType }) {
     if (releaseFilter !== 'all')
       list = list.filter((i) => i.metadata.releaseState === releaseFilter);
     if (favOnly) list = list.filter((i) => i.favorite);
+    if (queueOnly) list = list.filter(isQueued);
     if (hasDuration && duration !== 'all') {
       list = list.filter((i) => matchesDurationBucket(i, duration));
     }
@@ -127,6 +138,7 @@ export function LibraryPage({ mediaType }: { mediaType: MediaType }) {
     statusFilter,
     releaseFilter,
     favOnly,
+    queueOnly,
     duration,
     hasDuration,
     sort,
@@ -300,6 +312,49 @@ export function LibraryPage({ mediaType }: { mediaType: MediaType }) {
         >
           ★ Favorites
         </button>
+        <button
+          type="button"
+          className={`btn sm ${queueOnly ? 'primary' : ''}`}
+          aria-pressed={queueOnly}
+          onClick={() => setQueueOnly((v) => !v)}
+          title="Show Up next queue only"
+        >
+          Up next
+        </button>
+        <div className="view-toggle" role="group" aria-label="Library layout">
+          <button
+            type="button"
+            className={layout === 'grid' ? 'active' : ''}
+            aria-pressed={layout === 'grid'}
+            onClick={() => {
+              setLayout('grid');
+              try {
+                localStorage.setItem('backlogd-library-layout', 'grid');
+              } catch {
+                /* ignore */
+              }
+            }}
+            title="Grid view"
+          >
+            <GridIcon />
+          </button>
+          <button
+            type="button"
+            className={layout === 'list' ? 'active' : ''}
+            aria-pressed={layout === 'list'}
+            onClick={() => {
+              setLayout('list');
+              try {
+                localStorage.setItem('backlogd-library-layout', 'list');
+              } catch {
+                /* ignore */
+              }
+            }}
+            title="List view"
+          >
+            <ListIcon />
+          </button>
+        </div>
       </div>
 
       {items === undefined ? (
@@ -334,9 +389,14 @@ export function LibraryPage({ mediaType }: { mediaType: MediaType }) {
           </p>
         </div>
       ) : (
-        <div className="grid">
+        <div className={`grid ${layout === 'list' ? 'list-view' : ''}`}>
           {filtered.map((item) => (
-            <MediaCard key={item.localId} item={item} onOpen={(i) => setSelectedId(i.localId)} />
+            <MediaCard
+              key={item.localId}
+              item={item}
+              layout={layout}
+              onOpen={(i) => setSelectedId(i.localId)}
+            />
           ))}
         </div>
       )}

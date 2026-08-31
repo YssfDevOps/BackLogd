@@ -2,11 +2,15 @@ import { describe, expect, it } from 'vitest';
 import {
   advanceEpisode,
   advanceSeason,
+  cardProgressPercent,
   clampTvProgress,
   markComplete,
+  minutesInvested,
   moviePercent,
   saveWatchPosition,
   setTrackingState,
+  tvEpisodesWatched,
+  tvProgressPercent,
 } from './progress';
 import { buildLibraryItem } from './media';
 import type { LibraryItem } from './types';
@@ -135,5 +139,62 @@ describe('progress helpers', () => {
     });
     noRuntime.progress = { positionSeconds: 100 };
     expect(moviePercent(noRuntime)).toBeUndefined();
+  });
+
+  it('counts TV episodes watched across prior seasons', () => {
+    const item = tvItem();
+    item.metadata.seasonEpisodeCounts = [
+      { season: 1, episodes: 8 },
+      { season: 2, episodes: 10 },
+    ];
+    item.metadata.totalEpisodes = 18;
+    item.progress = { seasonNumber: 2, episodeNumber: 3 };
+    expect(tvEpisodesWatched(item)).toBe(11);
+    expect(tvProgressPercent(item)).toBe(61);
+    item.trackingState = 'completed';
+    expect(tvProgressPercent(item)).toBe(100);
+  });
+
+  it('cardProgressPercent uses movie, TV, and game estimates', () => {
+    const movie = buildLibraryItem({
+      mediaType: 'movie',
+      metadata: { title: 'Film', genres: [], releaseState: 'released', runtimeMinutes: 100 },
+      trackingState: 'completed',
+    });
+    expect(cardProgressPercent(movie)).toBe(100);
+
+    const show = tvItem();
+    show.metadata.totalEpisodes = 10;
+    show.progress = { seasonNumber: 1, episodeNumber: 5 };
+    expect(cardProgressPercent(show)).toBe(50);
+
+    const game = buildLibraryItem({
+      mediaType: 'game',
+      metadata: { title: 'G', genres: [], releaseState: 'released' },
+      game: { hoursPlayed: 5, manualExpectedHours: 10 },
+    });
+    expect(cardProgressPercent(game)).toBe(50);
+  });
+
+  it('minutesInvested uses runtime, episode estimates, and hours played', () => {
+    const movie = buildLibraryItem({
+      mediaType: 'movie',
+      metadata: { title: 'Film', genres: [], releaseState: 'released', runtimeMinutes: 90 },
+      trackingState: 'completed',
+    });
+    expect(minutesInvested(movie)).toBe(90);
+
+    const show = tvItem();
+    show.metadata.runtimeMinutes = 45;
+    show.metadata.seasonEpisodeCounts = [{ season: 1, episodes: 8 }];
+    show.progress = { seasonNumber: 1, episodeNumber: 2 };
+    expect(minutesInvested(show)).toBe(90);
+
+    const game = buildLibraryItem({
+      mediaType: 'game',
+      metadata: { title: 'G', genres: [], releaseState: 'released' },
+      game: { hoursPlayed: 2 },
+    });
+    expect(minutesInvested(game)).toBe(120);
   });
 });

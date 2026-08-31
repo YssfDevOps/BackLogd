@@ -57,6 +57,16 @@ describe('computeStats', () => {
     expect(s.averageRating).toBeCloseTo(7);
   });
 
+  it('sums hours invested and queued titles', () => {
+    const movie = make('movie', { tracking: 'completed' });
+    movie.metadata.runtimeMinutes = 120;
+    movie.priority = 10;
+    const game = make('game', { hoursPlayed: 3 });
+    const s = computeStats([movie, game], now);
+    expect(s.hoursInvested).toBe(5);
+    expect(s.queued).toBe(1);
+  });
+
   it('builds a top-genre breakdown sorted by frequency', () => {
     const items = [
       make('tv', { genres: ['Drama', 'Sci-Fi'] }),

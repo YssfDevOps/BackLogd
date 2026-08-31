@@ -64,6 +64,9 @@ export interface ProviderMetadata {
     playing?: number;
   };
 
+  /** TV / movie: streaming services from TMDB watch/providers, when known. */
+  watchProviders?: string[];
+
   /** TV: episode counts per season (season 0 = specials). */
   seasonEpisodeCounts?: { season: number; episodes: number }[];
 
@@ -131,7 +134,10 @@ export interface LibraryItem {
   personalRating?: number;
   notes?: string;
   tags: string[];
+  /** > 0 means the title is on the user's Up next queue. */
   priority?: number;
+  /** How many times the user has rewatched a completed title. */
+  rewatchCount?: number;
 
   /** TV/movie progress. */
   progress?: WatchProgress;

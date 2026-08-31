@@ -9,21 +9,37 @@ import {
   gamePlayStateTone,
 } from '../domain/game';
 import { estimatedHours } from '../domain/picker';
+import { cardProgressPercent } from '../domain/progress';
+import { isQueued } from '../domain/queue';
 import { deriveTvStatus } from '../domain/tvStatus';
 import { formatHours, releaseYear } from '../utils/time';
-
-const TYPE_EMOJI: Record<LibraryItem['mediaType'], string> = {
-  tv: '📺',
-  movie: '🎬',
-  game: '🎮',
-};
+import { formatRelative } from '../utils/relativeTime';
+import { FilmIcon, GameIcon, TvIcon } from './icons';
 
 interface Props {
   item: LibraryItem;
   onOpen: (item: LibraryItem) => void;
+  layout?: 'grid' | 'list';
 }
 
-export function MediaCard({ item, onOpen }: Props) {
+function TypeMark({ type }: { type: LibraryItem['mediaType'] }) {
+  if (type === 'tv') return <TvIcon />;
+  if (type === 'movie') return <FilmIcon />;
+  return <GameIcon />;
+}
+
+function StarRow({ value }: { value?: number }) {
+  if (value === undefined) return null;
+  const filled = Math.max(0, Math.min(5, Math.round((value / 10) * 5)));
+  return (
+    <span className="star-rating" aria-label={`Rated ${value} out of 10`}>
+      <span className="star-filled">{'★'.repeat(filled)}</span>
+      <span className="star-empty">{'★'.repeat(5 - filled)}</span>
+    </span>
+  );
+}
+
+export function MediaCard({ item, onOpen, layout = 'grid' }: Props) {
   const { metadata } = item;
   const year = releaseYear(metadata.releaseDate);
   const tvStatus = deriveTvStatus(item);
@@ -32,9 +48,16 @@ export function MediaCard({ item, onOpen }: Props) {
   const gameState = item.mediaType === 'game' ? deriveGamePlayState(item) : undefined;
   const ownership = item.mediaType === 'game' ? deriveOwnership(item) : undefined;
   const playMode = item.game?.playMode;
+  const progress = cardProgressPercent(item);
+  const queued = isQueued(item);
+  const tvLabel =
+    item.mediaType === 'tv' && item.progress?.seasonNumber !== undefined
+      ? `S${item.progress.seasonNumber}·E${item.progress.episodeNumber ?? 1}`
+      : undefined;
+
   return (
     <div
-      className="card"
+      className={`card ${layout === 'list' ? 'list' : ''}`}
       role="button"
       tabIndex={0}
       aria-label={`Open ${metadata.title}`}
@@ -50,16 +73,34 @@ export function MediaCard({ item, onOpen }: Props) {
         className="poster"
         style={metadata.posterUrl ? { backgroundImage: `url(${metadata.posterUrl})` } : undefined}
       >
-        {!metadata.posterUrl && <span className="fallback">{TYPE_EMOJI[item.mediaType]}</span>}
+        {!metadata.posterUrl && (
+          <span className="fallback">
+            <TypeMark type={item.mediaType} />
+          </span>
+        )}
         {metadata.releaseState === 'upcoming' && <span className="badge upcoming">Upcoming</span>}
         {ownership === 'owned' && <span className="badge owned">Owned</span>}
         {ownership === 'not-owned' && <span className="badge want">Want to buy</span>}
+        {queued && <span className="badge queue">Up next</span>}
         {item.favorite && <span className="fav">★</span>}
+        {progress !== undefined && (
+          <div
+            className="card-progress"
+            role="progressbar"
+            aria-valuenow={progress}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-label={`${progress}% complete`}
+          >
+            <span style={{ width: `${progress}%` }} />
+          </div>
+        )}
       </div>
       <div className="card-body">
         <div className="card-title">{metadata.title}</div>
         <div className="card-meta">
           {year && <span>{year}</span>}
+          {tvLabel && <span>{tvLabel}</span>}
           {item.mediaType === 'game' && item.game?.platform ? (
             <span>{item.game.platform}</span>
           ) : null}
@@ -67,6 +108,8 @@ export function MediaCard({ item, onOpen }: Props) {
           {item.mediaType === 'game' && playMode && playMode !== 'unknown' ? (
             <span>{PLAY_MODE_LABELS[playMode]}</span>
           ) : null}
+          {item.rewatchCount ? <span>{item.rewatchCount}× rewatch</span> : null}
+          <StarRow value={item.personalRating} />
           {tvStatus.waiting ? (
             <span className="status-pill paused">{tvStatus.label}</span>
           ) : gameState && ownership === 'owned' ? (
@@ -81,6 +124,9 @@ export function MediaCard({ item, onOpen }: Props) {
             </span>
           )}
         </div>
+        {layout === 'list' && (
+          <div className="card-activity">{formatRelative(item.lastActivityAt)}</div>
+        )}
       </div>
     </div>
   );
