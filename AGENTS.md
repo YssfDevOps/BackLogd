@@ -10,4 +10,5 @@ BackLogd is a local-first Vite + React PWA. Library data lives in IndexedDB (`ba
 - Nav under 860px is an off-canvas sidebar (hamburger in the mobile top bar). Library grid vs list is stored in `localStorage` key `backlogd-library-layout`.
 - **Up next** is a ranked queue: `priority` 1 is next, then 2, 3…. Surprise me prefers queued backlog titles when any exist. Move up/down from the detail panel.
 - TMDB `getDetails` requests `append_to_response=watch/providers`. Region comes from Settings `watchProviderRegion` or the browser locale.
-- Diary (`/activity`) is synthesized from `activityLog` plus timestamps. Collections (`/collections`) are user tags.
+- Diary (`/activity`) is built from `activityLog`. If an item has a log but `completedAt` / `startedAt` never made it in (older game finishes), those timestamps are still shown.
+- Home does not duplicate the Upcoming page. Waiting-for-next “View all” goes to `/tv`. Status changes belong on the detail-panel dropdowns; extra Mark complete / Beat story / Rewatch ± buttons were removed.

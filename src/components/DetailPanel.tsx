@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { useSettings } from '../context/SettingsContext';
 import { useAllItems, useLibraryActions } from '../hooks/useLibrary';
 import { ExpandableText } from './ExpandableText';
+import { CloseIcon } from './icons';
 import type { EpisodeInfo } from '../providers/types';
 import { TRACKING_LABELS, TRACKING_STATES } from '../domain/media';
 import {
@@ -21,11 +22,9 @@ import {
 import { estimatedHours, hoursProgressPercent } from '../domain/picker';
 import {
   advanceEpisode,
-  advanceSeason,
   catchUpToLatest,
   clampTvProgress,
   episodeCountForSeason,
-  markComplete,
   maxSeasonNumber,
   moviePercent,
   saveWatchPosition,
@@ -34,7 +33,7 @@ import {
   logWatchToday,
 } from '../domain/progress';
 import { deriveTvStatus } from '../domain/tvStatus';
-import { isQueued, moveInQueue, queueRank, setRewatchCount, toggleQueue } from '../domain/queue';
+import { isQueued, moveInQueue, queueRank, toggleQueue } from '../domain/queue';
 import { libraryPathFor } from '../domain/activity';
 import { formatDate, formatHours, formatPosition, parsePosition, releaseYear } from '../utils/time';
 import { formatRelative } from '../utils/relativeTime';
@@ -221,9 +220,6 @@ export function DetailPanel({
     maxEpisodeThisSeason !== undefined &&
     currentSeason >= (maxSeasonNumber(item) ?? currentSeason) &&
     (item.progress?.episodeNumber ?? 1) >= maxEpisodeThisSeason;
-  const atLastKnownSeason =
-    maxSeasonNumber(item) !== undefined &&
-    currentSeason >= (maxSeasonNumber(item) ?? currentSeason);
 
   const playState = item.mediaType === 'game' ? deriveGamePlayState(item) : undefined;
   const ownership = item.mediaType === 'game' ? deriveOwnership(item) : undefined;
@@ -282,7 +278,7 @@ export function DetailPanel({
     >
       <div className="panel" ref={panelRef} onClick={(e) => e.stopPropagation()}>
         <button className="panel-close" onClick={onClose} aria-label="Close details">
-          ✕
+          <CloseIcon />
         </button>
         <div
           className="backdrop"
@@ -473,7 +469,8 @@ export function DetailPanel({
             </div>
           )}
 
-          {(item.mediaType === 'tv' || item.mediaType === 'movie') && (
+          {(item.mediaType === 'tv' ||
+            (item.mediaType === 'movie' && item.trackingState === 'completed')) && (
             <div className="panel-actions" style={{ marginTop: 0, marginBottom: 4 }}>
               {item.mediaType === 'tv' && (
                 <>
@@ -489,57 +486,28 @@ export function DetailPanel({
                           : undefined
                     }
                   >
-                    ▸ Next episode
-                  </button>
-                  <button
-                    className="btn sm"
-                    onClick={() => onChange(advanceSeason(item))}
-                    disabled={atLastKnownSeason}
-                    title={atLastKnownSeason ? 'Already on the last known season' : undefined}
-                  >
-                    ＋ Next season
+                    Next episode
                   </button>
                   {item.metadata.lastAiredSeason !== undefined && (
                     <button className="btn sm" onClick={() => onChange(catchUpToLatest(item))}>
-                      ✓ Caught up to latest
+                      Caught up to latest
                     </button>
                   )}
                 </>
               )}
-              {item.trackingState !== 'completed' && (
-                <button className="btn sm" onClick={() => onChange(markComplete(item))}>
-                  ✓ Mark {item.mediaType === 'tv' ? 'series' : 'movie'} complete
-                </button>
-              )}
               {item.trackingState === 'completed' && (
                 <>
-                  <button className="btn sm" onClick={() => onChange(startRewatch(item))}>
-                    Start rewatch
+                  <button className="btn sm primary" onClick={() => onChange(logWatchToday(item))}>
+                    Log rewatch
                   </button>
-                  <button className="btn sm" onClick={() => onChange(logWatchToday(item))}>
-                    Log today
+                  <button className="btn sm ghost" onClick={() => onChange(startRewatch(item))}>
+                    Start over
                   </button>
-                  <div className="rewatch-stepper">
-                    <span className="hint">Rewatches</span>
-                    <button
-                      type="button"
-                      className="btn sm"
-                      aria-label="Decrease rewatch count"
-                      onClick={() => onChange(setRewatchCount((item.rewatchCount ?? 0) - 1))}
-                      disabled={!item.rewatchCount}
-                    >
-                      −
-                    </button>
-                    <strong>{item.rewatchCount ?? 0}</strong>
-                    <button
-                      type="button"
-                      className="btn sm"
-                      aria-label="Increase rewatch count"
-                      onClick={() => onChange(setRewatchCount((item.rewatchCount ?? 0) + 1))}
-                    >
-                      +
-                    </button>
-                  </div>
+                  {(item.rewatchCount ?? 0) > 0 ? (
+                    <span className="hint" style={{ alignSelf: 'center' }}>
+                      {item.rewatchCount} extra watch{item.rewatchCount === 1 ? '' : 'es'} logged
+                    </span>
+                  ) : null}
                 </>
               )}
             </div>
@@ -723,54 +691,24 @@ export function DetailPanel({
                   </div>
                 </div>
               ) : null}
-              <div className="panel-actions" style={{ marginTop: 8, marginBottom: 8 }}>
-                {ownership === 'not-owned' ? (
-                  <button
-                    className="btn primary sm"
-                    onClick={() => onChange(applyOwnership(item, 'owned'))}
-                  >
-                    I own this now
-                  </button>
-                ) : (
-                  <>
+              {ownership === 'not-owned' ||
+              playState === 'beaten' ||
+              playState === 'completionist' ? (
+                <div className="panel-actions" style={{ marginTop: 8, marginBottom: 8 }}>
+                  {ownership === 'not-owned' ? (
                     <button
-                      className="btn sm"
-                      onClick={() => onChange(applyGamePlayState(item, 'playing'))}
+                      className="btn primary sm"
+                      onClick={() => onChange(applyOwnership(item, 'owned'))}
                     >
-                      Start playing
+                      I own this now
                     </button>
-                    {playState === 'beaten' || playState === 'completionist' ? (
-                      <button className="btn sm" onClick={() => onChange(startRewatch(item))}>
-                        Start rewatch
-                      </button>
-                    ) : null}
-                    <button
-                      className="btn sm"
-                      onClick={() => onChange(applyGamePlayState(item, 'beaten'))}
-                    >
-                      Beat story
+                  ) : (
+                    <button className="btn sm ghost" onClick={() => onChange(startRewatch(item))}>
+                      New playthrough
                     </button>
-                    <button
-                      className="btn sm"
-                      onClick={() => onChange(applyGamePlayState(item, 'completionist'))}
-                    >
-                      100%
-                    </button>
-                    <button
-                      className="btn sm"
-                      onClick={() => onChange(applyGamePlayState(item, 'dropped'))}
-                    >
-                      Drop
-                    </button>
-                    <button
-                      className="btn sm"
-                      onClick={() => onChange(applyOwnership(item, 'not-owned'))}
-                    >
-                      Move to want to buy
-                    </button>
-                  </>
-                )}
-              </div>
+                  )}
+                </div>
+              ) : null}
               {lengthLine && (
                 <div className="kv" style={{ marginBottom: 12 }}>
                   <div className="k">Time to beat ({estimate?.provider})</div>
@@ -779,7 +717,7 @@ export function DetailPanel({
               )}
               <div className="panel-actions" style={{ marginTop: 0, marginBottom: 4 }}>
                 <button className="btn sm" onClick={fetchLength} disabled={fetchingLength}>
-                  {fetchingLength ? 'Fetching…' : '⏱ Fetch time to beat'}
+                  {fetchingLength ? 'Fetching…' : 'Fetch time to beat'}
                 </button>
               </div>
               {lengthError && (

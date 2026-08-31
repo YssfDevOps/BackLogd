@@ -36,6 +36,16 @@ describe('diary helpers', () => {
     expect(months[0].month).toBe('2026-08');
   });
 
+  it('backfills a completion date that never made it into activityLog', () => {
+    const game = buildLibraryItem({
+      mediaType: 'game',
+      metadata: { title: 'Hades', genres: [], releaseState: 'released' },
+    });
+    game.completedAt = '2026-08-20T00:00:00Z';
+    const diary = buildDiary([game]);
+    expect(diary.some((e) => e.kind === 'completed' && e.at === '2026-08-20T00:00:00Z')).toBe(true);
+  });
+
   it('counts completed and rewatch days on the heatmap', () => {
     const item = buildLibraryItem({
       mediaType: 'movie',

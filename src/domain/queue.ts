@@ -35,10 +35,6 @@ export function toggleQueue(item: LibraryItem, items: LibraryItem[] = []): Parti
   return isQueued(item) ? dequeue() : enqueue(item, items);
 }
 
-export function setRewatchCount(count: number): Partial<LibraryItem> {
-  return { rewatchCount: Math.max(0, Math.round(count)) };
-}
-
 export interface QueuePatch {
   localId: string;
   changes: Partial<LibraryItem>;

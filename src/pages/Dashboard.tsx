@@ -55,6 +55,14 @@ export function Dashboard() {
     const all = items ?? [];
     const byActivity = [...all].sort((a, b) => b.lastActivityAt.localeCompare(a.lastActivityAt));
     const byAdded = [...all].sort((a, b) => b.addedAt.localeCompare(a.addedAt));
+    const recent: LibraryItem[] = [];
+    const seenRecent = new Set<string>();
+    for (const item of [...byActivity, ...byAdded]) {
+      if (seenRecent.has(item.localId)) continue;
+      seenRecent.add(item.localId);
+      recent.push(item);
+      if (recent.length >= 12) break;
+    }
     const continueWatching = all.filter(
       (i) =>
         (i.mediaType === 'tv' || i.mediaType === 'movie') &&
@@ -83,11 +91,7 @@ export function Dashboard() {
       becauseYouLiked: becauseYouLiked(all),
       waitingForNext: all.filter((i) => deriveTvStatus(i).waiting),
       favorites: all.filter((i) => i.favorite),
-      upcoming: all
-        .filter((i) => i.metadata.releaseState === 'upcoming')
-        .sort((a, b) => (a.metadata.releaseDate ?? '').localeCompare(b.metadata.releaseDate ?? '')),
-      recent: byAdded.slice(0, 12),
-      recentlyActive: byActivity.slice(0, 12),
+      recent,
     };
   }, [items]);
 
@@ -102,7 +106,6 @@ export function Dashboard() {
       data.continuePlaying.length +
       data.wantToBuy.length +
       data.waitingForNext.length +
-      data.upcoming.length +
       data.favorites.length +
       data.becauseYouLiked.length +
       data.recent.length >
@@ -192,13 +195,6 @@ export function Dashboard() {
             <div className="section">
               <div className="section-head">
                 <h2>Up next</h2>
-                <button
-                  type="button"
-                  className="btn sm primary"
-                  onClick={() => setSelected(data.upNext[0])}
-                >
-                  Jump in
-                </button>
               </div>
               <div className="row">
                 {data.upNext.map((item, index) => (
@@ -231,16 +227,9 @@ export function Dashboard() {
             title="Waiting for next episode / season"
             items={data.waitingForNext}
             onOpen={setSelected}
-            href="/upcoming"
+            href="/tv"
           />
-          <Rail
-            title="Upcoming releases"
-            items={data.upcoming.slice(0, 12)}
-            onOpen={setSelected}
-            href="/upcoming"
-          />
-          <Rail title="Recently active" items={data.recentlyActive} onOpen={setSelected} />
-          <Rail title="Recently added" items={data.recent} onOpen={setSelected} />
+          <Rail title="Recent" items={data.recent} onOpen={setSelected} />
 
           {!hasRails ? (
             <div className="notice">
