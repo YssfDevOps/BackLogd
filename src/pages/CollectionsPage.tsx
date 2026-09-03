@@ -1,10 +1,10 @@
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useAllItems, useLibraryActions } from '../hooks/useLibrary';
 import { MediaCard } from '../components/MediaCard';
 import { DetailPanel } from '../components/DetailPanel';
 import { TagIcon, TvIcon } from '../components/icons';
-import { uniqueTags, uniqueWatchProviders } from '../domain/activity';
+import { libraryPathFor, uniqueTags, uniqueWatchProviders } from '../domain/activity';
 import type { LibraryItem } from '../domain/types';
 
 function titleCount(n: number): string {
@@ -14,7 +14,14 @@ function titleCount(n: number): string {
 export function CollectionsPage() {
   const items = useAllItems();
   const { update, remove, refresh, refreshingId, refreshError } = useLibraryActions();
-  const [tag, setTag] = useState<string | null>(null);
+  const [params, setParams] = useSearchParams();
+  const tag = params.get('tag');
+  const setTag = (next: string | null) => {
+    const nextParams = new URLSearchParams(params);
+    if (next) nextParams.set('tag', next);
+    else nextParams.delete('tag');
+    setParams(nextParams, { replace: true });
+  };
   const [selected, setSelected] = useState<LibraryItem | null>(null);
 
   const tags = useMemo(() => uniqueTags(items ?? []), [items]);
@@ -106,23 +113,28 @@ export function CollectionsPage() {
               Streaming
             </div>
             <h2 id="watch-heading">Where you can watch</h2>
-            <p className="collection-lede">Opens Movies filtered to that service.</p>
+            <p className="collection-lede">Opens the matching library filtered to that service.</p>
             {providers.length === 0 ? (
               <div className="notice">
                 Refresh movie or TV metadata to pull streaming services for your region.
               </div>
             ) : (
               <div className="service-list">
-                {providers.map((name) => (
-                  <Link
-                    key={name}
-                    className="service-row"
-                    to={`/movies?watch=${encodeURIComponent(name)}`}
-                  >
-                    <span>{name}</span>
-                    <span className="service-go">View</span>
-                  </Link>
-                ))}
+                {providers.map((name) => {
+                  const hit = (items ?? []).find((i) =>
+                    (i.metadata.watchProviders ?? []).includes(name),
+                  );
+                  return (
+                    <Link
+                      key={name}
+                      className="service-row"
+                      to={`${libraryPathFor(hit?.mediaType ?? 'movie')}?watch=${encodeURIComponent(name)}`}
+                    >
+                      <span>{name}</span>
+                      <span className="service-go">View</span>
+                    </Link>
+                  );
+                })}
               </div>
             )}
           </section>

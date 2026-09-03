@@ -7,7 +7,7 @@ import { buildLibraryItem, MEDIA_LABELS, TRACKING_LABELS, TRACKING_STATES } from
 import { GAME_ADD_LABELS, GAME_ADD_STATES } from '../domain/game';
 import type { GamePlayState, MediaType, TrackingState } from '../domain/types';
 import { ProviderError, type ProviderSearchResult } from '../providers/types';
-import { releaseYear } from '../utils/time';
+import { formatReleaseLabel } from '../utils/time';
 import { normalizeWhitespace, truncateAtWord } from '../utils/text';
 
 const TYPES: MediaType[] = ['tv', 'movie', 'game'];
@@ -207,7 +207,10 @@ function SearchResultRow({
 }) {
   const [status, setStatus] = useState<TrackingState>('planned');
   const [playState, setPlayState] = useState<GamePlayState>('backlog');
-  const year = releaseYear(result.metadata.releaseDate);
+  const dateLabel = formatReleaseLabel(
+    result.metadata.releaseDate,
+    result.mediaType === 'movie' || result.metadata.releaseState === 'upcoming' ? 'full' : 'year',
+  );
   const inferredMode = result.metadata.suggestedPlayMode;
   return (
     <div className="result">
@@ -221,7 +224,8 @@ function SearchResultRow({
       />
       <div className="info">
         <h4>
-          {result.metadata.title} {year && <span style={{ color: 'var(--text-3)' }}>({year})</span>}
+          {result.metadata.title}{' '}
+          {dateLabel && <span style={{ color: 'var(--text-3)' }}>({dateLabel})</span>}
         </h4>
         {result.metadata.originalTitle &&
           result.metadata.originalTitle !== result.metadata.title && (

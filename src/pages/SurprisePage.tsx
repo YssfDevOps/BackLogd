@@ -5,6 +5,7 @@ import { DetailPanel } from '../components/DetailPanel';
 import { useAllItems, useLibraryActions } from '../hooks/useLibrary';
 import { backlogCandidates, pickFromBacklog, type PickerFilters } from '../domain/picker';
 import type { LibraryItem, MediaType } from '../domain/types';
+import { formatReleaseLabel } from '../utils/time';
 
 export function SurprisePage() {
   const items = useAllItems();
@@ -38,7 +39,10 @@ export function SurprisePage() {
       <div className="page-header">
         <div>
           <div className="page-title">Surprise me</div>
-          <div className="page-subtitle">Can't decide? Pick a random title from your backlog.</div>
+          <div className="page-subtitle">
+            Can't decide? Pick a random <strong>released</strong> title from your planned backlog.
+            Unreleased movies and shows stay on Upcoming.
+          </div>
         </div>
       </div>
 
@@ -83,12 +87,28 @@ export function SurprisePage() {
       )}
 
       {noMatch && (
-        <div className="notice warn">No backlog titles match those filters. Try widening them.</div>
+        <div className="notice warn">
+          No released backlog titles match those filters. Upcoming titles are skipped — try widening
+          the type or hours, or add a released Planned title.
+        </div>
       )}
 
       {livePick && (
-        <div style={{ maxWidth: 240 }}>
+        <div className="surprise-pick">
           <MediaCard item={livePick} onOpen={(i) => setSelectedId(i.localId)} />
+          <div className="surprise-copy">
+            <h3>{livePick.metadata.title}</h3>
+            <p>
+              {formatReleaseLabel(
+                livePick.metadata.releaseDate,
+                livePick.mediaType === 'movie' ? 'full' : 'year',
+              )}
+              {livePick.metadata.genres[0] ? ` · ${livePick.metadata.genres[0]}` : ''}
+            </p>
+            <button className="btn primary" onClick={() => setSelectedId(livePick.localId)}>
+              Open details
+            </button>
+          </div>
         </div>
       )}
 
