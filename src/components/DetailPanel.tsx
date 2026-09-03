@@ -35,7 +35,13 @@ import {
 import { deriveTvStatus } from '../domain/tvStatus';
 import { isQueued, moveInQueue, queueRank, toggleQueue } from '../domain/queue';
 import { libraryPathFor } from '../domain/activity';
-import { formatDate, formatHours, formatPosition, parsePosition, releaseYear } from '../utils/time';
+import {
+  formatDate,
+  formatHours,
+  formatPosition,
+  formatReleaseLabel,
+  parsePosition,
+} from '../utils/time';
 import { formatRelative } from '../utils/relativeTime';
 
 interface Props {
@@ -67,6 +73,8 @@ export function DetailPanel({
   const [episodeSeason, setEpisodeSeason] = useState<number>(item.progress?.seasonNumber ?? 1);
   const [episodes, setEpisodes] = useState<EpisodeInfo[] | null>(null);
   const [episodesLoading, setEpisodesLoading] = useState(false);
+  const [showAllEpisodes, setShowAllEpisodes] = useState(false);
+  const currentEpisodeRef = useRef<HTMLButtonElement>(null);
 
   const isTmdbTv = item.mediaType === 'tv' && item.provider === 'tmdb' && Boolean(item.providerId);
 
@@ -92,6 +100,14 @@ export function DetailPanel({
       active = false;
     };
   }, [isTmdbTv, item.providerId, episodeSeason, registry]);
+
+  useEffect(() => {
+    setShowAllEpisodes(false);
+  }, [episodeSeason, item.localId]);
+
+  useEffect(() => {
+    currentEpisodeRef.current?.scrollIntoView({ block: 'nearest' });
+  }, [episodes, item.progress?.episodeNumber, episodeSeason, showAllEpisodes]);
 
   const panelRef = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
@@ -133,7 +149,10 @@ export function DetailPanel({
   }, []);
 
   const { metadata } = item;
-  const year = releaseYear(metadata.releaseDate);
+  const dateLabel =
+    item.mediaType === 'movie' || metadata.releaseState === 'upcoming'
+      ? formatReleaseLabel(metadata.releaseDate, 'full')
+      : formatReleaseLabel(metadata.releaseDate, 'year');
   const tvStatus = deriveTvStatus(item);
   const showOriginal =
     metadata.originalTitle && metadata.originalTitle !== metadata.title
@@ -254,6 +273,15 @@ export function DetailPanel({
     }
   };
 
+  const visibleEpisodes = (() => {
+    if (!episodes || episodes.length === 0) return [];
+    if (showAllEpisodes || episodes.length <= 12) return episodes;
+    const idx = episodes.findIndex((e) => e.episodeNumber === item.progress?.episodeNumber);
+    const start = Math.max(0, (idx < 0 ? 0 : idx) - 2);
+    const end = Math.min(episodes.length, start + 10);
+    return episodes.slice(start, Math.max(end, start + 1));
+  })();
+
   const estimate = item.game?.lengthEstimate;
   const lengthLine = estimate
     ? [
@@ -294,7 +322,7 @@ export function DetailPanel({
             <div style={{ color: 'var(--text-2)', fontSize: 14, marginTop: 2 }}>{showOriginal}</div>
           )}
           <div className="card-meta" style={{ marginTop: 8 }}>
-            {year && <span>{year}</span>}
+            {dateLabel && <span>{dateLabel}</span>}
             <span>·</span>
             <span style={{ textTransform: 'capitalize' }}>{item.mediaType}</span>
             {metadata.releaseState === 'upcoming' && (
@@ -304,7 +332,7 @@ export function DetailPanel({
 
           {tvStatus.waiting && (
             <div className="notice warn" style={{ marginTop: 14, marginBottom: 0 }}>
-              ⏳ {tvStatus.label}
+              {tvStatus.label}
             </div>
           )}
 
@@ -314,23 +342,6 @@ export function DetailPanel({
                 <span className="chip" key={g}>
                   {g}
                 </span>
-              ))}
-            </div>
-          )}
-
-          {metadata.overview && <ExpandableText className="overview" text={metadata.overview} />}
-
-          {metadata.watchProviders && metadata.watchProviders.length > 0 && (
-            <div className="watch-providers" aria-label="Where to watch">
-              <span className="watch-label">Where to watch</span>
-              {metadata.watchProviders.map((name) => (
-                <Link
-                  className="chip clickable"
-                  key={name}
-                  to={`${libraryPathFor(item.mediaType)}?watch=${encodeURIComponent(name)}`}
-                >
-                  {name}
-                </Link>
               ))}
             </div>
           )}
@@ -517,23 +528,34 @@ export function DetailPanel({
             <div className="section" style={{ marginTop: 12, marginBottom: 4 }}>
               <div className="section-head">
                 <h2 style={{ fontSize: 16 }}>Episodes</h2>
-                <select
-                  value={episodeSeason}
-                  onChange={(e) => setEpisodeSeason(Number(e.target.value))}
-                  style={{ width: 'auto' }}
-                  aria-label="Season"
-                >
-                  {seasonOptions.map((n) => (
-                    <option key={n} value={n}>
-                      Season {n}
-                    </option>
-                  ))}
-                </select>
+                <div className="episode-tools">
+                  <select
+                    value={episodeSeason}
+                    onChange={(e) => setEpisodeSeason(Number(e.target.value))}
+                    style={{ width: 'auto' }}
+                    aria-label="Season"
+                  >
+                    {seasonOptions.map((n) => (
+                      <option key={n} value={n}>
+                        Season {n}
+                      </option>
+                    ))}
+                  </select>
+                  {episodes && episodes.length > 12 ? (
+                    <button
+                      type="button"
+                      className="btn ghost sm"
+                      onClick={() => setShowAllEpisodes((v) => !v)}
+                    >
+                      {showAllEpisodes ? 'Show nearby' : `Show all ${episodes.length}`}
+                    </button>
+                  ) : null}
+                </div>
               </div>
               {(item.progress?.seasonNumber !== undefined ||
                 item.progress?.episodeNumber !== undefined) && (
                 <div className="notice" style={{ marginBottom: 12 }}>
-                  ▶ Now on S{item.progress?.seasonNumber ?? '?'} · E
+                  Now on S{item.progress?.seasonNumber ?? '?'} · E
                   {item.progress?.episodeNumber ?? '?'}
                   {item.progress?.episodeTitle ? ` — “${item.progress.episodeTitle}”` : ''}
                 </div>
@@ -542,13 +564,14 @@ export function DetailPanel({
                 <div className="skeleton" style={{ height: 140 }} />
               ) : episodes && episodes.length > 0 ? (
                 <div className="episode-list">
-                  {episodes.map((ep) => {
+                  {visibleEpisodes.map((ep) => {
                     const current =
                       item.progress?.seasonNumber === ep.seasonNumber &&
                       item.progress?.episodeNumber === ep.episodeNumber;
                     return (
                       <button
                         key={ep.episodeNumber}
+                        ref={current ? currentEpisodeRef : undefined}
                         className={`episode-row ${current ? 'current' : ''}`}
                         onClick={() => setToEpisode(ep)}
                         title="Set as current episode"
@@ -563,6 +586,36 @@ export function DetailPanel({
               ) : (
                 <div className="notice">No episode data available for this season.</div>
               )}
+              {episodes &&
+              episodes.length > 12 &&
+              !showAllEpisodes &&
+              (item.progress?.episodeNumber ?? 1) > 3 ? (
+                <button
+                  type="button"
+                  className="link-btn"
+                  style={{ marginTop: 8 }}
+                  onClick={() => setShowAllEpisodes(true)}
+                >
+                  Earlier episodes hidden — show all {episodes.length}
+                </button>
+              ) : null}
+            </div>
+          )}
+
+          {metadata.overview && <ExpandableText className="overview" text={metadata.overview} />}
+
+          {metadata.watchProviders && metadata.watchProviders.length > 0 && (
+            <div className="watch-providers" aria-label="Where to watch">
+              <span className="watch-label">Where to watch</span>
+              {metadata.watchProviders.map((name) => (
+                <Link
+                  className="chip clickable"
+                  key={name}
+                  to={`${libraryPathFor(item.mediaType)}?watch=${encodeURIComponent(name)}`}
+                >
+                  {name}
+                </Link>
+              ))}
             </div>
           )}
 
@@ -578,7 +631,7 @@ export function DetailPanel({
               </p>
               <div className="detail-grid">
                 <div className="field" style={{ margin: 0 }}>
-                  <label htmlFor="ownership">Collection</label>
+                  <label htmlFor="ownership">Ownership</label>
                   <select
                     id="ownership"
                     value={ownership}
@@ -823,7 +876,7 @@ export function DetailPanel({
                     <Link
                       key={tag}
                       className="chip clickable"
-                      to={`${libraryPathFor(item.mediaType)}?tag=${encodeURIComponent(tag)}`}
+                      to={`/collections?tag=${encodeURIComponent(tag)}`}
                     >
                       {tag}
                     </Link>

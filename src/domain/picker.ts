@@ -70,6 +70,18 @@ export function hoursProgressPercent(item: LibraryItem): number | undefined {
   return Math.min(100, Math.max(0, Math.round((played / target) * 100)));
 }
 
+function todayIsoDate(now = new Date()): string {
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+}
+
+/** True when the title is out (or has no future date) — Surprise me should not pick unreleased films. */
+export function isReleasedNow(item: LibraryItem, today: string = todayIsoDate()): boolean {
+  if (item.metadata.releaseState === 'upcoming') return false;
+  const date = item.metadata.releaseDate?.slice(0, 10);
+  if (date && /^\d{4}-\d{2}-\d{2}$/.test(date) && date > today) return false;
+  return true;
+}
+
 /** Items in the "backlog" (planned) matching the given filters. */
 export function backlogCandidates(
   items: LibraryItem[],
@@ -78,6 +90,7 @@ export function backlogCandidates(
   let list = items.filter((i) =>
     i.mediaType === 'game' ? deriveGamePlayState(i) === 'backlog' : i.trackingState === 'planned',
   );
+  list = list.filter((i) => isReleasedNow(i));
   if (filters.mediaType && filters.mediaType !== 'all') {
     list = list.filter((i) => i.mediaType === filters.mediaType);
   }

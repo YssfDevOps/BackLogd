@@ -37,10 +37,20 @@ export function isStale(isoTimestamp: string | undefined, ttlHours: number): boo
   return Date.now() - then > ttlHours * 3600 * 1000;
 }
 
+/** Parse YYYY-MM-DD as a local calendar day so the shown date does not shift by timezone. */
+function parseDisplayDate(iso: string): Date | undefined {
+  const dateOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso.trim());
+  if (dateOnly) {
+    return new Date(Number(dateOnly[1]), Number(dateOnly[2]) - 1, Number(dateOnly[3]));
+  }
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? undefined : d;
+}
+
 export function formatDate(iso: string | undefined): string {
   if (!iso) return '—';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso;
+  const d = parseDisplayDate(iso);
+  if (!d) return iso;
   return d.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
 }
 
@@ -48,4 +58,15 @@ export function releaseYear(iso: string | undefined): string {
   if (!iso) return '';
   const match = /^(\d{4})/.exec(iso);
   return match ? match[1] : '';
+}
+
+/** Movies and upcoming titles show month + day; year-only strings stay as the year. */
+export function formatReleaseLabel(
+  iso: string | undefined,
+  mode: 'year' | 'full' = 'full',
+): string {
+  if (!iso) return '';
+  if (/^\d{4}$/.test(iso.trim())) return iso.trim();
+  if (mode === 'year') return releaseYear(iso);
+  return formatDate(iso) === '—' ? releaseYear(iso) : formatDate(iso);
 }

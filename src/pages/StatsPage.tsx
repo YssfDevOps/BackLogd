@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { useAllItems } from '../hooks/useLibrary';
+import { ActivityHeatmap } from '../components/ActivityHeatmap';
 import { computeStats } from '../domain/stats';
 import { libraryPathFor } from '../domain/activity';
 import { MEDIA_LABELS } from '../domain/media';
@@ -107,18 +108,16 @@ export function StatsPage() {
 
       <div className="section">
         <div className="section-head">
-          <h2>Activity calendar</h2>
+          <h2>Finish calendar</h2>
+          <Link to="/activity" className="section-more">
+            Open diary
+          </Link>
         </div>
-        <div className="heat-grid" role="img" aria-label="Finishes and rewatches over recent weeks">
-          {stats.heatmap.map((day) => (
-            <span
-              key={day.date}
-              className={`heat-cell heat-${Math.min(4, day.count)}`}
-              title={`${day.date}: ${day.count}`}
-            />
-          ))}
-        </div>
-        <p className="hint">Each square is a day. Darker means more finishes or rewatches.</p>
+        <ActivityHeatmap days={stats.heatmap} />
+        <p className="hint">
+          Each square is a day (Sunday at the top). Darker means more finishes or rewatches — adding
+          or starting a title is in the diary, not here.
+        </p>
       </div>
 
       <div className="section">

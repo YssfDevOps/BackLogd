@@ -12,7 +12,7 @@ import { estimatedHours } from '../domain/picker';
 import { cardProgressPercent } from '../domain/progress';
 import { isQueued } from '../domain/queue';
 import { deriveTvStatus } from '../domain/tvStatus';
-import { formatHours, releaseYear } from '../utils/time';
+import { formatHours, formatReleaseLabel } from '../utils/time';
 import { formatRelative } from '../utils/relativeTime';
 import { FilmIcon, GameIcon, TvIcon } from './icons';
 
@@ -42,7 +42,10 @@ function StarRow({ value }: { value?: number }) {
 
 export function MediaCard({ item, onOpen, layout = 'grid', rank }: Props) {
   const { metadata } = item;
-  const year = releaseYear(metadata.releaseDate);
+  const dateLabel =
+    item.mediaType === 'movie' || metadata.releaseState === 'upcoming'
+      ? formatReleaseLabel(metadata.releaseDate, 'full')
+      : formatReleaseLabel(metadata.releaseDate, 'year');
   const tvStatus = deriveTvStatus(item);
   const hours = estimatedHours(item);
   const hoursLabel = hours !== undefined ? formatHours(hours * 3600) : undefined;
@@ -100,7 +103,7 @@ export function MediaCard({ item, onOpen, layout = 'grid', rank }: Props) {
       <div className="card-body">
         <div className="card-title">{metadata.title}</div>
         <div className="card-meta">
-          {year && <span>{year}</span>}
+          {dateLabel && <span>{dateLabel}</span>}
           {tvLabel && <span>{tvLabel}</span>}
           {item.mediaType === 'game' && item.game?.platform ? (
             <span>{item.game.platform}</span>

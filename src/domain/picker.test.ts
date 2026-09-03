@@ -78,6 +78,35 @@ describe('backlogCandidates', () => {
     expect(titles).toContain('Short');
     expect(titles).not.toContain('Long');
   });
+
+  it('excludes unreleased and upcoming titles', () => {
+    const upcoming = buildLibraryItem({
+      mediaType: 'movie',
+      metadata: {
+        title: 'Not out yet',
+        genres: [],
+        releaseState: 'upcoming',
+        releaseDate: '2099-12-25',
+      },
+      trackingState: 'planned',
+    });
+    const futureUnknown = buildLibraryItem({
+      mediaType: 'movie',
+      metadata: {
+        title: 'Future date',
+        genres: [],
+        releaseState: 'unknown',
+        releaseDate: '2099-01-01',
+      },
+      trackingState: 'planned',
+    });
+    const titles = backlogCandidates([...items, upcoming, futureUnknown]).map(
+      (i) => i.metadata.title,
+    );
+    expect(titles).not.toContain('Not out yet');
+    expect(titles).not.toContain('Future date');
+    expect(titles).toContain('Planned movie');
+  });
 });
 
 describe('matchesDurationBucket', () => {
