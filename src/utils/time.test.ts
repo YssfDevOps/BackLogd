@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { formatHours, formatPosition, isStale, parsePosition, releaseYear } from './time';
+import {
+  formatDate,
+  formatHours,
+  formatPosition,
+  formatReleaseLabel,
+  isStale,
+  parsePosition,
+  releaseYear,
+} from './time';
 
 describe('time utils', () => {
   it('formats seconds as MM:SS and HH:MM:SS', () => {
@@ -42,5 +50,18 @@ describe('time utils', () => {
   it('extracts a release year', () => {
     expect(releaseYear('2023-05-01')).toBe('2023');
     expect(releaseYear(undefined)).toBe('');
+  });
+
+  it('formats calendar dates without a timezone shift', () => {
+    expect(formatDate('2026-09-03')).toMatch(/Sep/);
+    expect(formatDate('2026-09-03')).toMatch(/3/);
+    expect(formatDate('2026-09-03')).toMatch(/2026/);
+  });
+
+  it('shows a full release day for movies and year-only when asked', () => {
+    expect(formatReleaseLabel('2026-09-03', 'full')).toBe(formatDate('2026-09-03'));
+    expect(formatReleaseLabel('2026-09-03', 'year')).toBe('2026');
+    expect(formatReleaseLabel('2024', 'full')).toBe('2024');
+    expect(formatReleaseLabel(undefined)).toBe('');
   });
 });
