@@ -126,9 +126,6 @@ export function UpcomingPage() {
       <div style={{ textAlign: 'right' }}>
         <div style={{ fontWeight: 700 }}>{formatDate(entry.date)}</div>
         <div className="upcoming-when">{formatRelative(entry.date)}</div>
-        <div className="badge upcoming" style={{ position: 'static', marginTop: 6 }}>
-          {entry.label}
-        </div>
       </div>
     </button>
   );
