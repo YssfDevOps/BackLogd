@@ -179,7 +179,7 @@ export interface AppSettings {
   tmdbApiKey?: string;
   rawgApiKey?: string;
   gameLengthProxyUrl?: string;
-  theme: 'dark';
+  theme: 'dark' | 'light';
   refreshTtlHours: number;
   /** ISO 3166-1 region for TMDB watch providers (e.g. US, ES). */
   watchProviderRegion?: string;

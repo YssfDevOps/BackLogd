@@ -5,6 +5,7 @@ import { MediaCard } from '../components/MediaCard';
 import { DetailPanel } from '../components/DetailPanel';
 import { TagIcon, TvIcon } from '../components/icons';
 import { libraryPathFor, uniqueTags, uniqueWatchProviders } from '../domain/activity';
+import { itemHasWatchProvider } from '../domain/watchProviders';
 import type { LibraryItem } from '../domain/types';
 
 function titleCount(n: number): string {
@@ -39,10 +40,10 @@ export function CollectionsPage() {
     <div>
       <div className="page-header">
         <div>
-          <div className="page-title">Collections</div>
+          <div className="page-title">Shelves</div>
           <div className="page-subtitle">
-            Tags become shelves on the left. Streaming services sit on the right and jump into your
-            library.
+            Your library, sliced two ways: tags you add, and where a title streams. This is not a
+            second catalog — it is a faster way to find something you already own.
           </div>
         </div>
       </div>
@@ -54,14 +55,16 @@ export function CollectionsPage() {
           <section className="collection-panel" aria-labelledby="tags-heading">
             <div className="collection-kicker">
               <TagIcon />
-              Shelves
+              Your tags
             </div>
-            <h2 id="tags-heading">Your tags</h2>
-            <p className="collection-lede">Click a shelf to see every title with that tag.</p>
+            <h2 id="tags-heading">Personal shelves</h2>
+            <p className="collection-lede">
+              Tag a title “comfort” or “with friends” from its detail card. Those labels become
+              shelves here.
+            </p>
             {tags.length === 0 ? (
               <div className="notice">
-                Open a title and add tags like <code>comfort</code> or <code>2026-goals</code> to
-                build collections.
+                No tags yet. Open any title and type a few labels — they show up immediately.
               </div>
             ) : (
               <div className="tag-shelf-grid">
@@ -94,7 +97,7 @@ export function CollectionsPage() {
                 {tagged.length === 0 ? (
                   <div className="notice">No titles with that tag.</div>
                 ) : (
-                  <div className="grid">
+                  <div className="shelf-grid">
                     {tagged.map((item) => (
                       <MediaCard key={item.localId} item={item} onOpen={setSelected} />
                     ))}
@@ -112,26 +115,33 @@ export function CollectionsPage() {
               <TvIcon />
               Streaming
             </div>
-            <h2 id="watch-heading">Where you can watch</h2>
-            <p className="collection-lede">Opens the matching library filtered to that service.</p>
+            <h2 id="watch-heading">On streaming</h2>
+            <p className="collection-lede">
+              Services are grouped — Apple TV, Prime Video, and Max each appear once, even when TMDB
+              lists channel variants.
+            </p>
             {providers.length === 0 ? (
               <div className="notice">
-                Refresh movie or TV metadata to pull streaming services for your region.
+                Refresh a movie or show after setting a TMDB key to pull services for your region.
               </div>
             ) : (
               <div className="service-list">
                 {providers.map((name) => {
-                  const hit = (items ?? []).find((i) =>
-                    (i.metadata.watchProviders ?? []).includes(name),
+                  const matches = (items ?? []).filter((i) =>
+                    itemHasWatchProvider(i.metadata.watchProviders, name),
                   );
+                  const hit = matches[0];
                   return (
                     <Link
                       key={name}
                       className="service-row"
                       to={`${libraryPathFor(hit?.mediaType ?? 'movie')}?watch=${encodeURIComponent(name)}`}
                     >
-                      <span>{name}</span>
-                      <span className="service-go">View</span>
+                      <span>
+                        {name}
+                        <span className="service-count">{titleCount(matches.length)}</span>
+                      </span>
+                      <span className="service-go">Open</span>
                     </Link>
                   );
                 })}

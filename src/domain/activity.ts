@@ -1,4 +1,5 @@
 import type { ActivityKind, ActivityLogEntry, LibraryItem, MediaType } from './types';
+import { canonicalizeWatchProvider } from './watchProviders';
 
 export interface DiaryEntry {
   key: string;
@@ -143,7 +144,9 @@ export function uniqueTags(items: LibraryItem[]): { tag: string; count: number }
 export function uniqueWatchProviders(items: LibraryItem[]): string[] {
   const names = new Set<string>();
   for (const item of items) {
-    for (const name of item.metadata.watchProviders ?? []) names.add(name);
+    for (const name of item.metadata.watchProviders ?? []) {
+      names.add(canonicalizeWatchProvider(name));
+    }
   }
   return [...names].sort((a, b) => a.localeCompare(b));
 }

@@ -2,9 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import type { GamePlayState, LibraryItem, PlayMode, TrackingState } from '../domain/types';
 import { Link } from 'react-router-dom';
 import { useSettings } from '../context/SettingsContext';
-import { useAllItems, useLibraryActions } from '../hooks/useLibrary';
 import { ExpandableText } from './ExpandableText';
 import { CloseIcon } from './icons';
+import { Select } from './Select';
 import type { EpisodeInfo } from '../providers/types';
 import { TRACKING_LABELS, TRACKING_STATES } from '../domain/media';
 import {
@@ -33,8 +33,8 @@ import {
   logWatchToday,
 } from '../domain/progress';
 import { deriveTvStatus } from '../domain/tvStatus';
-import { isQueued, moveInQueue, queueRank, toggleQueue } from '../domain/queue';
 import { libraryPathFor } from '../domain/activity';
+import { canonicalizeWatchProvider } from '../domain/watchProviders';
 import {
   formatDate,
   formatHours,
@@ -64,8 +64,6 @@ export function DetailPanel({
   refreshError,
 }: Props) {
   const { registry } = useSettings();
-  const allItems = useAllItems() ?? [];
-  const { update: persist } = useLibraryActions();
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [positionText, setPositionText] = useState(
     formatPosition(item.progress?.positionSeconds).replace('--:--', ''),
@@ -356,63 +354,19 @@ export function DetailPanel({
                 ) : null}
                 {metadata.watchProviders && metadata.watchProviders.length > 0 && (
                   <div className="watch-providers" aria-label="Where to watch">
-                    {metadata.watchProviders.slice(0, 3).map((name) => (
-                      <Link
-                        className="chip clickable"
-                        key={name}
-                        to={`${libraryPathFor(item.mediaType)}?watch=${encodeURIComponent(name)}`}
-                      >
-                        {name}
-                      </Link>
-                    ))}
+                    {[...new Set(metadata.watchProviders.map(canonicalizeWatchProvider))]
+                      .slice(0, 3)
+                      .map((name) => (
+                        <Link
+                          className="chip clickable"
+                          key={name}
+                          to={`${libraryPathFor(item.mediaType)}?watch=${encodeURIComponent(name)}`}
+                        >
+                          {name}
+                        </Link>
+                      ))}
                   </div>
                 )}
-                <div className="panel-actions panel-hero-actions">
-                  <button
-                    type="button"
-                    className={`btn sm ${isQueued(item) ? 'primary' : ''}`}
-                    aria-pressed={isQueued(item)}
-                    onClick={() => onChange(toggleQueue(item, allItems))}
-                  >
-                    {isQueued(item)
-                      ? `Up next${queueRank(item, allItems) ? ` · #${queueRank(item, allItems)}` : ''}`
-                      : 'Up next'}
-                  </button>
-                  {isQueued(item) ? (
-                    <>
-                      <button
-                        type="button"
-                        className="btn sm"
-                        onClick={() =>
-                          moveInQueue(item, allItems, 'up').forEach((p) =>
-                            persist(p.localId, p.changes),
-                          )
-                        }
-                      >
-                        Up
-                      </button>
-                      <button
-                        type="button"
-                        className="btn sm"
-                        onClick={() =>
-                          moveInQueue(item, allItems, 'down').forEach((p) =>
-                            persist(p.localId, p.changes),
-                          )
-                        }
-                      >
-                        Down
-                      </button>
-                    </>
-                  ) : null}
-                  <button
-                    type="button"
-                    className={`btn sm ${item.favorite ? 'primary' : ''}`}
-                    aria-pressed={item.favorite}
-                    onClick={() => onChange({ favorite: !item.favorite })}
-                  >
-                    {item.favorite ? '★' : '☆'} Favorite
-                  </button>
-                </div>
               </div>
             </div>
           </div>
@@ -426,18 +380,13 @@ export function DetailPanel({
 
           {item.mediaType !== 'game' && (
             <div className="field">
-              <label htmlFor="tracking">Status</label>
-              <select
+              <Select
                 id="tracking"
+                label="Status"
                 value={item.trackingState}
-                onChange={(e) => onChange(setTrackingState(item, e.target.value as TrackingState))}
-              >
-                {TRACKING_STATES.map((s) => (
-                  <option key={s} value={s}>
-                    {TRACKING_LABELS[s]}
-                  </option>
-                ))}
-              </select>
+                onChange={(value) => onChange(setTrackingState(item, value as TrackingState))}
+                options={TRACKING_STATES.map((s) => ({ value: s, label: TRACKING_LABELS[s] }))}
+              />
             </div>
           )}
 
@@ -446,20 +395,37 @@ export function DetailPanel({
               {item.mediaType === 'tv' && (
                 <>
                   <div className="field" style={{ margin: 0 }}>
-                    <label htmlFor="season">Season</label>
-                    <input
-                      id="season"
-                      type="number"
-                      min={minSeason}
-                      max={seasonCount}
-                      value={item.progress?.seasonNumber ?? ''}
-                      onChange={(e) =>
-                        setSeasonEpisode(
-                          e.target.value === '' ? undefined : Number(e.target.value),
-                          item.progress?.episodeNumber,
-                        )
-                      }
-                    />
+                    <label>Season</label>
+                    {seasonOptions.length <= 12 ? (
+                      <div className="season-pills" role="listbox" aria-label="Season">
+                        {seasonOptions.map((n) => (
+                          <button
+                            key={n}
+                            type="button"
+                            role="option"
+                            aria-selected={(item.progress?.seasonNumber ?? 1) === n}
+                            className={`season-pill ${
+                              (item.progress?.seasonNumber ?? 1) === n ? 'active' : ''
+                            }`}
+                            onClick={() => setSeasonEpisode(n, item.progress?.episodeNumber)}
+                          >
+                            {n === 0 ? 'Specials' : n}
+                          </button>
+                        ))}
+                      </div>
+                    ) : (
+                      <Select
+                        ariaLabel="Season"
+                        value={String(item.progress?.seasonNumber ?? minSeason)}
+                        onChange={(value) =>
+                          setSeasonEpisode(Number(value), item.progress?.episodeNumber)
+                        }
+                        options={seasonOptions.map((n) => ({
+                          value: String(n),
+                          label: n === 0 ? 'Specials' : `Season ${n}`,
+                        }))}
+                      />
+                    )}
                     <span className="hint">
                       {seasonCount} season{seasonCount === 1 ? '' : 's'}
                     </span>
@@ -562,18 +528,16 @@ export function DetailPanel({
               <div className="section-head" style={{ marginBottom: 8 }}>
                 <h2 style={{ fontSize: 14 }}>Episodes</h2>
                 <div className="episode-tools">
-                  <select
-                    value={episodeSeason}
-                    onChange={(e) => setEpisodeSeason(Number(e.target.value))}
-                    style={{ width: 'auto' }}
-                    aria-label="Season"
-                  >
-                    {seasonOptions.map((n) => (
-                      <option key={n} value={n}>
-                        Season {n}
-                      </option>
-                    ))}
-                  </select>
+                  <Select
+                    className="select-compact"
+                    ariaLabel="Episode season"
+                    value={String(episodeSeason)}
+                    onChange={(value) => setEpisodeSeason(Number(value))}
+                    options={seasonOptions.map((n) => ({
+                      value: String(n),
+                      label: n === 0 ? 'Specials' : `Season ${n}`,
+                    }))}
+                  />
                   {episodes && episodes.length > 6 ? (
                     <button
                       type="button"
@@ -618,64 +582,58 @@ export function DetailPanel({
             <>
               <div className="detail-grid">
                 <div className="field" style={{ margin: 0 }}>
-                  <label htmlFor="ownership">Ownership</label>
-                  <select
+                  <Select
                     id="ownership"
-                    value={ownership}
-                    onChange={(e) =>
-                      onChange(applyOwnership(item, e.target.value as 'owned' | 'not-owned'))
+                    label="Ownership"
+                    value={ownership === 'not-owned' ? 'not-owned' : 'owned'}
+                    onChange={(value) =>
+                      onChange(applyOwnership(item, value as 'owned' | 'not-owned'))
                     }
-                  >
-                    <option value="owned">{OWNERSHIP_LABELS.owned}</option>
-                    <option value="not-owned">{OWNERSHIP_LABELS['not-owned']}</option>
-                  </select>
+                    options={[
+                      { value: 'owned', label: OWNERSHIP_LABELS.owned },
+                      { value: 'not-owned', label: OWNERSHIP_LABELS['not-owned'] },
+                    ]}
+                  />
                 </div>
                 {ownership === 'owned' ? (
                   <div className="field" style={{ margin: 0 }}>
-                    <label htmlFor="playstate">Play state</label>
-                    <select
+                    <Select
                       id="playstate"
-                      value={playState === 'wishlist' ? 'backlog' : playState}
-                      onChange={(e) =>
-                        onChange(applyGamePlayState(item, e.target.value as GamePlayState))
+                      label="Play state"
+                      value={(playState === 'wishlist' ? 'backlog' : playState) ?? 'backlog'}
+                      onChange={(value) =>
+                        onChange(applyGamePlayState(item, value as GamePlayState))
                       }
-                    >
-                      {OWNED_PLAY_STATES.map((state) => (
-                        <option key={state} value={state}>
-                          {GAME_PLAY_LABELS[state]}
-                        </option>
-                      ))}
-                    </select>
+                      options={OWNED_PLAY_STATES.map((state) => ({
+                        value: state,
+                        label: GAME_PLAY_LABELS[state],
+                      }))}
+                    />
                   </div>
                 ) : null}
                 <div className="field" style={{ margin: 0 }}>
-                  <label htmlFor="playmode">Play mode</label>
-                  <select
+                  <Select
                     id="playmode"
+                    label="Play mode"
                     value={item.game.playMode}
-                    onChange={(e) => setGame({ playMode: e.target.value as PlayMode })}
-                  >
-                    {(Object.keys(PLAY_MODE_LABELS) as PlayMode[]).map((mode) => (
-                      <option key={mode} value={mode}>
-                        {PLAY_MODE_LABELS[mode]}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(value) => setGame({ playMode: value as PlayMode })}
+                    options={(Object.keys(PLAY_MODE_LABELS) as PlayMode[]).map((mode) => ({
+                      value: mode,
+                      label: PLAY_MODE_LABELS[mode],
+                    }))}
+                  />
                 </div>
-                <div className="field" style={{ margin: 0 }}>
-                  <label htmlFor="platform">Platform</label>
-                  <select
-                    id="platform"
-                    value={item.game.platform ?? preferredPlatform(item.metadata.platforms)}
-                    onChange={(e) => setGame({ platform: e.target.value || undefined })}
-                  >
-                    {platformChoices.map((p) => (
-                      <option key={p} value={p}>
-                        {p}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                {platformChoices.length > 0 ? (
+                  <div className="field" style={{ margin: 0 }}>
+                    <Select
+                      id="platform"
+                      label="Platform"
+                      value={item.game.platform ?? preferredPlatform(item.metadata.platforms)}
+                      onChange={(value) => setGame({ platform: value || undefined })}
+                      options={platformChoices.map((p) => ({ value: p, label: p }))}
+                    />
+                  </div>
+                ) : null}
                 {ownership === 'owned' ? (
                   <div className="field" style={{ margin: 0 }}>
                     <label htmlFor="hoursPlayed">Hours played</label>

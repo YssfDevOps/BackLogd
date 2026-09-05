@@ -8,11 +8,12 @@ BackLogd is a local-first Vite + React PWA. Library data lives in IndexedDB (`ba
 - Standard commands are in `package.json` and `README.md`: `npm run typecheck`, `npm run lint`, `npm run format:check`, `npm run test`, `npm run build`.
 - Optional TMDB / RAWG keys live in Settings (or `VITE_TMDB_API_KEY` / `VITE_RAWG_API_KEY` for local demos). Never commit `.env` or keys.
 - Nav under 860px is an off-canvas sidebar (hamburger in the mobile top bar). Library grid vs list is stored in `localStorage` key `backlogd-library-layout`.
-- **Up next** is a ranked queue: `priority` 1 is next, then 2, 3…. Surprise me prefers queued backlog titles when any exist. Move up/down from the detail panel.
-- TMDB `getDetails` requests `append_to_response=watch/providers`. Region comes from Settings `watchProviderRegion` or the browser locale.
+- Theme is `settings.theme` (`dark` | `light`) applied as `document.documentElement.dataset.theme`. Toggle it from the sidebar or Settings → Appearance. Palettes are separate, not inverted copies.
+- Up next / Favorite buttons are removed from the UI. Domain fields `priority` and `favorite` still exist for old data and Surprise still prefers queued backlog items internally.
+- TMDB `getDetails` requests `append_to_response=watch/providers`. Region comes from Settings `watchProviderRegion` or the browser locale. Display/filter names are canonicalized (Apple TV, Prime Video, Max, Disney+).
 - Diary (`/activity`) is built from `activityLog`. If an item has a log but `completedAt` / `startedAt` never made it in (older game finishes), those timestamps are still shown.
-- Home rails start with Continue watching / Continue playing, then Up next. There is no “Because you liked…” recommendations rail.
-- Collections (`/collections`) splits **#tag shelves** from **streaming services**. Detail-panel tag chips deep-link to `/collections?tag=`.
+- Home uses **grids**, not horizontal rails: Continue watching / playing, Want to buy, Waiting, Recent.
+- Shelves (`/collections`) splits **#tag shelves** from **grouped streaming services**. Detail-panel tag chips deep-link to `/collections?tag=`.
 - Surprise me (`pickFromBacklog`) skips `releaseState === 'upcoming'` and any `releaseDate` still in the future.
 - Movies show a full release day via `formatReleaseLabel`. TV episode lists in the detail panel sit above the overview and window long seasons around the current episode.
 - Title details open as a **wide landscape cinema card** (not a tall form and not a right drawer): backdrop + poster on the left, compact tracking on the right. Backdrop click, Escape, and the close button dismiss it; the page behind does not scroll. Notes, source, and remove live under **Notes & more**.

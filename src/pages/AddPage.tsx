@@ -9,6 +9,7 @@ import type { GamePlayState, MediaType, TrackingState } from '../domain/types';
 import { ProviderError, type ProviderSearchResult } from '../providers/types';
 import { formatReleaseLabel } from '../utils/time';
 import { normalizeWhitespace, truncateAtWord } from '../utils/text';
+import { Select } from '../components/Select';
 
 const TYPES: MediaType[] = ['tv', 'movie', 'game'];
 
@@ -256,21 +257,19 @@ function SearchResultRow({
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         {result.mediaType === 'game' ? (
-          <select value={playState} onChange={(e) => setPlayState(e.target.value as GamePlayState)}>
-            {GAME_ADD_STATES.map((s) => (
-              <option key={s} value={s}>
-                {GAME_ADD_LABELS[s]}
-              </option>
-            ))}
-          </select>
+          <Select
+            ariaLabel="Add as"
+            value={playState}
+            onChange={(value) => setPlayState(value as GamePlayState)}
+            options={GAME_ADD_STATES.map((s) => ({ value: s, label: GAME_ADD_LABELS[s] }))}
+          />
         ) : (
-          <select value={status} onChange={(e) => setStatus(e.target.value as TrackingState)}>
-            {TRACKING_STATES.map((s) => (
-              <option key={s} value={s}>
-                {TRACKING_LABELS[s]}
-              </option>
-            ))}
-          </select>
+          <Select
+            ariaLabel="Add as"
+            value={status}
+            onChange={(value) => setStatus(value as TrackingState)}
+            options={TRACKING_STATES.map((s) => ({ value: s, label: TRACKING_LABELS[s] }))}
+          />
         )}
         <button
           className="btn primary sm"
@@ -392,31 +391,19 @@ function ManualAddForm({
               {mediaType === 'game' ? 'Owned or want to buy' : 'Initial status'}
             </label>
             {mediaType === 'game' ? (
-              <select
+              <Select
                 id="m-status"
                 value={form.playState}
-                onChange={(e) => setForm({ ...form, playState: e.target.value as GamePlayState })}
-              >
-                {GAME_ADD_STATES.map((s) => (
-                  <option key={s} value={s}>
-                    {GAME_ADD_LABELS[s]}
-                  </option>
-                ))}
-              </select>
+                onChange={(value) => setForm({ ...form, playState: value as GamePlayState })}
+                options={GAME_ADD_STATES.map((s) => ({ value: s, label: GAME_ADD_LABELS[s] }))}
+              />
             ) : (
-              <select
+              <Select
                 id="m-status"
                 value={form.trackingState}
-                onChange={(e) =>
-                  setForm({ ...form, trackingState: e.target.value as TrackingState })
-                }
-              >
-                {TRACKING_STATES.map((s) => (
-                  <option key={s} value={s}>
-                    {TRACKING_LABELS[s]}
-                  </option>
-                ))}
-              </select>
+                onChange={(value) => setForm({ ...form, trackingState: value as TrackingState })}
+                options={TRACKING_STATES.map((s) => ({ value: s, label: TRACKING_LABELS[s] }))}
+              />
             )}
           </div>
         </div>

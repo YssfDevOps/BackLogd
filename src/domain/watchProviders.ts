@@ -16,6 +16,33 @@ export interface TmdbWatchProvidersPayload {
 
 const MAX_NAMES = 4;
 
+/** Collapse TMDB channel variants so Apple TV / Prime / Max are not listed three times. */
+export function canonicalizeWatchProvider(name: string): string {
+  const n = name.trim().toLowerCase();
+  if (!n) return name;
+  if (n.includes('apple')) return 'Apple TV';
+  if (
+    n.includes('prime video') ||
+    n === 'amazon prime' ||
+    n === 'amazon video' ||
+    n === 'prime' ||
+    n === 'amazon'
+  )
+    return 'Prime Video';
+  if (n.includes('hbo max') || n === 'max' || n.startsWith('max ')) return 'Max';
+  if (n.includes('disney')) return 'Disney+';
+  if (n.includes('paramount')) return 'Paramount+';
+  if (n.includes('youtube')) return 'YouTube';
+  if (n.includes('netflix')) return 'Netflix';
+  return name.trim();
+}
+
+export function itemHasWatchProvider(names: string[] | undefined, selected: string): boolean {
+  if (!selected) return true;
+  const want = canonicalizeWatchProvider(selected);
+  return (names ?? []).some((name) => canonicalizeWatchProvider(name) === want);
+}
+
 function namesFrom(entries: TmdbWatchProviderEntry[] | undefined): string[] {
   if (!entries) return [];
   return entries
@@ -43,7 +70,8 @@ export function pickWatchProviderNames(
   ];
   const unique: string[] = [];
   for (const name of ordered) {
-    if (!unique.includes(name)) unique.push(name);
+    const canonical = canonicalizeWatchProvider(name);
+    if (!unique.includes(canonical)) unique.push(canonical);
     if (unique.length >= MAX_NAMES) break;
   }
   return unique;

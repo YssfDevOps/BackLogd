@@ -120,7 +120,7 @@ export class LibraryRepository {
 
   async getSettings(): Promise<AppSettings> {
     const existing = await this.database.settings.get('app');
-    return existing ?? DEFAULT_SETTINGS;
+    return { ...DEFAULT_SETTINGS, ...existing, id: 'app' };
   }
 
   async saveSettings(settings: AppSettings): Promise<void> {

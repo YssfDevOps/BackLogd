@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useAllItems, useLibraryActions } from '../hooks/useLibrary';
 import { DetailPanel } from '../components/DetailPanel';
+import { Select } from '../components/Select';
 import { ACTIVITY_LABELS, buildDiary, groupDiaryByMonth } from '../domain/activity';
 import { MEDIA_LABELS } from '../domain/media';
 import type { ActivityKind, MediaType } from '../domain/types';
@@ -38,29 +39,28 @@ export function ActivityPage() {
           </div>
         </div>
         <div className="toolbar" style={{ margin: 0 }}>
-          <select
+          <Select
+            className="select-compact"
+            ariaLabel="Filter by type"
             value={typeFilter}
-            onChange={(e) => setTypeFilter(e.target.value as MediaType | 'all')}
-            aria-label="Filter by type"
-            style={{ width: 'auto' }}
-          >
-            <option value="all">All types</option>
-            <option value="tv">TV Shows</option>
-            <option value="movie">Movies</option>
-            <option value="game">Games</option>
-          </select>
-          <select
+            onChange={(value) => setTypeFilter(value as MediaType | 'all')}
+            options={[
+              { value: 'all', label: 'All types' },
+              { value: 'tv', label: 'TV Shows' },
+              { value: 'movie', label: 'Movies' },
+              { value: 'game', label: 'Games' },
+            ]}
+          />
+          <Select
+            className="select-compact"
+            ariaLabel="Filter by activity"
             value={kindFilter}
-            onChange={(e) => setKindFilter(e.target.value as ActivityKind | 'all')}
-            aria-label="Filter by activity"
-            style={{ width: 'auto' }}
-          >
-            {KINDS.map((k) => (
-              <option key={k} value={k}>
-                {k === 'all' ? 'All activity' : ACTIVITY_LABELS[k]}
-              </option>
-            ))}
-          </select>
+            onChange={(value) => setKindFilter(value as ActivityKind | 'all')}
+            options={KINDS.map((k) => ({
+              value: k,
+              label: k === 'all' ? 'All activity' : ACTIVITY_LABELS[k],
+            }))}
+          />
         </div>
       </div>
 

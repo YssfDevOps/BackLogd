@@ -3,7 +3,10 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { MediaCard } from '../components/MediaCard';
 import { DetailPanel } from '../components/DetailPanel';
 import { GridIcon, ListIcon } from '../components/icons';
+import { Select } from '../components/Select';
 import { useItemsByType, useLibraryActions } from '../hooks/useLibrary';
+import { uniqueWatchProviders } from '../domain/activity';
+import { itemHasWatchProvider } from '../domain/watchProviders';
 import type {
   GamePlayState,
   LibraryItem,
@@ -30,9 +33,7 @@ import {
   deriveGamePlayState,
   deriveOwnership,
 } from '../domain/game';
-import { isQueued, queuedItems } from '../domain/queue';
-
-type SortKey = 'added' | 'activity' | 'title' | 'rating' | 'release' | 'hours' | 'queue';
+type SortKey = 'added' | 'activity' | 'title' | 'rating' | 'release' | 'hours';
 
 const BASE_SORTS: { key: SortKey; label: string }[] = [
   { key: 'added', label: 'Date added' },
@@ -43,9 +44,8 @@ const BASE_SORTS: { key: SortKey; label: string }[] = [
 ];
 
 function sortsFor(mediaType: MediaType): { key: SortKey; label: string }[] {
-  const extra: { key: SortKey; label: string }[] = [{ key: 'queue', label: 'Up next rank' }];
-  if (mediaType === 'tv') return [...BASE_SORTS, ...extra];
-  return [...BASE_SORTS, { key: 'hours', label: 'Estimated hours' }, ...extra];
+  if (mediaType === 'tv') return BASE_SORTS;
+  return [...BASE_SORTS, { key: 'hours', label: 'Estimated hours' }];
 }
 
 function sortItems(items: LibraryItem[], key: SortKey): LibraryItem[] {
@@ -63,8 +63,6 @@ function sortItems(items: LibraryItem[], key: SortKey): LibraryItem[] {
       return copy.sort((a, b) => b.lastActivityAt.localeCompare(a.lastActivityAt));
     case 'hours':
       return copy.sort(compareByEstimatedHours);
-    case 'queue':
-      return queuedItems(copy).concat(copy.filter((i) => !isQueued(i)));
     case 'added':
     default:
       return copy.sort((a, b) => b.addedAt.localeCompare(a.addedAt));
@@ -81,8 +79,6 @@ export function LibraryPage({ mediaType }: { mediaType: MediaType }) {
   const [ownershipFilter, setOwnershipFilter] = useState<'all' | 'owned' | 'not-owned'>('all');
   const [playModeFilter, setPlayModeFilter] = useState<PlayMode | 'all'>('all');
   const [releaseFilter, setReleaseFilter] = useState<'all' | 'released' | 'upcoming'>('all');
-  const [favOnly, setFavOnly] = useState(false);
-  const [queueOnly, setQueueOnly] = useState(false);
   const [layout, setLayout] = useState<'grid' | 'list'>(() => {
     try {
       return localStorage.getItem('backlogd-library-layout') === 'list' ? 'list' : 'grid';
@@ -102,8 +98,7 @@ export function LibraryPage({ mediaType }: { mediaType: MediaType }) {
     if (shelf === 'owned' || shelf === 'want') {
       setOwnershipFilter(shelf === 'want' ? 'not-owned' : 'owned');
     }
-    if (params.get('queue') === '1') setQueueOnly(true);
-    if (!open && !shelf && params.get('queue') !== '1') return;
+    if (!open && !shelf) return;
     if (open) setSelectedId(open);
     const next = new URLSearchParams(params);
     next.delete('open');
@@ -142,8 +137,6 @@ export function LibraryPage({ mediaType }: { mediaType: MediaType }) {
     }
     if (releaseFilter !== 'all')
       list = list.filter((i) => i.metadata.releaseState === releaseFilter);
-    if (favOnly) list = list.filter((i) => i.favorite);
-    if (queueOnly) list = list.filter(isQueued);
     if (genreFilter) {
       list = list.filter((i) => i.metadata.genres.includes(genreFilter));
     }
@@ -151,7 +144,7 @@ export function LibraryPage({ mediaType }: { mediaType: MediaType }) {
       list = list.filter((i) => i.tags.includes(tagFilter));
     }
     if (watchFilter) {
-      list = list.filter((i) => (i.metadata.watchProviders ?? []).includes(watchFilter));
+      list = list.filter((i) => itemHasWatchProvider(i.metadata.watchProviders, watchFilter));
     }
     if (hasDuration && duration !== 'all') {
       list = list.filter((i) => matchesDurationBucket(i, duration));
@@ -162,8 +155,6 @@ export function LibraryPage({ mediaType }: { mediaType: MediaType }) {
     query,
     statusFilter,
     releaseFilter,
-    favOnly,
-    queueOnly,
     genreFilter,
     tagFilter,
     watchFilter,
@@ -187,9 +178,7 @@ export function LibraryPage({ mediaType }: { mediaType: MediaType }) {
       : 0;
   const genres = [...new Set((items ?? []).flatMap((i) => i.metadata.genres))].sort();
   const tags = [...new Set((items ?? []).flatMap((i) => i.tags))].sort();
-  const providers = [
-    ...new Set((items ?? []).flatMap((i) => i.metadata.watchProviders ?? [])),
-  ].sort();
+  const providers = uniqueWatchProviders(items ?? []);
   const gameStatusOptions =
     ownershipFilter === 'owned'
       ? OWNED_PLAY_STATES
@@ -265,137 +254,89 @@ export function LibraryPage({ mediaType }: { mediaType: MediaType }) {
           aria-label="Search library"
         />
         {!(mediaType === 'game' && ownershipFilter === 'not-owned') ? (
-          <select
+          <Select
+            ariaLabel="Filter by status"
             value={statusFilter}
-            onChange={(e) =>
-              setStatusFilter(e.target.value as TrackingState | GamePlayState | 'all')
-            }
-            aria-label="Filter by status"
-          >
-            <option value="all">All statuses</option>
-            {mediaType === 'game'
-              ? gameStatusOptions.map((s) => (
-                  <option key={s} value={s}>
-                    {GAME_PLAY_LABELS[s]}
-                  </option>
-                ))
-              : TRACKING_STATES.map((s) => (
-                  <option key={s} value={s}>
-                    {TRACKING_LABELS[s]}
-                  </option>
-                ))}
-          </select>
+            onChange={(value) => setStatusFilter(value as TrackingState | GamePlayState | 'all')}
+            options={[
+              { value: 'all', label: 'All statuses' },
+              ...(mediaType === 'game'
+                ? gameStatusOptions.map((s) => ({ value: s, label: GAME_PLAY_LABELS[s] }))
+                : TRACKING_STATES.map((s) => ({ value: s, label: TRACKING_LABELS[s] }))),
+            ]}
+          />
         ) : null}
         {mediaType === 'game' ? (
-          <select
+          <Select
+            ariaLabel="Filter by play mode"
             value={playModeFilter}
-            onChange={(e) => setPlayModeFilter(e.target.value as PlayMode | 'all')}
-            aria-label="Filter by play mode"
-          >
-            <option value="all">Any play mode</option>
-            {(Object.keys(PLAY_MODE_LABELS) as PlayMode[])
-              .filter((m) => m !== 'unknown')
-              .map((m) => (
-                <option key={m} value={m}>
-                  {PLAY_MODE_LABELS[m]}
-                </option>
-              ))}
-            <option value="unknown">Unknown play mode</option>
-          </select>
+            onChange={(value) => setPlayModeFilter(value as PlayMode | 'all')}
+            options={[
+              { value: 'all', label: 'Any play mode' },
+              ...(Object.keys(PLAY_MODE_LABELS) as PlayMode[])
+                .filter((m) => m !== 'unknown')
+                .map((m) => ({ value: m, label: PLAY_MODE_LABELS[m] })),
+              { value: 'unknown', label: 'Unknown play mode' },
+            ]}
+          />
         ) : null}
-        <select
+        <Select
+          ariaLabel="Filter by release"
           value={releaseFilter}
-          onChange={(e) => setReleaseFilter(e.target.value as typeof releaseFilter)}
-          aria-label="Filter by release"
-        >
-          <option value="all">Released & upcoming</option>
-          <option value="released">Released</option>
-          <option value="upcoming">Upcoming</option>
-        </select>
+          onChange={(value) => setReleaseFilter(value as typeof releaseFilter)}
+          options={[
+            { value: 'all', label: 'Released & upcoming' },
+            { value: 'released', label: 'Released' },
+            { value: 'upcoming', label: 'Upcoming' },
+          ]}
+        />
         {hasDuration ? (
-          <select
+          <Select
+            ariaLabel="Filter by estimated length"
             value={duration}
-            onChange={(e) => setDuration(e.target.value as DurationBucket)}
-            aria-label="Filter by estimated length"
-          >
-            {DURATION_BUCKETS.map((b) => (
-              <option key={b.key} value={b.key}>
-                {b.label}
-              </option>
-            ))}
-          </select>
+            onChange={(value) => setDuration(value as DurationBucket)}
+            options={DURATION_BUCKETS.map((b) => ({ value: b.key, label: b.label }))}
+          />
         ) : null}
         {genres.length > 0 ? (
-          <select
+          <Select
+            ariaLabel="Filter by genre"
             value={genreFilter}
-            onChange={(e) => setParam('genre', e.target.value)}
-            aria-label="Filter by genre"
-          >
-            <option value="">All genres</option>
-            {genres.map((g) => (
-              <option key={g} value={g}>
-                {g}
-              </option>
-            ))}
-          </select>
+            onChange={(value) => setParam('genre', value)}
+            options={[
+              { value: '', label: 'All genres' },
+              ...genres.map((g) => ({ value: g, label: g })),
+            ]}
+          />
         ) : null}
         {tags.length > 0 ? (
-          <select
+          <Select
+            ariaLabel="Filter by tag"
             value={tagFilter}
-            onChange={(e) => setParam('tag', e.target.value)}
-            aria-label="Filter by tag"
-          >
-            <option value="">All tags</option>
-            {tags.map((t) => (
-              <option key={t} value={t}>
-                {t}
-              </option>
-            ))}
-          </select>
+            onChange={(value) => setParam('tag', value)}
+            options={[
+              { value: '', label: 'All tags' },
+              ...tags.map((t) => ({ value: t, label: t })),
+            ]}
+          />
         ) : null}
         {providers.length > 0 ? (
-          <select
+          <Select
+            ariaLabel="Filter by streaming service"
             value={watchFilter}
-            onChange={(e) => setParam('watch', e.target.value)}
-            aria-label="Filter by streaming service"
-          >
-            <option value="">Any service</option>
-            {providers.map((p) => (
-              <option key={p} value={p}>
-                {p}
-              </option>
-            ))}
-          </select>
+            onChange={(value) => setParam('watch', value)}
+            options={[
+              { value: '', label: 'Any service' },
+              ...providers.map((p) => ({ value: p, label: p })),
+            ]}
+          />
         ) : null}
-        <select
+        <Select
+          ariaLabel="Sort by"
           value={sort}
-          onChange={(e) => setSort(e.target.value as SortKey)}
-          aria-label="Sort by"
-        >
-          {sorts.map((s) => (
-            <option key={s.key} value={s.key}>
-              Sort: {s.label}
-            </option>
-          ))}
-        </select>
-        <button
-          type="button"
-          className={`btn sm ${favOnly ? 'primary' : ''}`}
-          aria-pressed={favOnly}
-          onClick={() => setFavOnly((v) => !v)}
-          title="Show favorites only"
-        >
-          ★ Favorites
-        </button>
-        <button
-          type="button"
-          className={`btn sm ${queueOnly ? 'primary' : ''}`}
-          aria-pressed={queueOnly}
-          onClick={() => setQueueOnly((v) => !v)}
-          title="Show Up next queue only"
-        >
-          Up next
-        </button>
+          onChange={(value) => setSort(value as SortKey)}
+          options={sorts.map((s) => ({ value: s.key, label: `Sort: ${s.label}` }))}
+        />
         <div className="view-toggle" role="group" aria-label="Library layout">
           <button
             type="button"
@@ -470,12 +411,6 @@ export function LibraryPage({ mediaType }: { mediaType: MediaType }) {
               key={item.localId}
               item={item}
               layout={layout}
-              rank={
-                queueOnly || sort === 'queue'
-                  ? queuedItems(items ?? []).findIndex((i) => i.localId === item.localId) + 1 ||
-                    undefined
-                  : undefined
-              }
               onOpen={(i) => setSelectedId(i.localId)}
             />
           ))}

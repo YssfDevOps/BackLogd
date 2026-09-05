@@ -91,6 +91,34 @@ export function SettingsPage() {
 
       <div className="section">
         <div className="section-head">
+          <h2>Appearance</h2>
+        </div>
+        <p className="hint" style={{ marginTop: 0 }}>
+          Dark and light are designed as two palettes — not an invert. Your choice is saved on this
+          device.
+        </p>
+        <div className="theme-toggle" role="group" aria-label="Color theme">
+          <button
+            type="button"
+            className={settings.theme !== 'light' ? 'active' : ''}
+            aria-pressed={settings.theme !== 'light'}
+            onClick={() => void updateSettings({ theme: 'dark' })}
+          >
+            Dark
+          </button>
+          <button
+            type="button"
+            className={settings.theme === 'light' ? 'active' : ''}
+            aria-pressed={settings.theme === 'light'}
+            onClick={() => void updateSettings({ theme: 'light' })}
+          >
+            Light
+          </button>
+        </div>
+      </div>
+
+      <div className="section">
+        <div className="section-head">
           <h2>Provider API keys</h2>
         </div>
         <div className="notice">
@@ -148,7 +176,7 @@ export function SettingsPage() {
           />
           <span className="hint">
             Two-letter country code for TMDB “Where to watch” (US, ES, GB…). Leave blank to use this
-            browser’s locale.
+            browser’s locale. Apple TV, Prime Video, and Max variants are grouped automatically.
           </span>
         </div>
         <div className="field">

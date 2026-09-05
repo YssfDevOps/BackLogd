@@ -69,12 +69,12 @@ export function StatsPage() {
           <div className="label">In backlog</div>
         </div>
         <div className="stat">
-          <div className="num">{stats.favorites}</div>
-          <div className="label">Favorites</div>
+          <div className="num">{stats.byTracking.active}</div>
+          <div className="label">In progress</div>
         </div>
         <div className="stat">
-          <div className="num">{stats.queued}</div>
-          <div className="label">Up next</div>
+          <div className="num">{stats.byGamePlay.playing}</div>
+          <div className="label">Playing now</div>
         </div>
         <div className="stat">
           <div className="num">
