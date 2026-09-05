@@ -15,5 +15,5 @@ BackLogd is a local-first Vite + React PWA. Library data lives in IndexedDB (`ba
 - Collections (`/collections`) splits **#tag shelves** from **streaming services**. Detail-panel tag chips deep-link to `/collections?tag=`.
 - Surprise me (`pickFromBacklog`) skips `releaseState === 'upcoming'` and any `releaseDate` still in the future.
 - Movies show a full release day via `formatReleaseLabel`. TV episode lists in the detail panel sit above the overview and window long seasons around the current episode.
-- Title details open as a centered cinematic modal (not a right drawer). Backdrop click, Escape, and the close button dismiss it; the page behind does not scroll.
+- Title details open as a **wide landscape cinema card** (not a tall form and not a right drawer): backdrop + poster on the left, compact tracking on the right. Backdrop click, Escape, and the close button dismiss it; the page behind does not scroll. Notes, source, and remove live under **Notes & more**.
 - Home **What's new** shows unseen items only. **Got it** deletes the feed (`clearUpdates`). Refresh also prunes IndexedDB to the newest 24 updates so the list cannot grow forever.
