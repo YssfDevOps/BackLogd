@@ -616,8 +616,8 @@ textarea {
   flex-direction: column;
   justify-content: center;
   min-width: 0;
-  padding: 14px 18px 14px 16px;
-  gap: 4px;
+  padding: 14px 20px 14px 20px;
+  gap: 5px;
 }
 .card.list .card-title {
   -webkit-line-clamp: 1;
@@ -1434,6 +1434,9 @@ html[data-theme='light'] .overlay {
   gap: 12px;
   min-height: 0;
 }
+.panel-details .metric {
+  min-height: 58px;
+}
 .panel-details .overview {
   max-height: none;
   overflow: visible;
@@ -1824,12 +1827,14 @@ html[data-theme='light'] .overlay {
   gap: 8px;
 }
 .episode-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(36px, 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: 6px;
 }
 .episode-cell {
+  width: 36px;
   height: 34px;
+  flex: 0 0 36px;
   padding: 0;
   border: 1px solid var(--border);
   border-radius: 8px;
