@@ -47,6 +47,8 @@ export function Dashboard() {
   const updates = useUnseenUpdates(8);
   const { update, remove, refresh, refreshingId, refreshError } = useLibraryActions();
   const [selected, setSelected] = useState<LibraryItem | null>(null);
+  const [newsDismissed, setNewsDismissed] = useState(false);
+  const visibleUpdates = newsDismissed ? [] : (updates ?? []);
 
   const data = useMemo(() => {
     const all = items ?? [];
@@ -166,15 +168,22 @@ export function Dashboard() {
             ) : null}
           </div>
 
-          {updates && updates.length > 0 && (
+          {visibleUpdates.length > 0 && (
             <div className="section">
               <div className="section-head">
                 <h2>What's new</h2>
-                <button type="button" className="btn ghost sm" onClick={() => clearUpdates()}>
+                <button
+                  type="button"
+                  className="btn ghost sm"
+                  onClick={() => {
+                    setNewsDismissed(true);
+                    void clearUpdates();
+                  }}
+                >
                   Got it
                 </button>
               </div>
-              {updates.map((u) => (
+              {visibleUpdates.map((u) => (
                 <div className="update-item" key={u.id}>
                   <span className="dot" aria-hidden />
                   <span className="u-msg">{u.message}</span>
