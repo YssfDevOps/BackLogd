@@ -329,6 +329,7 @@ export function DetailPanel({
                 {showOriginal ? <div className="panel-original">{showOriginal}</div> : null}
                 <div className="card-meta panel-hero-meta">
                   {dateLabel ? <span>{dateLabel}</span> : null}
+                  {dateLabel && metadata.genres[0] ? <span aria-hidden>·</span> : null}
                   {metadata.genres[0] ? <span>{metadata.genres[0]}</span> : null}
                   {metadata.releaseState === 'upcoming' ? (
                     <span className="badge upcoming">Upcoming</span>
