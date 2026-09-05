@@ -33,7 +33,10 @@ import {
   deriveGamePlayState,
   deriveOwnership,
 } from '../domain/game';
+import { deriveTvStatus } from '../domain/tvStatus';
+
 type SortKey = 'added' | 'activity' | 'title' | 'rating' | 'release' | 'hours';
+type TvShelf = 'all' | 'watching' | 'waiting';
 
 const BASE_SORTS: { key: SortKey; label: string }[] = [
   { key: 'added', label: 'Date added' },
@@ -76,6 +79,7 @@ export function LibraryPage({ mediaType }: { mediaType: MediaType }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<TrackingState | GamePlayState | 'all'>('all');
+  const [tvShelf, setTvShelf] = useState<TvShelf>('all');
   const [ownershipFilter, setOwnershipFilter] = useState<'all' | 'owned' | 'not-owned'>('all');
   const [playModeFilter, setPlayModeFilter] = useState<PlayMode | 'all'>('all');
   const [releaseFilter, setReleaseFilter] = useState<'all' | 'released' | 'upcoming'>('all');
@@ -97,6 +101,10 @@ export function LibraryPage({ mediaType }: { mediaType: MediaType }) {
     const shelf = params.get('shelf');
     if (shelf === 'owned' || shelf === 'want') {
       setOwnershipFilter(shelf === 'want' ? 'not-owned' : 'owned');
+    }
+    if (shelf === 'waiting' || shelf === 'watching') {
+      setTvShelf(shelf);
+      setStatusFilter('all');
     }
     if (!open && !shelf) return;
     if (open) setSelectedId(open);
@@ -126,7 +134,14 @@ export function LibraryPage({ mediaType }: { mediaType: MediaType }) {
     if (mediaType === 'game' && ownershipFilter !== 'all') {
       list = list.filter((i) => deriveOwnership(i) === ownershipFilter);
     }
-    if (statusFilter !== 'all') {
+    if (mediaType === 'tv' && tvShelf === 'waiting') {
+      list = list.filter((i) => deriveTvStatus(i).waiting);
+    } else if ((mediaType === 'tv' || mediaType === 'movie') && tvShelf === 'watching') {
+      list = list.filter(
+        (i) =>
+          i.trackingState === 'active' && (mediaType === 'movie' || !deriveTvStatus(i).waiting),
+      );
+    } else if (statusFilter !== 'all') {
       list =
         mediaType === 'game'
           ? list.filter((i) => deriveGamePlayState(i) === statusFilter)
@@ -164,6 +179,7 @@ export function LibraryPage({ mediaType }: { mediaType: MediaType }) {
     mediaType,
     playModeFilter,
     ownershipFilter,
+    tvShelf,
   ]);
 
   const selected = selectedId
@@ -201,6 +217,48 @@ export function LibraryPage({ mediaType }: { mediaType: MediaType }) {
           ＋ Add {mediaType === 'game' ? 'game' : mediaType === 'tv' ? 'show' : 'movie'}
         </Link>
       </div>
+
+      {mediaType === 'tv' || mediaType === 'movie' ? (
+        <div
+          className="segmented"
+          style={{ marginBottom: 14 }}
+          role="tablist"
+          aria-label="Library shelf"
+        >
+          <button
+            type="button"
+            className={tvShelf === 'all' ? 'active' : ''}
+            aria-pressed={tvShelf === 'all'}
+            onClick={() => setTvShelf('all')}
+          >
+            All
+          </button>
+          <button
+            type="button"
+            className={tvShelf === 'watching' ? 'active' : ''}
+            aria-pressed={tvShelf === 'watching'}
+            onClick={() => {
+              setTvShelf('watching');
+              setStatusFilter('all');
+            }}
+          >
+            Watching
+          </button>
+          {mediaType === 'tv' ? (
+            <button
+              type="button"
+              className={tvShelf === 'waiting' ? 'active' : ''}
+              aria-pressed={tvShelf === 'waiting'}
+              onClick={() => {
+                setTvShelf('waiting');
+                setStatusFilter('all');
+              }}
+            >
+              Waiting
+            </button>
+          ) : null}
+        </div>
+      ) : null}
 
       {mediaType === 'game' ? (
         <div
@@ -253,7 +311,7 @@ export function LibraryPage({ mediaType }: { mediaType: MediaType }) {
           onChange={(e) => setQuery(e.target.value)}
           aria-label="Search library"
         />
-        {!(mediaType === 'game' && ownershipFilter === 'not-owned') ? (
+        {!(mediaType === 'game' && ownershipFilter === 'not-owned') && tvShelf === 'all' ? (
           <Select
             ariaLabel="Filter by status"
             value={statusFilter}
@@ -396,12 +454,20 @@ export function LibraryPage({ mediaType }: { mediaType: MediaType }) {
               ? 'Nothing to buy yet'
               : mediaType === 'game' && ownershipFilter === 'owned'
                 ? 'No owned games here'
-                : 'No matches'}
+                : tvShelf === 'waiting'
+                  ? 'Nothing waiting'
+                  : tvShelf === 'watching'
+                    ? 'Nothing in progress'
+                    : 'No matches'}
           </h3>
           <p>
             {mediaType === 'game' && ownershipFilter !== 'all'
               ? 'Add a game and mark it Owned or Want to buy.'
-              : 'Try clearing filters or searching a different term.'}
+              : tvShelf === 'waiting'
+                ? 'Shows appear here once you catch up and the next season has not aired yet.'
+                : tvShelf === 'watching'
+                  ? 'Mark a title In progress to see it here.'
+                  : 'Try clearing filters or searching a different term.'}
           </p>
         </div>
       ) : (

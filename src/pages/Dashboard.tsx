@@ -41,6 +41,61 @@ function Shelf({
   );
 }
 
+function waitingShort(item: LibraryItem): string {
+  const status = deriveTvStatus(item);
+  if (status.kind === 'waiting-episode') return 'Next episode';
+  const season =
+    item.metadata.nextSeasonNumber ??
+    item.metadata.nextEpisodeSeason ??
+    (item.progress?.seasonNumber ? item.progress.seasonNumber + 1 : undefined);
+  if (season) return `Season ${season}`;
+  return 'Next season';
+}
+
+function WaitingShelf({
+  items,
+  onOpen,
+}: {
+  items: LibraryItem[];
+  onOpen: (i: LibraryItem) => void;
+}) {
+  if (items.length === 0) return null;
+  return (
+    <div className="section">
+      <div className="section-head">
+        <h2>Waiting</h2>
+        <Link to="/tv?shelf=waiting" className="section-more">
+          View all
+        </Link>
+      </div>
+      <div className="waiting-list">
+        {items.map((item) => (
+          <button
+            key={item.localId}
+            type="button"
+            className="waiting-row"
+            onClick={() => onOpen(item)}
+          >
+            <span
+              className="waiting-poster"
+              style={
+                item.metadata.posterUrl
+                  ? { backgroundImage: `url(${item.metadata.posterUrl})` }
+                  : undefined
+              }
+              aria-hidden
+            />
+            <span className="waiting-copy">
+              <span className="waiting-title">{item.metadata.title}</span>
+              <span className="waiting-meta">{waitingShort(item)}</span>
+            </span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function Dashboard() {
   const items = useAllItems();
   const updates = useUnseenUpdates(8);
@@ -162,7 +217,11 @@ export function Dashboard() {
             title="Continue watching"
             items={data.continueWatching}
             onOpen={setSelected}
-            href="/tv"
+            href={
+              data.continueWatching.every((i) => i.mediaType === 'movie')
+                ? '/movies?shelf=watching'
+                : '/tv?shelf=watching'
+            }
           />
           <Shelf
             title="Continue playing"
@@ -176,7 +235,7 @@ export function Dashboard() {
             onOpen={setSelected}
             href="/games?shelf=want"
           />
-          <Shelf title="Waiting" items={data.waitingForNext} onOpen={setSelected} href="/tv" />
+          <WaitingShelf items={data.waitingForNext} onOpen={setSelected} />
           <Shelf title="Recent" items={data.recent} onOpen={setSelected} />
 
           {!hasShelves ? (

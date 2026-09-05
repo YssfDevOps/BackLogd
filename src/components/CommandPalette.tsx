@@ -10,11 +10,15 @@ const COMMANDS: PaletteCommand[] = [
   { id: 'games', label: 'Go to Games', to: '/games' },
   { id: 'want', label: 'Go to Want to buy', hint: 'games shopping list', to: '/games?shelf=want' },
   { id: 'upcoming', label: 'Go to Upcoming', hint: 'release dates', to: '/upcoming' },
-  { id: 'activity', label: 'Go to Diary', hint: 'activity log', to: '/activity' },
+  {
+    id: 'waiting',
+    label: 'Go to Waiting',
+    hint: 'TV shows waiting on a season',
+    to: '/tv?shelf=waiting',
+  },
   { id: 'collections', label: 'Go to Shelves', hint: 'tags and streaming', to: '/collections' },
   { id: 'add', label: 'Add / Search a title', hint: 'new', to: '/add' },
   { id: 'stats', label: 'Go to Statistics', hint: 'insights', to: '/stats' },
-  { id: 'surprise', label: 'Surprise me', hint: 'random backlog pick', to: '/surprise' },
   { id: 'settings', label: 'Go to Settings', hint: 'keys, backup', to: '/settings' },
 ];
 

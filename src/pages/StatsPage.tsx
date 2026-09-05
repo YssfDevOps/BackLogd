@@ -51,6 +51,8 @@ export function StatsPage() {
     1,
     ...(['tv', 'movie', 'game'] as const).map((t) => stats.hoursByType[t]),
   );
+  const hasGames = stats.gamesOwned + stats.gamesWanted > 0;
+  const hasRatings = stats.ratingBuckets.some((b) => b.count > 0);
 
   return (
     <div>
@@ -76,7 +78,7 @@ export function StatsPage() {
 
         <section className="insight-card">
           <h2>Time</h2>
-          <div className="insight-metrics">
+          <div className="insight-metrics insight-metrics-3">
             <InsightStat
               value={
                 stats.hoursInvested < 10 ? stats.hoursInvested : Math.round(stats.hoursInvested)
@@ -108,69 +110,69 @@ export function StatsPage() {
           </div>
         </section>
 
-        {stats.gamesOwned + stats.gamesWanted > 0 ? (
-          <section className="insight-card">
-            <h2>Games</h2>
-            <div className="insight-metrics">
-              <InsightStat value={stats.gamesOwned} label="Owned" />
-              <InsightStat value={stats.gamesWanted} label="Want" />
-              <InsightStat value={stats.byGamePlay.playing} label="Playing" />
-              <InsightStat value={stats.gamesBeaten} label="Beaten" />
-            </div>
-          </section>
+        {hasGames || hasRatings ? (
+          <div className="insight-pair">
+            {hasGames ? (
+              <section className="insight-card">
+                <h2>Games</h2>
+                <div className="insight-metrics">
+                  <InsightStat value={stats.gamesOwned} label="Owned" />
+                  <InsightStat value={stats.gamesWanted} label="Want" />
+                  <InsightStat value={stats.byGamePlay.playing} label="Playing" />
+                  <InsightStat value={stats.gamesBeaten} label="Beaten" />
+                </div>
+              </section>
+            ) : null}
+            {hasRatings ? (
+              <section className="insight-card">
+                <h2>Ratings</h2>
+                <div className="bars">
+                  {stats.ratingBuckets.map((b) => (
+                    <div className="bar-col" key={b.score}>
+                      <div className="bar-track">
+                        <div
+                          className="bar-fill"
+                          style={{
+                            height: `${(b.count / Math.max(1, ...stats.ratingBuckets.map((x) => x.count))) * 100}%`,
+                          }}
+                          title={`${b.count} rated ${b.score}`}
+                        />
+                      </div>
+                      <div className="bar-value">{b.count}</div>
+                      <div className="bar-label">{b.score}</div>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            ) : null}
+          </div>
         ) : null}
 
-        <section className="insight-card insight-wide">
-          <div className="section-head">
-            <h2>Finish calendar</h2>
-            <Link to="/activity" className="section-more">
-              Diary
-            </Link>
-          </div>
-          <ActivityHeatmap days={stats.heatmap} />
-        </section>
-
-        <section className="insight-card">
-          <h2>Last 6 months</h2>
-          <div className="bars">
-            {stats.completionsByMonth.map((m) => (
-              <div className="bar-col" key={m.month}>
-                <div className="bar-track">
-                  <div
-                    className="bar-fill"
-                    style={{ height: `${(m.count / maxMonth) * 100}%` }}
-                    title={`${m.count} completed`}
-                  />
-                </div>
-                <div className="bar-value">{m.count}</div>
-                <div className="bar-label">{m.label}</div>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        {stats.ratingBuckets.some((b) => b.count > 0) ? (
+        <div className="insight-pair">
           <section className="insight-card">
-            <h2>Ratings</h2>
+            <h2>Last 6 months</h2>
             <div className="bars">
-              {stats.ratingBuckets.map((b) => (
-                <div className="bar-col" key={b.score}>
+              {stats.completionsByMonth.map((m) => (
+                <div className="bar-col" key={m.month}>
                   <div className="bar-track">
                     <div
                       className="bar-fill"
-                      style={{
-                        height: `${(b.count / Math.max(1, ...stats.ratingBuckets.map((x) => x.count))) * 100}%`,
-                      }}
-                      title={`${b.count} rated ${b.score}`}
+                      style={{ height: `${(m.count / maxMonth) * 100}%` }}
+                      title={`${m.count} completed`}
                     />
                   </div>
-                  <div className="bar-value">{b.count}</div>
-                  <div className="bar-label">{b.score}</div>
+                  <div className="bar-value">{m.count}</div>
+                  <div className="bar-label">{m.label}</div>
                 </div>
               ))}
             </div>
           </section>
-        ) : null}
+
+          <section className="insight-card">
+            <h2>Finish calendar</h2>
+            <ActivityHeatmap days={stats.heatmap} />
+          </section>
+        </div>
 
         <section className="insight-card insight-wide">
           <h2>Top genres</h2>
