@@ -18,7 +18,10 @@ export function useUpdates(limit = 30) {
 
 /** Home What's new: only items the user has not dismissed yet. */
 export function useUnseenUpdates(limit = 8) {
-  return useLiveQuery(() => libraryRepository.unseenUpdates(limit), [limit]);
+  return useLiveQuery(async () => {
+    const unseen = await db.updates.filter((u) => !u.seen).toArray();
+    return unseen.sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, limit);
+  }, [limit]);
 }
 
 export function useUnseenUpdateCount(): number {
