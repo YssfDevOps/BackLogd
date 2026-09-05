@@ -1,29 +1,21 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 280" role="img" aria-label="BackLogd">
   <defs>
     <linearGradient id="sky" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#38bdf8">
-        <animate attributeName="stop-color" values="#38bdf8;#60a5fa;#38bdf8" dur="6s" repeatCount="indefinite"/>
-      </stop>
-      <stop offset="1" stop-color="#2563eb">
-        <animate attributeName="stop-color" values="#2563eb;#38bdf8;#2563eb" dur="6s" repeatCount="indefinite"/>
-      </stop>
+      <stop offset="0" stop-color="#38bdf8"/>
+      <stop offset="1" stop-color="#1d4ed8"/>
     </linearGradient>
     <radialGradient id="glow" cx="50%" cy="40%" r="50%">
-      <stop offset="0" stop-color="#38bdf8" stop-opacity="0.28"/>
+      <stop offset="0" stop-color="#38bdf8" stop-opacity="0.22"/>
       <stop offset="1" stop-color="#070b14" stop-opacity="0"/>
     </radialGradient>
   </defs>
   <rect width="960" height="280" rx="28" fill="#0b1220"/>
-  <rect width="960" height="280" rx="28" fill="url(#glow)">
-    <animate attributeName="opacity" values="0.65;1;0.65" dur="4s" repeatCount="indefinite"/>
-  </rect>
+  <rect width="960" height="280" rx="28" fill="url(#glow)"/>
   <g transform="translate(72 78)">
-    <rect width="88" height="88" rx="22" fill="#111827"/>
-    <path fill="url(#sky)" d="M22 20h22c16 0 26 8 26 20 0 8-5 14-13 17l16 17H55l-13-14h-4v14H22V20zm10 10v16h13c7 0 11-3 11-8s-4-8-11-8H32z"/>
+    <rect width="88" height="88" rx="22" fill="url(#sky)"/>
+    <path fill="#f8fafc" d="M22 20h22c16 0 26 8 26 20 0 8-5 14-13 17l16 17H55l-13-14h-4v14H22V20zm10 10v16h13c7 0 11-3 11-8s-4-8-11-8H32z"/>
   </g>
   <text x="188" y="118" fill="#f4f7fb" font-family="Inter, system-ui, sans-serif" font-size="52" font-weight="700" letter-spacing="-1.5">BackLogd</text>
   <text x="188" y="158" fill="#94a3b8" font-family="Inter, system-ui, sans-serif" font-size="20">Watch. Play. Track. Local-first.</text>
-  <rect x="188" y="186" width="168" height="6" rx="3" fill="url(#sky)">
-    <animate attributeName="width" values="80;220;80" dur="5s" repeatCount="indefinite"/>
-  </rect>
+  <rect x="188" y="186" width="168" height="6" rx="3" fill="url(#sky)"/>
 </svg>

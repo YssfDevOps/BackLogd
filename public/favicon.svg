@@ -2,9 +2,9 @@
   <defs>
     <linearGradient id="mark" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0" stop-color="#38bdf8"/>
-      <stop offset="1" stop-color="#2563eb"/>
+      <stop offset="1" stop-color="#1d4ed8"/>
     </linearGradient>
   </defs>
-  <rect width="512" height="512" rx="120" fill="#0b1220"/>
-  <path fill="url(#mark)" d="M148 112h112c78 0 128 42 128 108 0 44-26 76-70 90l86 90H278l-72-78h-18v78H148V112zm48 48v92h70c36 0 58-18 58-46s-22-46-58-46H196z"/>
+  <rect width="512" height="512" rx="120" fill="url(#mark)"/>
+  <path fill="#f8fafc" d="M148 112h112c78 0 128 42 128 108 0 44-26 76-70 90l86 90H278l-72-78h-18v78H148V112zm48 48v92h70c36 0 58-18 58-46s-22-46-58-46H196z"/>
 </svg>

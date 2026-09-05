@@ -60,8 +60,8 @@ Paste TMDB / RAWG keys once in **Settings**. Time-to-beat is optional (see IGDB 
 
 Install [Node.js 20+](https://nodejs.org/), clone, then:
 
-- **Windows:** `Start BackLogd.bat`
-- **Mac/Linux:** `chmod +x start-backlogd.sh && ./start-backlogd.sh`
+- **Windows:** `scripts/Start-BackLogd.bat`
+- **Mac/Linux:** `chmod +x scripts/start-backlogd.sh && ./scripts/start-backlogd.sh`
 - or `npm ci` once, then `npm start`
 
 That serves **http://localhost:4173**. Leave the window open while you use the app.
@@ -102,7 +102,7 @@ npm run test:e2e          # Playwright
 
 Provider metadata and your progress are stored separately, so a refresh cannot overwrite ratings, notes, or hours. The UI talks to `LibraryRepository` and provider interfaces — not raw API payloads.
 
-See [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md) for the layer-by-layer tour.
+See [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md) for the layer-by-layer tour and [`docs/product-spec.md`](./docs/product-spec.md) for the original product brief.
 
 ## Backup
 

@@ -3,7 +3,6 @@ import { TRACKING_LABELS } from '../domain/media';
 import {
   GAME_PLAY_LABELS,
   OWNERSHIP_LABELS,
-  PLAY_MODE_LABELS,
   deriveGamePlayState,
   deriveOwnership,
   gamePlayStateTone,
@@ -11,7 +10,6 @@ import {
 import { estimatedHours } from '../domain/picker';
 import { cardProgressPercent } from '../domain/progress';
 import { deriveTvStatus } from '../domain/tvStatus';
-import { canonicalizeWatchProvider } from '../domain/watchProviders';
 import { formatHours, formatReleaseLabel } from '../utils/time';
 import { formatRelative } from '../utils/relativeTime';
 import { FilmIcon, GameIcon, TvIcon } from './icons';
@@ -28,37 +26,50 @@ function TypeMark({ type }: { type: LibraryItem['mediaType'] }) {
   return <GameIcon />;
 }
 
-function StarRow({ value }: { value?: number }) {
-  if (value === undefined) return null;
-  const filled = Math.max(0, Math.min(5, Math.round((value / 10) * 5)));
-  return (
-    <span className="star-rating" aria-label={`Rated ${value} out of 10`}>
-      <span className="star-filled">{'★'.repeat(filled)}</span>
-      <span className="star-empty">{'★'.repeat(5 - filled)}</span>
-    </span>
-  );
-}
-
-export function MediaCard({ item, onOpen, layout = 'grid' }: Props) {
+function facts(item: LibraryItem): string[] {
   const { metadata } = item;
+  const bits: string[] = [];
   const dateLabel =
     item.mediaType === 'movie' || metadata.releaseState === 'upcoming'
       ? formatReleaseLabel(metadata.releaseDate, 'full')
       : formatReleaseLabel(metadata.releaseDate, 'year');
+  if (dateLabel) bits.push(dateLabel);
+
+  if (item.mediaType === 'tv' && item.progress?.seasonNumber !== undefined) {
+    bits.push(`S${item.progress.seasonNumber}·E${item.progress.episodeNumber ?? 1}`);
+  }
+  if (item.mediaType === 'movie' && metadata.runtimeMinutes) {
+    bits.push(`${metadata.runtimeMinutes} min`);
+  }
+  if (item.mediaType === 'game') {
+    if (item.game?.platform) bits.push(item.game.platform);
+    const hours = estimatedHours(item);
+    if (hours !== undefined) bits.push(formatHours(hours * 3600) ?? '');
+  }
+  return bits.filter(Boolean).slice(0, 2);
+}
+
+export function MediaCard({ item, onOpen, layout = 'grid' }: Props) {
+  const { metadata } = item;
   const tvStatus = deriveTvStatus(item);
-  const hours = estimatedHours(item);
-  const hoursLabel = hours !== undefined ? formatHours(hours * 3600) : undefined;
   const gameState = item.mediaType === 'game' ? deriveGamePlayState(item) : undefined;
   const ownership = item.mediaType === 'game' ? deriveOwnership(item) : undefined;
-  const playMode = item.game?.playMode;
   const progress = cardProgressPercent(item);
-  const watchLabel = metadata.watchProviders?.[0]
-    ? canonicalizeWatchProvider(metadata.watchProviders[0])
-    : undefined;
-  const tvLabel =
-    item.mediaType === 'tv' && item.progress?.seasonNumber !== undefined
-      ? `S${item.progress.seasonNumber}·E${item.progress.episodeNumber ?? 1}`
-      : undefined;
+  const line = facts(item);
+
+  const status = tvStatus.waiting ? (
+    <span className="status-pill paused">{tvStatus.label}</span>
+  ) : gameState && ownership === 'owned' ? (
+    <span className={`status-pill ${gamePlayStateTone(gameState)}`}>
+      {GAME_PLAY_LABELS[gameState]}
+    </span>
+  ) : ownership === 'not-owned' ? (
+    <span className="status-pill paused">{OWNERSHIP_LABELS['not-owned']}</span>
+  ) : (
+    <span className={`status-pill ${item.trackingState}`}>
+      {TRACKING_LABELS[item.trackingState]}
+    </span>
+  );
 
   return (
     <div
@@ -102,35 +113,10 @@ export function MediaCard({ item, onOpen, layout = 'grid' }: Props) {
       <div className="card-body">
         <div className="card-title">{metadata.title}</div>
         <div className="card-meta">
-          {dateLabel && <span>{dateLabel}</span>}
-          {tvLabel && <span>{tvLabel}</span>}
-          {item.mediaType === 'game' && item.game?.platform ? (
-            <span>{item.game.platform}</span>
-          ) : null}
-          {hoursLabel && <span>{hoursLabel}</span>}
-          {item.mediaType === 'game' && playMode && playMode !== 'unknown' ? (
-            <span>{PLAY_MODE_LABELS[playMode]}</span>
-          ) : null}
-          {item.rewatchCount ? <span>{item.rewatchCount}× rewatch</span> : null}
-          {watchLabel ? <span>{watchLabel}</span> : null}
-          {item.tags[0] ? <span>#{item.tags[0]}</span> : null}
-          {tvStatus.waiting && item.metadata.nextEpisodeAirDate ? (
-            <span>{formatRelative(item.metadata.nextEpisodeAirDate)}</span>
-          ) : null}
-          <StarRow value={item.personalRating} />
-          {tvStatus.waiting ? (
-            <span className="status-pill paused">{tvStatus.label}</span>
-          ) : gameState && ownership === 'owned' ? (
-            <span className={`status-pill ${gamePlayStateTone(gameState)}`}>
-              {GAME_PLAY_LABELS[gameState]}
-            </span>
-          ) : ownership === 'not-owned' ? (
-            <span className="status-pill paused">{OWNERSHIP_LABELS['not-owned']}</span>
-          ) : (
-            <span className={`status-pill ${item.trackingState}`}>
-              {TRACKING_LABELS[item.trackingState]}
-            </span>
-          )}
+          {line.map((bit) => (
+            <span key={bit}>{bit}</span>
+          ))}
+          {status}
         </div>
         {layout === 'list' && (
           <div className="card-activity">{formatRelative(item.lastActivityAt)}</div>

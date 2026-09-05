@@ -12,9 +12,12 @@ BackLogd is a local-first Vite + React PWA. Library data lives in IndexedDB (`ba
 - Up next / Favorite buttons are removed from the UI. Domain fields `priority` and `favorite` still exist for old data and Surprise still prefers queued backlog items internally.
 - TMDB `getDetails` requests `append_to_response=watch/providers`. Region comes from Settings `watchProviderRegion` or the browser locale. Display/filter names are canonicalized (Apple TV, Prime Video, Max, Disney+).
 - Diary (`/activity`) is built from `activityLog`. If an item has a log but `completedAt` / `startedAt` never made it in (older game finishes), those timestamps are still shown.
-- Home uses **grids**, not horizontal rails: Continue watching / playing, Want to buy, Waiting, Recent.
+- Home leads with three **type tiles** (TV / Movies / Games) — no “Total titles”. Shelves below stay grids: Continue watching / playing, Want to buy, Waiting, Recent.
+- Statistics uses the same type tiles, then grouped **insight cards** (Progress, Time, Games, calendar). Do not dump a flat stat-grid of every number.
+- Logo is a sky-to-blue tile with a light “B” (`LogoMark` uses unique gradient ids). It must stay visible in both themes.
+- Poster cards show title + two facts + status only. Game cards do not list play mode, tags, or providers on the face.
+- Title details: cinema still on the left. The right rail is type-specific and compact — TV now-strip + season pills + episode list; movies use matching Position/Runtime **metric** tiles; games show ownership, play state, hours. Rating, tags, notes, and extra metadata live under **More**.
+- Product spec lives at `docs/product-spec.md`. One-click launchers are `scripts/Start-BackLogd.bat` and `scripts/start-backlogd.sh`.
 - Shelves (`/collections`) splits **#tag shelves** from **grouped streaming services**. Detail-panel tag chips deep-link to `/collections?tag=`.
 - Surprise me (`pickFromBacklog`) skips `releaseState === 'upcoming'` and any `releaseDate` still in the future.
-- Movies show a full release day via `formatReleaseLabel`. TV episode lists in the detail panel sit above the overview and window long seasons around the current episode.
-- Title details open as a **wide landscape cinema card** (not a tall form and not a right drawer): backdrop + poster on the left, compact tracking on the right. Backdrop click, Escape, and the close button dismiss it; the page behind does not scroll. Notes, source, and remove live under **Notes & more**.
 - Home **What's new** shows unseen items only. **Got it** deletes the feed (`clearUpdates`). Refresh also prunes IndexedDB to the newest 24 updates so the list cannot grow forever.
