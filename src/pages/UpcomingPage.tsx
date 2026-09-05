@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { FilmIcon, GameIcon, TvIcon } from '../components/icons';
+import { Select } from '../components/Select';
 import { useAllItems, useLibraryActions } from '../hooks/useLibrary';
 import { DetailPanel } from '../components/DetailPanel';
 import type { LibraryItem, MediaType } from '../domain/types';
@@ -137,17 +138,18 @@ export function UpcomingPage() {
           <div className="page-title">Upcoming</div>
           <div className="page-subtitle">Releases and TV air dates across your whole library.</div>
         </div>
-        <select
+        <Select
+          className="select-compact"
+          ariaLabel="Filter by type"
           value={typeFilter}
-          onChange={(e) => setTypeFilter(e.target.value as MediaType | 'all')}
-          style={{ width: 'auto' }}
-          aria-label="Filter by type"
-        >
-          <option value="all">All types</option>
-          <option value="tv">TV Shows</option>
-          <option value="movie">Movies</option>
-          <option value="game">Games</option>
-        </select>
+          onChange={(value) => setTypeFilter(value as MediaType | 'all')}
+          options={[
+            { value: 'all', label: 'All types' },
+            { value: 'tv', label: 'TV Shows' },
+            { value: 'movie', label: 'Movies' },
+            { value: 'game', label: 'Games' },
+          ]}
+        />
       </div>
 
       {items === undefined ? (

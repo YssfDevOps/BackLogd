@@ -10,8 +10,8 @@ import {
 } from '../domain/game';
 import { estimatedHours } from '../domain/picker';
 import { cardProgressPercent } from '../domain/progress';
-import { isQueued } from '../domain/queue';
 import { deriveTvStatus } from '../domain/tvStatus';
+import { canonicalizeWatchProvider } from '../domain/watchProviders';
 import { formatHours, formatReleaseLabel } from '../utils/time';
 import { formatRelative } from '../utils/relativeTime';
 import { FilmIcon, GameIcon, TvIcon } from './icons';
@@ -20,7 +20,6 @@ interface Props {
   item: LibraryItem;
   onOpen: (item: LibraryItem) => void;
   layout?: 'grid' | 'list';
-  rank?: number;
 }
 
 function TypeMark({ type }: { type: LibraryItem['mediaType'] }) {
@@ -40,7 +39,7 @@ function StarRow({ value }: { value?: number }) {
   );
 }
 
-export function MediaCard({ item, onOpen, layout = 'grid', rank }: Props) {
+export function MediaCard({ item, onOpen, layout = 'grid' }: Props) {
   const { metadata } = item;
   const dateLabel =
     item.mediaType === 'movie' || metadata.releaseState === 'upcoming'
@@ -53,7 +52,9 @@ export function MediaCard({ item, onOpen, layout = 'grid', rank }: Props) {
   const ownership = item.mediaType === 'game' ? deriveOwnership(item) : undefined;
   const playMode = item.game?.playMode;
   const progress = cardProgressPercent(item);
-  const queued = isQueued(item);
+  const watchLabel = metadata.watchProviders?.[0]
+    ? canonicalizeWatchProvider(metadata.watchProviders[0])
+    : undefined;
   const tvLabel =
     item.mediaType === 'tv' && item.progress?.seasonNumber !== undefined
       ? `S${item.progress.seasonNumber}·E${item.progress.episodeNumber ?? 1}`
@@ -85,8 +86,6 @@ export function MediaCard({ item, onOpen, layout = 'grid', rank }: Props) {
         {metadata.releaseState === 'upcoming' && <span className="badge upcoming">Upcoming</span>}
         {ownership === 'owned' && <span className="badge owned">Owned</span>}
         {ownership === 'not-owned' && <span className="badge want">Want to buy</span>}
-        {queued && <span className="badge queue">{rank ? `#${rank} Up next` : 'Up next'}</span>}
-        {item.favorite && <span className="fav">★</span>}
         {progress !== undefined && (
           <div
             className="card-progress"
@@ -113,7 +112,7 @@ export function MediaCard({ item, onOpen, layout = 'grid', rank }: Props) {
             <span>{PLAY_MODE_LABELS[playMode]}</span>
           ) : null}
           {item.rewatchCount ? <span>{item.rewatchCount}× rewatch</span> : null}
-          {metadata.watchProviders?.[0] ? <span>{metadata.watchProviders[0]}</span> : null}
+          {watchLabel ? <span>{watchLabel}</span> : null}
           {item.tags[0] ? <span>#{item.tags[0]}</span> : null}
           {tvStatus.waiting && item.metadata.nextEpisodeAirDate ? (
             <span>{formatRelative(item.metadata.nextEpisodeAirDate)}</span>

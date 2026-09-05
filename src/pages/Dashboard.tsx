@@ -7,7 +7,6 @@ import { clearUpdates, useUnseenUpdates } from '../hooks/useRefresh';
 import type { LibraryItem } from '../domain/types';
 import { MEDIA_LABELS } from '../domain/media';
 import { deriveGamePlayState, deriveOwnership } from '../domain/game';
-import { queuedItems } from '../domain/queue';
 import { deriveTvStatus } from '../domain/tvStatus';
 import { formatRelative } from '../utils/relativeTime';
 
@@ -33,7 +32,7 @@ function Rail({
           </Link>
         ) : null}
       </div>
-      <div className="row">
+      <div className="shelf-grid">
         {items.map((item) => (
           <MediaCard key={item.localId} item={item} onOpen={onOpen} />
         ))}
@@ -86,9 +85,7 @@ export function Dashboard() {
       continuePlaying,
       wantToBuy,
       ownedGames,
-      upNext: queuedItems(all),
       waitingForNext: all.filter((i) => deriveTvStatus(i).waiting),
-      favorites: all.filter((i) => i.favorite),
       recent,
     };
   }, [items]);
@@ -99,12 +96,10 @@ export function Dashboard() {
 
   const isEmpty = (items?.length ?? 0) === 0;
   const hasRails =
-    data.upNext.length +
-      data.continueWatching.length +
+    data.continueWatching.length +
       data.continuePlaying.length +
       data.wantToBuy.length +
       data.waitingForNext.length +
-      data.favorites.length +
       data.recent.length >
     0;
 
@@ -205,19 +200,6 @@ export function Dashboard() {
             onOpen={setSelected}
             href="/games?shelf=owned"
           />
-          {data.upNext.length > 0 ? (
-            <div className="section">
-              <div className="section-head">
-                <h2>Up next</h2>
-              </div>
-              <div className="row">
-                {data.upNext.map((item, index) => (
-                  <MediaCard key={item.localId} item={item} rank={index + 1} onOpen={setSelected} />
-                ))}
-              </div>
-            </div>
-          ) : null}
-          <Rail title="Favorites" items={data.favorites} onOpen={setSelected} />
           <Rail
             title="Want to buy"
             items={data.wantToBuy}
@@ -234,8 +216,7 @@ export function Dashboard() {
 
           {!hasRails ? (
             <div className="notice">
-              Your library is here — mark a title In progress or add it to Up next to fill this home
-              screen.
+              Your library is here — mark a title In progress to fill this home screen.
             </div>
           ) : null}
         </>

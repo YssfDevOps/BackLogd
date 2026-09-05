@@ -2,7 +2,9 @@ import { useEffect, useState, type ComponentType } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useAutoRefresh, useUnseenUpdateCount } from '../hooks/useRefresh';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
+import { useSettings } from '../context/SettingsContext';
 import { CommandPalette } from './CommandPalette';
+import { LogoMark } from './LogoMark';
 import {
   CalendarIcon,
   ChartIcon,
@@ -38,7 +40,7 @@ const PRIMARY: NavItem[] = [
 
 const SECONDARY: NavItem[] = [
   { to: '/add', label: 'Search / Add', Icon: PlusIcon },
-  { to: '/collections', label: 'Collections', Icon: TagIcon },
+  { to: '/collections', label: 'Shelves', Icon: TagIcon },
   { to: '/stats', label: 'Statistics', Icon: ChartIcon },
   { to: '/surprise', label: 'Surprise me', Icon: DiceIcon },
   { to: '/settings', label: 'Settings', Icon: GearIcon },
@@ -75,9 +77,10 @@ export function Layout() {
   const unseen = useUnseenUpdateCount();
   const online = useOnlineStatus();
   const location = useLocation();
+  const { settings, updateSettings } = useSettings();
   const [navOpen, setNavOpen] = useState(false);
   const primary = PRIMARY.map((item) => (item.to === '/' ? { ...item, badge: unseen } : item));
-  const brandSrc = `${import.meta.env.BASE_URL}favicon.svg`;
+  const theme = settings.theme === 'light' ? 'light' : 'dark';
 
   useEffect(() => {
     setNavOpen(false);
@@ -106,7 +109,7 @@ export function Layout() {
           {navOpen ? <CloseIcon /> : <MenuIcon />}
         </button>
         <div className="brand compact">
-          <img src={brandSrc} alt="" />
+          <LogoMark size={28} />
           <div className="name">BackLogd</div>
         </div>
       </header>
@@ -120,7 +123,7 @@ export function Layout() {
       ) : null}
       <nav id="primary-nav" className={`sidebar ${navOpen ? 'open' : ''}`} aria-label="Primary">
         <div className="brand">
-          <img src={brandSrc} alt="" />
+          <LogoMark size={36} />
           <div>
             <div className="name">BackLogd</div>
             <div className="tag">Watch · Play · Track</div>
@@ -130,9 +133,27 @@ export function Layout() {
         <div className="nav-section">Library</div>
         <Links items={SECONDARY} onNavigate={() => setNavOpen(false)} />
         <div className="sidebar-footer">
-          Press <kbd>⌘</kbd> / <kbd>Ctrl</kbd> + <kbd>K</kbd> to jump anywhere.
-          <br />
-          Local-first · Your data stays on this device.
+          <div className="theme-toggle" role="group" aria-label="Color theme">
+            <button
+              type="button"
+              className={theme === 'dark' ? 'active' : ''}
+              aria-pressed={theme === 'dark'}
+              onClick={() => void updateSettings({ theme: 'dark' })}
+            >
+              Dark
+            </button>
+            <button
+              type="button"
+              className={theme === 'light' ? 'active' : ''}
+              aria-pressed={theme === 'light'}
+              onClick={() => void updateSettings({ theme: 'light' })}
+            >
+              Light
+            </button>
+          </div>
+          <p>
+            Press <kbd>⌘</kbd> / <kbd>Ctrl</kbd> + <kbd>K</kbd> to jump anywhere.
+          </p>
         </div>
       </nav>
       <CommandPalette />

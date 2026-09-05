@@ -33,16 +33,16 @@ BackLogd is a static Progressive Web App. Your library lives in **your browser**
 |         |                                                                                   |
 | ------- | --------------------------------------------------------------------------------- |
 | Privacy | Nothing leaves the device unless you export a backup or call TMDB / RAWG yourself |
-| Feel    | Dark cinema UI — wide title cards, poster rails, teal HUD accents                 |
+| Feel    | Cool dark + light themes, wide cinema title cards, poster grids                   |
 | Offline | Installable PWA; the library keeps working without a network                      |
 
 ## Features
 
-- **Home that feels like a catalog** — Continue watching / playing first, then ranked **Up next**, favorites, waiting-for-next, and Recent. Empty rails stay hidden.
+- **Home that feels like a catalog** — Continue watching / playing, want-to-buy, waiting-for-next, and Recent as grids. Empty sections stay hidden.
 - **Search & add** — TMDB (TV, movies, anime) and RAWG (games), or a **manual entry with no key**. Movie/TV details include **Where to watch**.
 - **Progress that stays honest** — TV season/episode caps, movie percent watched, games split **Owned vs Want to buy**. Status dropdowns are the source of truth.
-- **Diary & collections** — a Letterboxd-style log plus **#tag shelves** and streaming lists.
-- **Stats & Surprise me** — finish calendar, hours invested, ratings, and a random **released** backlog pick that prefers Up next.
+- **Diary & shelves** — a Letterboxd-style log plus **#tag shelves** and grouped streaming services.
+- **Stats & Surprise me** — finish calendar, hours invested, ratings, and a random **released** backlog pick.
 - **What's new** — refresh events appear on Home. **Got it** deletes them. Storage is capped at the newest 24.
 - **Local-first** — Dexie/IndexedDB, JSON export/import, installable PWA.
 

@@ -46,6 +46,15 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
+  useEffect(() => {
+    const theme = settings.theme === 'light' ? 'light' : 'dark';
+    document.documentElement.dataset.theme = theme;
+    document.documentElement.style.colorScheme = theme;
+    document
+      .querySelector('meta[name="theme-color"]')
+      ?.setAttribute('content', theme === 'light' ? '#eef2f7' : '#070b14');
+  }, [settings.theme]);
+
   const updateSettings = useCallback(
     async (changes: Partial<AppSettings>) => {
       const next = { ...settings, ...changes, id: 'app' as const };

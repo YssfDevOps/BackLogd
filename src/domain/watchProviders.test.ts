@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { pickWatchProviderNames, regionFromLocale } from './watchProviders';
+import {
+  canonicalizeWatchProvider,
+  itemHasWatchProvider,
+  pickWatchProviderNames,
+  regionFromLocale,
+} from './watchProviders';
 
 describe('regionFromLocale', () => {
   it('reads the region suffix from a BCP-47 locale', () => {
@@ -25,17 +30,27 @@ describe('pickWatchProviderNames', () => {
   };
 
   it('prefers flatrate names for the requested region', () => {
-    expect(pickWatchProviderNames(payload, 'ES')).toEqual(['Disney Plus']);
+    expect(pickWatchProviderNames(payload, 'ES')).toEqual(['Disney+']);
   });
 
   it('falls back to US, then the first region, and de-duplicates', () => {
     expect(pickWatchProviderNames(payload, 'DE')).toEqual([
       'Netflix',
       'Max',
-      'Amazon Video',
+      'Prime Video',
       'Apple TV',
     ]);
     expect(pickWatchProviderNames({ results: {} }, 'US')).toEqual([]);
     expect(pickWatchProviderNames(undefined, 'US')).toEqual([]);
+  });
+});
+
+describe('canonicalizeWatchProvider', () => {
+  it('groups Apple, Prime, and Max channel variants', () => {
+    expect(canonicalizeWatchProvider('Apple TV Plus')).toBe('Apple TV');
+    expect(canonicalizeWatchProvider('Apple TV+')).toBe('Apple TV');
+    expect(canonicalizeWatchProvider('Amazon Prime Video')).toBe('Prime Video');
+    expect(canonicalizeWatchProvider('HBO Max Amazon Channel')).toBe('Max');
+    expect(itemHasWatchProvider(['HBO Max Amazon Channel'], 'Max')).toBe(true);
   });
 });
