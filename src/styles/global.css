@@ -541,7 +541,7 @@ textarea {
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
-.card .card-meta {
+.card-meta {
   margin-top: 5px;
   min-height: 36px;
   font-size: 12px;
@@ -1313,6 +1313,14 @@ html[data-theme='light'] .overlay {
 .panel-hero-copy .overview,
 .panel-hero-copy .card-meta {
   color: #f4f7fb;
+}
+.panel-hero-copy .card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  min-height: 0;
+  margin-top: 8px;
 }
 .panel-original {
   color: var(--text-2);
