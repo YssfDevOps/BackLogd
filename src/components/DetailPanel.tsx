@@ -277,10 +277,10 @@ export function DetailPanel({
 
   const visibleEpisodes = (() => {
     if (!episodes || episodes.length === 0) return [];
-    if (showAllEpisodes || episodes.length <= 12) return episodes;
+    if (showAllEpisodes || episodes.length <= 6) return episodes;
     const idx = episodes.findIndex((e) => e.episodeNumber === item.progress?.episodeNumber);
-    const start = Math.max(0, (idx < 0 ? 0 : idx) - 2);
-    const end = Math.min(episodes.length, start + 10);
+    const start = Math.max(0, (idx < 0 ? 0 : idx) - 1);
+    const end = Math.min(episodes.length, start + 5);
     return episodes.slice(start, Math.max(end, start + 1));
   })();
 
@@ -310,94 +310,116 @@ export function DetailPanel({
         <button className="panel-close" onClick={onClose} aria-label="Close details">
           <CloseIcon />
         </button>
-        <div
-          className="backdrop"
-          style={
-            metadata.backdropUrl || metadata.posterUrl
-              ? { backgroundImage: `url(${metadata.backdropUrl ?? metadata.posterUrl})` }
-              : { background: 'linear-gradient(135deg, var(--bg-3), var(--bg-1))' }
-          }
-        >
-          <div className="panel-hero">
-            {metadata.posterUrl ? (
-              <div
-                className="panel-poster"
-                style={{ backgroundImage: `url(${metadata.posterUrl})` }}
-                aria-hidden
-              />
-            ) : null}
-            <div className="panel-hero-copy">
-              <h2>{metadata.title}</h2>
-              {showOriginal && <div className="panel-original">{showOriginal}</div>}
-              <div className="card-meta panel-hero-meta">
-                {dateLabel && <span>{dateLabel}</span>}
-                <span>·</span>
-                <span style={{ textTransform: 'capitalize' }}>{item.mediaType}</span>
-                {metadata.releaseState === 'upcoming' && (
-                  <span className="badge upcoming">Upcoming</span>
-                )}
-              </div>
-              {metadata.genres.length > 0 && (
-                <div className="genres">
-                  {metadata.genres.map((g) => (
-                    <span className="chip" key={g}>
-                      {g}
-                    </span>
-                  ))}
+        <div className="panel-cinema">
+          <div
+            className="backdrop"
+            style={
+              metadata.backdropUrl || metadata.posterUrl
+                ? { backgroundImage: `url(${metadata.backdropUrl ?? metadata.posterUrl})` }
+                : { background: 'linear-gradient(135deg, var(--bg-3), var(--bg-1))' }
+            }
+          >
+            <div className="panel-cinema-copy">
+              {metadata.posterUrl ? (
+                <div
+                  className="panel-poster"
+                  style={{ backgroundImage: `url(${metadata.posterUrl})` }}
+                  aria-hidden
+                />
+              ) : null}
+              <div className="panel-hero-copy">
+                <h2>{metadata.title}</h2>
+                {showOriginal && <div className="panel-original">{showOriginal}</div>}
+                <div className="card-meta panel-hero-meta">
+                  {dateLabel && <span>{dateLabel}</span>}
+                  <span>·</span>
+                  <span style={{ textTransform: 'capitalize' }}>{item.mediaType}</span>
+                  {metadata.releaseState === 'upcoming' && (
+                    <span className="badge upcoming">Upcoming</span>
+                  )}
                 </div>
-              )}
-              <div className="panel-actions panel-hero-actions">
-                <button
-                  type="button"
-                  className={`btn sm ${isQueued(item) ? 'primary' : ''}`}
-                  aria-pressed={isQueued(item)}
-                  onClick={() => onChange(toggleQueue(item, allItems))}
-                >
-                  {isQueued(item)
-                    ? `In Up next${queueRank(item, allItems) ? ` · #${queueRank(item, allItems)}` : ''}`
-                    : 'Add to Up next'}
-                </button>
-                {isQueued(item) ? (
-                  <>
-                    <button
-                      type="button"
-                      className="btn sm"
-                      onClick={() =>
-                        moveInQueue(item, allItems, 'up').forEach((p) =>
-                          persist(p.localId, p.changes),
-                        )
-                      }
-                    >
-                      Move up
-                    </button>
-                    <button
-                      type="button"
-                      className="btn sm"
-                      onClick={() =>
-                        moveInQueue(item, allItems, 'down').forEach((p) =>
-                          persist(p.localId, p.changes),
-                        )
-                      }
-                    >
-                      Move down
-                    </button>
-                  </>
+                {metadata.genres.length > 0 && (
+                  <div className="genres">
+                    {metadata.genres.slice(0, 3).map((g) => (
+                      <span className="chip" key={g}>
+                        {g}
+                      </span>
+                    ))}
+                  </div>
+                )}
+                {metadata.overview ? (
+                  <ExpandableText
+                    className="overview"
+                    text={metadata.overview}
+                    collapsedChars={140}
+                  />
                 ) : null}
-                <button
-                  type="button"
-                  className={`btn sm ${item.favorite ? 'primary' : ''}`}
-                  aria-pressed={item.favorite}
-                  onClick={() => onChange({ favorite: !item.favorite })}
-                >
-                  {item.favorite ? 'Favorited' : 'Favorite'}
-                </button>
+                {metadata.watchProviders && metadata.watchProviders.length > 0 && (
+                  <div className="watch-providers" aria-label="Where to watch">
+                    {metadata.watchProviders.slice(0, 3).map((name) => (
+                      <Link
+                        className="chip clickable"
+                        key={name}
+                        to={`${libraryPathFor(item.mediaType)}?watch=${encodeURIComponent(name)}`}
+                      >
+                        {name}
+                      </Link>
+                    ))}
+                  </div>
+                )}
+                <div className="panel-actions panel-hero-actions">
+                  <button
+                    type="button"
+                    className={`btn sm ${isQueued(item) ? 'primary' : ''}`}
+                    aria-pressed={isQueued(item)}
+                    onClick={() => onChange(toggleQueue(item, allItems))}
+                  >
+                    {isQueued(item)
+                      ? `Up next${queueRank(item, allItems) ? ` · #${queueRank(item, allItems)}` : ''}`
+                      : 'Up next'}
+                  </button>
+                  {isQueued(item) ? (
+                    <>
+                      <button
+                        type="button"
+                        className="btn sm"
+                        onClick={() =>
+                          moveInQueue(item, allItems, 'up').forEach((p) =>
+                            persist(p.localId, p.changes),
+                          )
+                        }
+                      >
+                        Up
+                      </button>
+                      <button
+                        type="button"
+                        className="btn sm"
+                        onClick={() =>
+                          moveInQueue(item, allItems, 'down').forEach((p) =>
+                            persist(p.localId, p.changes),
+                          )
+                        }
+                      >
+                        Down
+                      </button>
+                    </>
+                  ) : null}
+                  <button
+                    type="button"
+                    className={`btn sm ${item.favorite ? 'primary' : ''}`}
+                    aria-pressed={item.favorite}
+                    onClick={() => onChange({ favorite: !item.favorite })}
+                  >
+                    {item.favorite ? '★' : '☆'} Favorite
+                  </button>
+                </div>
               </div>
             </div>
           </div>
         </div>
-        <div className="panel-body">
+        <div className="panel-track">
           {tvStatus.waiting && (
-            <div className="notice warn" style={{ marginTop: 0, marginBottom: 14 }}>
+            <div className="notice warn" style={{ margin: 0 }}>
               {tvStatus.label}
             </div>
           )}
@@ -536,9 +558,9 @@ export function DetailPanel({
           )}
 
           {isTmdbTv && (
-            <div className="section" style={{ marginTop: 12, marginBottom: 4 }}>
-              <div className="section-head">
-                <h2 style={{ fontSize: 16 }}>Episodes</h2>
+            <div className="section" style={{ margin: 0 }}>
+              <div className="section-head" style={{ marginBottom: 8 }}>
+                <h2 style={{ fontSize: 14 }}>Episodes</h2>
                 <div className="episode-tools">
                   <select
                     value={episodeSeason}
@@ -552,27 +574,19 @@ export function DetailPanel({
                       </option>
                     ))}
                   </select>
-                  {episodes && episodes.length > 12 ? (
+                  {episodes && episodes.length > 6 ? (
                     <button
                       type="button"
                       className="btn ghost sm"
                       onClick={() => setShowAllEpisodes((v) => !v)}
                     >
-                      {showAllEpisodes ? 'Show nearby' : `Show all ${episodes.length}`}
+                      {showAllEpisodes ? 'Nearby' : `All ${episodes.length}`}
                     </button>
                   ) : null}
                 </div>
               </div>
-              {(item.progress?.seasonNumber !== undefined ||
-                item.progress?.episodeNumber !== undefined) && (
-                <div className="notice" style={{ marginBottom: 12 }}>
-                  Now on S{item.progress?.seasonNumber ?? '?'} · E
-                  {item.progress?.episodeNumber ?? '?'}
-                  {item.progress?.episodeTitle ? ` — “${item.progress.episodeTitle}”` : ''}
-                </div>
-              )}
               {episodesLoading ? (
-                <div className="skeleton" style={{ height: 140 }} />
+                <div className="skeleton" style={{ height: 72 }} />
               ) : episodes && episodes.length > 0 ? (
                 <div className="episode-list">
                   {visibleEpisodes.map((ep) => {
@@ -595,51 +609,13 @@ export function DetailPanel({
                   })}
                 </div>
               ) : (
-                <div className="notice">No episode data available for this season.</div>
+                <div className="notice">No episode data for this season.</div>
               )}
-              {episodes &&
-              episodes.length > 12 &&
-              !showAllEpisodes &&
-              (item.progress?.episodeNumber ?? 1) > 3 ? (
-                <button
-                  type="button"
-                  className="link-btn"
-                  style={{ marginTop: 8 }}
-                  onClick={() => setShowAllEpisodes(true)}
-                >
-                  Earlier episodes hidden — show all {episodes.length}
-                </button>
-              ) : null}
-            </div>
-          )}
-
-          {metadata.overview && <ExpandableText className="overview" text={metadata.overview} />}
-
-          {metadata.watchProviders && metadata.watchProviders.length > 0 && (
-            <div className="watch-providers" aria-label="Where to watch">
-              <span className="watch-label">Where to watch</span>
-              {metadata.watchProviders.map((name) => (
-                <Link
-                  className="chip clickable"
-                  key={name}
-                  to={`${libraryPathFor(item.mediaType)}?watch=${encodeURIComponent(name)}`}
-                >
-                  {name}
-                </Link>
-              ))}
             </div>
           )}
 
           {item.mediaType === 'game' && item.game && (
             <>
-              <p className="hint" style={{ marginTop: 4, marginBottom: 10 }}>
-                Split games you already own from games you still want to buy. Play mode is inferred
-                from RAWG tags when possible
-                {item.metadata.suggestedPlayMode && item.metadata.suggestedPlayMode !== 'unknown'
-                  ? ` (catalog guess: ${PLAY_MODE_LABELS[item.metadata.suggestedPlayMode]})`
-                  : ''}
-                .
-              </p>
               <div className="detail-grid">
                 <div className="field" style={{ margin: 0 }}>
                   <label htmlFor="ownership">Ownership</label>
@@ -899,67 +875,61 @@ export function DetailPanel({
             </div>
           </div>
 
-          <div className="field">
-            <label htmlFor="notes">Notes</label>
-            <textarea
-              id="notes"
-              value={item.notes ?? ''}
-              onChange={(e) => onChange({ notes: e.target.value })}
-            />
-          </div>
-
-          <div className="divider" />
-          <div className="detail-grid">
-            <div className="kv">
-              <div className="k">Added</div>
-              <div className="v">{formatRelative(item.addedAt)}</div>
-            </div>
-            <div className="kv">
-              <div className="k">Last updated</div>
-              <div className="v">{formatRelative(item.lastActivityAt)}</div>
-            </div>
-            <div className="kv">
-              <div className="k">Source</div>
-              <div className="v" style={{ textTransform: 'uppercase' }}>
-                {item.provider}
+          <details className="panel-more">
+            <summary>Notes & more</summary>
+            <div className="panel-more-body">
+              <div className="field" style={{ margin: 0 }}>
+                <label htmlFor="notes">Notes</label>
+                <textarea
+                  id="notes"
+                  value={item.notes ?? ''}
+                  onChange={(e) => onChange({ notes: e.target.value })}
+                />
+              </div>
+              <div className="detail-grid">
+                <div className="kv">
+                  <div className="k">Added</div>
+                  <div className="v">{formatRelative(item.addedAt)}</div>
+                </div>
+                <div className="kv">
+                  <div className="k">Updated</div>
+                  <div className="v">{formatRelative(item.lastActivityAt)}</div>
+                </div>
+                <div className="kv">
+                  <div className="k">Source</div>
+                  <div className="v" style={{ textTransform: 'uppercase' }}>
+                    {item.provider}
+                  </div>
+                </div>
+                <div className="kv">
+                  <div className="k">Refreshed</div>
+                  <div className="v">{formatDate(item.lastProviderRefreshAt)}</div>
+                </div>
+              </div>
+              {refreshError && <div className="notice error">{refreshError}</div>}
+              <div className="panel-actions" style={{ marginTop: 0 }}>
+                {onRefresh && item.provider !== 'manual' && (
+                  <button className="btn sm" onClick={onRefresh} disabled={refreshing}>
+                    {refreshing ? 'Refreshing…' : 'Refresh'}
+                  </button>
+                )}
+                {!confirmRemove ? (
+                  <button className="btn sm danger" onClick={() => setConfirmRemove(true)}>
+                    Remove
+                  </button>
+                ) : (
+                  <>
+                    <button className="btn sm danger" onClick={onRemove}>
+                      Confirm
+                    </button>
+                    <button className="btn sm ghost" onClick={() => setConfirmRemove(false)}>
+                      Cancel
+                    </button>
+                  </>
+                )}
               </div>
             </div>
-            <div className="kv">
-              <div className="k">Metadata refreshed</div>
-              <div className="v">{formatDate(item.lastProviderRefreshAt)}</div>
-            </div>
-          </div>
-
-          {refreshError && (
-            <div className="notice error" style={{ marginTop: 16 }}>
-              {refreshError}
-            </div>
-          )}
-
-          <div className="panel-actions">
-            {onRefresh && item.provider !== 'manual' && (
-              <button className="btn" onClick={onRefresh} disabled={refreshing}>
-                {refreshing ? 'Refreshing…' : '↻ Refresh metadata'}
-              </button>
-            )}
-            {!confirmRemove ? (
-              <button className="btn danger" onClick={() => setConfirmRemove(true)}>
-                Remove
-              </button>
-            ) : (
-              <>
-                <span style={{ alignSelf: 'center', color: 'var(--text-2)', fontSize: 13 }}>
-                  Remove permanently?
-                </span>
-                <button className="btn danger" onClick={onRemove}>
-                  Confirm remove
-                </button>
-                <button className="btn ghost" onClick={() => setConfirmRemove(false)}>
-                  Cancel
-                </button>
-              </>
-            )}
-          </div>
+          </details>
         </div>
       </div>
     </div>

@@ -1,152 +1,116 @@
-# BackLogd
-
-A polished, **local-first** personal tracker for your **TV shows, movies, and games** — so you always know what you're watching, playing, waiting for, and what to continue next.
-
-BackLogd is a static Progressive Web App (PWA). Your entire library lives in your browser (IndexedDB); there is no server, no account, and no hosting bill. Clone it, add your own free API keys, and you have an independent copy of the app.
-
-**Status: MVP complete** (spec Phases 1–5), including IGDB time-to-beat, statistics, Surprise me, and a command palette.
-
-## Screenshots
-
-<p>
-  <img src="docs/screenshots/detail.webp" alt="Hades detail panel with a collapsed overview and See more" width="420" />
-  <img src="docs/screenshots/command-palette.webp" alt="Command palette jumping to a library title" width="420" />
+<p align="center">
+  <img src="docs/hero.svg" alt="BackLogd — Watch. Play. Track." width="720" />
 </p>
-<p>
-  <img src="docs/screenshots/search-add.webp" alt="TMDB search results with truncated overviews" width="420" />
-  <img src="docs/screenshots/library-games.webp" alt="Games library with Favorites filter" width="420" />
+
+<p align="center">
+  <img alt="Local-first" src="https://img.shields.io/badge/data-local--first-5eead4?style=for-the-badge&labelColor=0a0a0d" />
+  <img alt="PWA" src="https://img.shields.io/badge/install-PWA-67e8f9?style=for-the-badge&labelColor=0a0a0d" />
+  <img alt="No accounts" src="https://img.shields.io/badge/accounts-none-f5d56e?style=for-the-badge&labelColor=0a0a0d" />
+  <img alt="License" src="https://img.shields.io/badge/license-MIT-8f8c84?style=for-the-badge&labelColor=0a0a0d" />
 </p>
+
+<h1 align="center">BackLogd</h1>
+
+<p align="center">
+  <strong>A cinematic, local-first tracker for TV, movies, and games.</strong><br />
+  Know what you are watching, playing, waiting for — and what to put on next.
+</p>
+
+<p align="center">
+  <a href="https://yssfdevops.github.io/BackLogd/"><b>Live app</b></a>
+  ·
+  <a href="#use-it">Install</a>
+  ·
+  <a href="#features">Features</a>
+  ·
+  <a href="./docs/ARCHITECTURE.md">Architecture</a>
+</p>
+
+---
+
+BackLogd is a static Progressive Web App. Your library lives in **your browser** (IndexedDB). There is no server account, no cloud lock-in, and no hosting bill for your data. Clone it, add free API keys, and you have an independent copy.
+
+|         |                                                                                   |
+| ------- | --------------------------------------------------------------------------------- |
+| Privacy | Nothing leaves the device unless you export a backup or call TMDB / RAWG yourself |
+| Feel    | Dark cinema UI — wide title cards, poster rails, teal HUD accents                 |
+| Offline | Installable PWA; the library keeps working without a network                      |
 
 ## Features
 
-- **Three modes + dashboard** — TV Shows, Movies, Games, plus Home with counts, **Continue watching/playing** first, then ranked **Up next**, Favorites, waiting-for-next, and a single **Recent** rail. Empty rails stay hidden. Dated releases live on **Upcoming**. Movies show the **release day**, not just the year. What’s new stays until you mark it read.
-- **Search & add** — TMDB (TV/movies, including anime) and RAWG (games), or a **custom entry with no API key**. Overviews truncate; original titles are shown. Movie/TV details include **Where to watch** (TMDB providers, region in Settings).
-- **Progress tracking** — TV season/episode numbers stay inside the real season length. Movies: % watched. Games: **Owned vs Want to buy**. Status and play-state dropdowns are the source of truth; completed titles get **Log rewatch** (diary stamp) and **Start over** / **New playthrough** (reset progress).
-- **Diary & collections** — `/activity` is a Letterboxd-style log of added/started/finished/rewatched. `/collections` shows tags as **#shelves** (click to open) and streaming services as a separate list.
-- **Library tools** — search, status/release/favorites/Up next/**genre/tag/streaming** filters, **grid or list view**, sort by queue rank, command palette (`⌘/Ctrl+K`).
-- **Stats & Surprise me** — completions, ratings histogram, a labeled finish calendar (linked to Diary), hours invested vs backlog hours left, rewatches, and a random **released** backlog pick that prefers Up next.
-- **Game length** — IGDB fast/normal/100% estimates via a local proxy, plus a manual expected-hours override that refresh never overwrites. Games and movies can be **filtered and sorted by estimated length** (`Under 10 hours`, `10–25`, `25–50`, `50+`).
-- **Freshness** — TTL metadata refresh, local “What’s new” events, Upcoming dates grouped into **This week** vs **Later**.
-- **Local-first** — IndexedDB via Dexie, JSON export/import (merge or replace), installable PWA, usable offline.
-- **Accessible dark UI** — SVG nav (including a proper home mark), off-canvas mobile sidebar, keyboard-navigable, focus-trapped dialogs, reduced-motion aware.
+- **Home that feels like a catalog** — Continue watching / playing first, then ranked **Up next**, favorites, waiting-for-next, and Recent. Empty rails stay hidden.
+- **Search & add** — TMDB (TV, movies, anime) and RAWG (games), or a **manual entry with no key**. Movie/TV details include **Where to watch**.
+- **Progress that stays honest** — TV season/episode caps, movie percent watched, games split **Owned vs Want to buy**. Status dropdowns are the source of truth.
+- **Diary & collections** — a Letterboxd-style log plus **#tag shelves** and streaming lists.
+- **Stats & Surprise me** — finish calendar, hours invested, ratings, and a random **released** backlog pick that prefers Up next.
+- **What's new** — refresh events appear on Home. **Got it** deletes them. Storage is capped at the newest 24.
+- **Local-first** — Dexie/IndexedDB, JSON export/import, installable PWA.
 
-## Use it on your computer
+## Use it
 
-You do **not** need a developer terminal open all day, and you do **not** need IGDB.
+### Website + Install as app
 
-### Recommended: website + Install as app (no local server)
+1. Enable **Settings → Pages → Source = GitHub Actions** on this repo (once).
+2. Open **https://yssfdevops.github.io/BackLogd/**.
+3. In Chrome, **Install BackLogd** from the address bar.
 
-After this pull request is merged into `main`:
+Paste TMDB / RAWG keys once in **Settings**. Time-to-beat is optional (see IGDB below).
 
-1. On GitHub: **Settings → Pages → Source = GitHub Actions**.
-2. Wait for the **Deploy GitHub Pages** workflow (or run it from the Actions tab).
-3. Open **https://yssfdevops.github.io/BackLogd/**.
-4. In Chrome: install icon in the address bar → **Install BackLogd**. You get a desktop/app icon. Close the extra browser window. **No Node process, no terminal.**
+### One-click on this PC
 
-Paste TMDB/RAWG keys once in **Settings** (stored in this browser). Search, add, track, backup — all of that works. Your library stays on this PC.
+Install [Node.js 20+](https://nodejs.org/), clone, then:
 
-Time-to-beat numbers will be missing on the hosted site (see IGDB below). Type **My expected hours** on a game if you want length filters.
-
-### Alternative: one-click on this PC (includes optional IGDB)
-
-Install [Node.js 20+](https://nodejs.org/) once, clone the repo, then:
-
-- **Windows:** double-click `Start BackLogd.bat`
+- **Windows:** `Start BackLogd.bat`
 - **Mac/Linux:** `chmod +x start-backlogd.sh && ./start-backlogd.sh`
-- or `npm ci` once, then anytime: `npm start`
+- or `npm ci` once, then `npm start`
 
-That builds the app (first time), opens **http://localhost:4173**, and is a small production server — not `npm run dev`. **Leave that window open while you use BackLogd; close it to quit.** Chrome can still **Install BackLogd** from that local URL.
+That serves **http://localhost:4173**. Leave the window open while you use the app.
 
-### Why a server exists at all
+### Why a tiny server exists
 
-Browsers will not run this as a raw folder of files (security). Something has to serve it: GitHub Pages (recommended) or the tiny local `npm start` process. Your **data** is not on that server; it lives in the browser (IndexedDB).
+Browsers will not run a raw folder of files. GitHub Pages or `npm start` only _serves_ the app. Your **library is not on that server**.
 
-### Why IGDB is optional / why you paste Twitch keys yourself
+### IGDB (optional)
 
-TMDB and RAWG are designed for browser apps, so those keys go in Settings.
+TMDB and RAWG keys belong in Settings. IGDB needs a Twitch **Client Secret**, so it never ships in the public site.
 
-IGDB (Twitch) **requires a Client Secret**. Putting that secret in a public website or GitHub repo would let anyone steal it. BackLogd therefore never ships a shared IGDB key.
-
-- **Easiest:** skip IGDB. Use **My expected hours**.
-- **Local with IGDB:** copy `.env.example` to `.env`, fill `TWITCH_CLIENT_ID` / `TWITCH_CLIENT_SECRET` (from a free [Twitch app](https://dev.twitch.tv/console/apps)), then `npm start`. The secret stays in Node, not in the browser.
-- **Hosted with IGDB:** you’d need your own tiny serverless proxy. Not required for daily use.
+- Skip it and type **My expected hours**.
+- Local: copy `.env.example` → `.env`, add `TWITCH_CLIENT_ID` / `TWITCH_CLIENT_SECRET`, then `npm start`.
 
 ## Tech stack
 
-| Concern        | Choice                                                      |
-| -------------- | ----------------------------------------------------------- |
-| Language       | TypeScript (strict)                                         |
-| UI             | React 19 + React Router                                     |
-| Build tool     | Vite 6                                                      |
-| Offline / PWA  | `vite-plugin-pwa` (Workbox)                                 |
-| Local database | IndexedDB via Dexie (+ `dexie-react-hooks`)                 |
-| Metadata       | TMDB (movies/TV), RAWG (games), IGDB (game length)          |
-| Tests          | Vitest + Testing Library (unit/component), Playwright (e2e) |
-| Quality        | ESLint (flat config) + Prettier                             |
-
-## Scripts
+| Concern       | Choice                               |
+| ------------- | ------------------------------------ |
+| Language      | TypeScript (strict)                  |
+| UI            | React 19 + React Router              |
+| Build         | Vite 6                               |
+| Offline / PWA | `vite-plugin-pwa` (Workbox)          |
+| Database      | IndexedDB via Dexie                  |
+| Metadata      | TMDB, RAWG, optional IGDB            |
+| Tests         | Vitest + Testing Library, Playwright |
+| Quality       | ESLint + Prettier                    |
 
 ```bash
-npm start              # production app + open browser (http://localhost:4173)
-npm run dev            # hot-reload development server (http://localhost:5173)
-npm run build          # type-check + production build (outputs to dist/)
-npm run preview        # preview the production build (no auto-open)
-npm run lint           # ESLint
-npm run typecheck      # tsc --noEmit
-npm run format         # Prettier (write)
-npm run test           # unit + component tests (Vitest)
-npm run test:e2e       # end-to-end tests (Playwright)
-npm run test:e2e:install  # install the Playwright browser (first run only)
+npm start                 # production app + open http://localhost:4173
+npm run dev               # hot-reload at http://localhost:5173
+npm run build             # type-check + production build
+npm run test              # Vitest
+npm run test:e2e          # Playwright
 ```
 
 ## Architecture
 
-```
-src/
-  domain/        # Framework-agnostic types + builders + stats/picker/progress
-  db/            # Dexie database (versioned schema) + repository abstraction
-  providers/     # TMDB / RAWG / game-length adapters behind clean interfaces
-  services/      # TTL metadata refresh + update events
-  context/       # SettingsProvider (keys, provider registry)
-  hooks/         # Reactive library queries, refresh, online status
-  components/    # Layout, MediaCard, DetailPanel, CommandPalette, ExpandableText
-  pages/         # Dashboard, Library, Add, Upcoming, Stats, Surprise, Settings
-  utils/         # id, time, JSON backup/import, command palette, text
-  styles/        # Design tokens + global styles
-```
+Provider metadata and your progress are stored separately, so a refresh cannot overwrite ratings, notes, or hours. The UI talks to `LibraryRepository` and provider interfaces — not raw API payloads.
 
-Key design principles:
+See [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md) for the layer-by-layer tour.
 
-- **Provider-owned vs. user-owned data are separated** in the domain model, so a metadata refresh can never clobber your progress, notes, ratings, or manual overrides (`mergeProviderMetadata`).
-- **The UI depends on abstractions**, not on raw API responses: storage goes through `LibraryRepository`, and external metadata goes through the `MetadataProvider` / `GameLengthProvider` interfaces, so engines/providers can be swapped later.
-- **The database schema is explicitly versioned** in `src/db/database.ts` to support forward migrations.
+## Backup
 
-For a full layer-by-layer tour, see [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md).
-
-## Deployment
-
-`npm run build` produces a fully static site in `dist/` that can be hosted for free on GitHub Pages, Cloudflare Pages, Netlify, Vercel, or any static host. This repo deploys to GitHub Pages from `main` (enable **Settings → Pages → GitHub Actions**). No database is required. IGDB time-to-beat is not available on a static host unless you add your own proxy; local `npm start` includes the built-in proxy.
-
-## Backup & data safety
-
-Use **Settings → Backup & data** to export your whole library as a JSON file and to import it again in **merge** or **replace** mode (imports are validated first). Because there is no cloud account, exporting is your backup. Secret API keys are intentionally excluded from exports.
-
-## Roadmap (optional, post-MVP)
-
-The spec’s “future ideas” that are **not** built yet:
-
-- Month/week release calendar
-- Personal activity history
-- Custom collections/lists
-- Library-based recommendations
-- Importers from other services
-- Browser notifications
-- Encrypted file backups / multiple local profiles
-- Theme customization
+**Settings → Backup & data** exports a JSON file (merge or replace on import). API keys are excluded on purpose. Exporting is your backup.
 
 ## Attribution
 
-This product uses the **TMDB** API but is not endorsed or certified by TMDB. Game metadata is provided by **RAWG**. Game completion-time estimates, when configured, are powered by **IGDB**. All trademarks belong to their respective owners. Attribution is also shown in the in-app **Settings → About & credits** screen.
+This product uses the **TMDB** API but is not endorsed or certified by TMDB. Game metadata is from **RAWG**. Completion-time estimates, when configured, are from **IGDB**. Trademarks belong to their owners.
 
 ## License
 
