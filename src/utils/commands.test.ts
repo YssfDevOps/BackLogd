@@ -10,7 +10,12 @@ import { buildLibraryItem } from '../domain/media';
 const commands: PaletteCommand[] = [
   { id: 'home', label: 'Go to Home', hint: 'dashboard', to: '/' },
   { id: 'movies', label: 'Go to Movies', to: '/movies' },
-  { id: 'surprise', label: 'Surprise me', hint: 'random backlog pick', to: '/surprise' },
+  {
+    id: 'waiting',
+    label: 'Go to Waiting',
+    hint: 'TV shows waiting on a season',
+    to: '/tv?shelf=waiting',
+  },
 ];
 
 describe('filterCommands', () => {
@@ -25,8 +30,8 @@ describe('filterCommands', () => {
   });
 
   it('matches on hint text', () => {
-    const out = filterCommands(commands, 'random');
-    expect(out.map((c) => c.id)).toEqual(['surprise']);
+    const out = filterCommands(commands, 'season');
+    expect(out.map((c) => c.id)).toEqual(['waiting']);
   });
 
   it('returns nothing when there is no match', () => {

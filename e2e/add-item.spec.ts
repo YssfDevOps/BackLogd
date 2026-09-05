@@ -24,18 +24,22 @@ test.describe('BackLogd core flow', () => {
     await page.getByRole('link', { name: 'Movies' }).click();
     await expect(page.getByText('Blade Runner 2049')).toBeVisible();
 
-    // Open detail and edit personal status.
+    // Open detail and edit personal status + rating.
     await page.getByRole('button', { name: /Open Blade Runner 2049/i }).click();
     await expect(page.getByRole('dialog')).toBeVisible();
-    await page.getByLabel('Status', { exact: true }).selectOption('completed');
-    await page.getByLabel('Rating (0–10)').fill('9');
+    await page.getByRole('button', { name: 'Status' }).click();
+    await page.getByRole('option', { name: 'Completed' }).click();
+    await page.getByRole('tab', { name: 'Details' }).click();
+    await page.getByLabel('Rating').fill('9');
     await page.getByRole('button', { name: 'Close details' }).click();
 
     // Reload again and confirm the edit persisted.
     await page.reload();
     await page.getByRole('link', { name: 'Movies' }).click();
     await page.getByRole('button', { name: /Open Blade Runner 2049/i }).click();
-    await expect(page.getByLabel('Rating (0–10)')).toHaveValue('9');
-    await expect(page.getByLabel('Status', { exact: true })).toHaveValue('completed');
+    await page.getByRole('tab', { name: 'Details' }).click();
+    await expect(page.getByLabel('Rating')).toHaveValue('9');
+    await page.getByRole('tab', { name: 'Progress' }).click();
+    await expect(page.getByRole('button', { name: 'Status' })).toContainText('Completed');
   });
 });

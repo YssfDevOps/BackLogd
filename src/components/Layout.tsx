@@ -9,12 +9,10 @@ import {
   CalendarIcon,
   ChartIcon,
   CloseIcon,
-  DiceIcon,
   FilmIcon,
   GameIcon,
   GearIcon,
   HomeIcon,
-  JournalIcon,
   MenuIcon,
   PlusIcon,
   TagIcon,
@@ -35,14 +33,12 @@ const PRIMARY: NavItem[] = [
   { to: '/movies', label: 'Movies', Icon: FilmIcon },
   { to: '/games', label: 'Games', Icon: GameIcon },
   { to: '/upcoming', label: 'Upcoming', Icon: CalendarIcon },
-  { to: '/activity', label: 'Diary', Icon: JournalIcon },
 ];
 
 const SECONDARY: NavItem[] = [
   { to: '/add', label: 'Search / Add', Icon: PlusIcon },
   { to: '/collections', label: 'Shelves', Icon: TagIcon },
   { to: '/stats', label: 'Statistics', Icon: ChartIcon },
-  { to: '/surprise', label: 'Surprise me', Icon: DiceIcon },
   { to: '/settings', label: 'Settings', Icon: GearIcon },
 ];
 
@@ -130,7 +126,7 @@ export function Layout() {
           </div>
         </div>
         <Links items={primary} onNavigate={() => setNavOpen(false)} />
-        <div className="nav-section">Library</div>
+        <div className="nav-section">More</div>
         <Links items={SECONDARY} onNavigate={() => setNavOpen(false)} />
         <div className="sidebar-footer">
           <div className="theme-toggle" role="group" aria-label="Color theme">
