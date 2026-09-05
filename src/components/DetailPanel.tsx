@@ -141,8 +141,10 @@ export function DetailPanel({
       }
     };
 
+    document.body.classList.add('modal-open');
     window.addEventListener('keydown', onKey);
     return () => {
+      document.body.classList.remove('modal-open');
       window.removeEventListener('keydown', onKey);
       previouslyFocused?.focus?.();
     };
@@ -315,81 +317,90 @@ export function DetailPanel({
               ? { backgroundImage: `url(${metadata.backdropUrl ?? metadata.posterUrl})` }
               : { background: 'linear-gradient(135deg, var(--bg-3), var(--bg-1))' }
           }
-        />
-        <div className="panel-body">
-          <h2>{metadata.title}</h2>
-          {showOriginal && (
-            <div style={{ color: 'var(--text-2)', fontSize: 14, marginTop: 2 }}>{showOriginal}</div>
-          )}
-          <div className="card-meta" style={{ marginTop: 8 }}>
-            {dateLabel && <span>{dateLabel}</span>}
-            <span>·</span>
-            <span style={{ textTransform: 'capitalize' }}>{item.mediaType}</span>
-            {metadata.releaseState === 'upcoming' && (
-              <span className="badge upcoming">Upcoming</span>
-            )}
+        >
+          <div className="panel-hero">
+            {metadata.posterUrl ? (
+              <div
+                className="panel-poster"
+                style={{ backgroundImage: `url(${metadata.posterUrl})` }}
+                aria-hidden
+              />
+            ) : null}
+            <div className="panel-hero-copy">
+              <h2>{metadata.title}</h2>
+              {showOriginal && <div className="panel-original">{showOriginal}</div>}
+              <div className="card-meta panel-hero-meta">
+                {dateLabel && <span>{dateLabel}</span>}
+                <span>·</span>
+                <span style={{ textTransform: 'capitalize' }}>{item.mediaType}</span>
+                {metadata.releaseState === 'upcoming' && (
+                  <span className="badge upcoming">Upcoming</span>
+                )}
+              </div>
+              {metadata.genres.length > 0 && (
+                <div className="genres">
+                  {metadata.genres.map((g) => (
+                    <span className="chip" key={g}>
+                      {g}
+                    </span>
+                  ))}
+                </div>
+              )}
+              <div className="panel-actions panel-hero-actions">
+                <button
+                  type="button"
+                  className={`btn sm ${isQueued(item) ? 'primary' : ''}`}
+                  aria-pressed={isQueued(item)}
+                  onClick={() => onChange(toggleQueue(item, allItems))}
+                >
+                  {isQueued(item)
+                    ? `In Up next${queueRank(item, allItems) ? ` · #${queueRank(item, allItems)}` : ''}`
+                    : 'Add to Up next'}
+                </button>
+                {isQueued(item) ? (
+                  <>
+                    <button
+                      type="button"
+                      className="btn sm"
+                      onClick={() =>
+                        moveInQueue(item, allItems, 'up').forEach((p) =>
+                          persist(p.localId, p.changes),
+                        )
+                      }
+                    >
+                      Move up
+                    </button>
+                    <button
+                      type="button"
+                      className="btn sm"
+                      onClick={() =>
+                        moveInQueue(item, allItems, 'down').forEach((p) =>
+                          persist(p.localId, p.changes),
+                        )
+                      }
+                    >
+                      Move down
+                    </button>
+                  </>
+                ) : null}
+                <button
+                  type="button"
+                  className={`btn sm ${item.favorite ? 'primary' : ''}`}
+                  aria-pressed={item.favorite}
+                  onClick={() => onChange({ favorite: !item.favorite })}
+                >
+                  {item.favorite ? 'Favorited' : 'Favorite'}
+                </button>
+              </div>
+            </div>
           </div>
-
+        </div>
+        <div className="panel-body">
           {tvStatus.waiting && (
-            <div className="notice warn" style={{ marginTop: 14, marginBottom: 0 }}>
+            <div className="notice warn" style={{ marginTop: 0, marginBottom: 14 }}>
               {tvStatus.label}
             </div>
           )}
-
-          {metadata.genres.length > 0 && (
-            <div className="genres">
-              {metadata.genres.map((g) => (
-                <span className="chip" key={g}>
-                  {g}
-                </span>
-              ))}
-            </div>
-          )}
-
-          <div className="panel-actions" style={{ marginTop: 12, marginBottom: 4 }}>
-            <button
-              type="button"
-              className={`btn sm ${isQueued(item) ? 'primary' : ''}`}
-              aria-pressed={isQueued(item)}
-              onClick={() => onChange(toggleQueue(item, allItems))}
-            >
-              {isQueued(item)
-                ? `In Up next${queueRank(item, allItems) ? ` · #${queueRank(item, allItems)}` : ''}`
-                : 'Add to Up next'}
-            </button>
-            {isQueued(item) ? (
-              <>
-                <button
-                  type="button"
-                  className="btn sm"
-                  onClick={() =>
-                    moveInQueue(item, allItems, 'up').forEach((p) => persist(p.localId, p.changes))
-                  }
-                >
-                  Move up
-                </button>
-                <button
-                  type="button"
-                  className="btn sm"
-                  onClick={() =>
-                    moveInQueue(item, allItems, 'down').forEach((p) =>
-                      persist(p.localId, p.changes),
-                    )
-                  }
-                >
-                  Move down
-                </button>
-              </>
-            ) : null}
-            <button
-              type="button"
-              className={`btn sm ${item.favorite ? 'primary' : ''}`}
-              aria-pressed={item.favorite}
-              onClick={() => onChange({ favorite: !item.favorite })}
-            >
-              {item.favorite ? 'Favorited' : 'Favorite'}
-            </button>
-          </div>
 
           {item.mediaType !== 'game' && (
             <div className="field">
