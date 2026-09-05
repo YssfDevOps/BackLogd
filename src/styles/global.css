@@ -941,7 +941,7 @@ textarea {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  max-height: 210px;
+  max-height: 128px;
   overflow: auto;
 }
 .panel h2 {
