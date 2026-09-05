@@ -16,8 +16,8 @@ export function LogoMark({ size = 36, className }: Props) {
     >
       <defs>
         <linearGradient id="bl-mark" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stop-color="#38bdf8" />
-          <stop offset="1" stop-color="#2563eb" />
+          <stop offset="0" stopColor="#38bdf8" />
+          <stop offset="1" stopColor="#2563eb" />
         </linearGradient>
       </defs>
       <rect width="512" height="512" rx="120" fill="#0b1220" />

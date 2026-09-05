@@ -828,7 +828,7 @@ export function DetailPanel({
                   ))}
                 </div>
               ) : (
-                <span className="hint">e.g. comfort, 2026-goals, with-friends</span>
+                <span className="hint">Saved as you type — e.g. comfort, with-friends</span>
               )}
             </div>
           </div>
