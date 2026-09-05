@@ -14,7 +14,8 @@ BackLogd is a local-first Vite + React PWA. Library data lives in IndexedDB (`ba
 - Home leads with three **type tiles** (TV / Movies / Games). Continue watching / playing and Want to buy stay poster grids. **Waiting** is a compact two-column list; **View all** opens `/tv?shelf=waiting`. Continue watching **View all** opens `/tv?shelf=watching` (or `/movies?shelf=watching` if the shelf is only movies).
 - TV / Movies library shelves: All · Watching · Waiting (TV only). `?shelf=watching|waiting|owned|want` is consumed on load, then stripped from the URL.
 - Statistics uses the same type tiles, then paired **insight cards** (Progress|Time, Games|Ratings, months|calendar, genres full width). Do not dump a flat stat-grid of every number.
-- Logo is a sky-to-blue tile with a light “B” (`LogoMark` uses unique gradient ids). It must stay visible in both themes. Nav/section icons are stroke-only (`src/components/icons.tsx`).
+- Logo is a sky-to-blue tile with a light “B” (`LogoMark` uses unique gradient ids). It must stay visible in both themes. PWA/install PNGs in `public/icons/` are generated from that same mark (`node scripts/generate-icons.mjs`) — do not leave the old bookmark/play raster. Nav/section icons are stroke-only (`src/components/icons.tsx`).
+- Title-card close sits in the Progress/Details header row. Do not absolutely position it over the tabs.
 - Poster cards show title + two facts + status only. List view needs extra padding between the poster and the title/meta — do not hug the image.
 - Title details: cinema still on the left. The right rail has **Progress** and **Details** tabs. TV Progress uses a now-strip, season pills (browse only), and an episode **number grid** — not a clipped title list. Rating, tags, notes, position, and extras live on Details. Do not show Added/Updated.
 - Product spec lives at `docs/product-spec.md`. One-click launchers are `scripts/Start-BackLogd.bat` and `scripts/start-backlogd.sh`.
