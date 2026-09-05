@@ -2,8 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import type { GamePlayState, LibraryItem, PlayMode, TrackingState } from '../domain/types';
 import { Link } from 'react-router-dom';
 import { useSettings } from '../context/SettingsContext';
-import { ExpandableText } from './ExpandableText';
 import { CloseIcon } from './icons';
+import { ExpandableText } from './ExpandableText';
+import { Metric } from './Metric';
 import { Select } from './Select';
 import type { EpisodeInfo } from '../providers/types';
 import { TRACKING_LABELS, TRACKING_STATES } from '../domain/media';
@@ -35,13 +36,7 @@ import {
 import { deriveTvStatus } from '../domain/tvStatus';
 import { libraryPathFor } from '../domain/activity';
 import { canonicalizeWatchProvider } from '../domain/watchProviders';
-import {
-  formatDate,
-  formatHours,
-  formatPosition,
-  formatReleaseLabel,
-  parsePosition,
-} from '../utils/time';
+import { formatHours, formatPosition, formatReleaseLabel, parsePosition } from '../utils/time';
 import { formatRelative } from '../utils/relativeTime';
 
 interface Props {
@@ -111,8 +106,6 @@ export function DetailPanel({
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
 
-  // Focus management: focus into the dialog on open, trap Tab within it, close
-  // on Escape, and restore focus to the trigger on close. Runs once per open.
   useEffect(() => {
     const previouslyFocused = document.activeElement as HTMLElement | null;
     const panel = panelRef.current;
@@ -158,6 +151,9 @@ export function DetailPanel({
     metadata.originalTitle && metadata.originalTitle !== metadata.title
       ? metadata.originalTitle
       : undefined;
+  const providers = [
+    ...new Set((metadata.watchProviders ?? []).map(canonicalizeWatchProvider)),
+  ].slice(0, 3);
 
   const setProgress = (patch: Partial<NonNullable<LibraryItem['progress']>>) => {
     onChange({ progress: { ...item.progress, ...patch } });
@@ -223,7 +219,6 @@ export function DetailPanel({
     maxSeasonNumber(item) ?? metadata.totalSeasons ?? item.progress?.seasonNumber ?? 1,
   );
   const hasSpecials = (item.metadata.seasonEpisodeCounts ?? []).some((s) => s.season === 0);
-  const minSeason = hasSpecials ? 0 : 1;
   const seasonOptions = [
     ...(hasSpecials ? [0] : []),
     ...Array.from({ length: seasonCount }, (_, i) => i + 1),
@@ -275,10 +270,10 @@ export function DetailPanel({
 
   const visibleEpisodes = (() => {
     if (!episodes || episodes.length === 0) return [];
-    if (showAllEpisodes || episodes.length <= 6) return episodes;
+    if (showAllEpisodes || episodes.length <= 5) return episodes;
     const idx = episodes.findIndex((e) => e.episodeNumber === item.progress?.episodeNumber);
     const start = Math.max(0, (idx < 0 ? 0 : idx) - 1);
-    const end = Math.min(episodes.length, start + 5);
+    const end = Math.min(episodes.length, start + 4);
     return episodes.slice(start, Math.max(end, start + 1));
   })();
 
@@ -295,6 +290,10 @@ export function DetailPanel({
         .filter(Boolean)
         .join(' · ')
     : undefined;
+
+  const currentEpisodeTitle =
+    item.progress?.episodeTitle ??
+    episodeTitleFor(item.progress?.seasonNumber, item.progress?.episodeNumber);
 
   return (
     <div
@@ -327,111 +326,157 @@ export function DetailPanel({
               ) : null}
               <div className="panel-hero-copy">
                 <h2>{metadata.title}</h2>
-                {showOriginal && <div className="panel-original">{showOriginal}</div>}
+                {showOriginal ? <div className="panel-original">{showOriginal}</div> : null}
                 <div className="card-meta panel-hero-meta">
-                  {dateLabel && <span>{dateLabel}</span>}
-                  <span>·</span>
-                  <span style={{ textTransform: 'capitalize' }}>{item.mediaType}</span>
-                  {metadata.releaseState === 'upcoming' && (
+                  {dateLabel ? <span>{dateLabel}</span> : null}
+                  {metadata.genres[0] ? <span>{metadata.genres[0]}</span> : null}
+                  {metadata.releaseState === 'upcoming' ? (
                     <span className="badge upcoming">Upcoming</span>
-                  )}
+                  ) : null}
                 </div>
-                {metadata.genres.length > 0 && (
-                  <div className="genres">
-                    {metadata.genres.slice(0, 3).map((g) => (
-                      <span className="chip" key={g}>
-                        {g}
-                      </span>
+                {providers.length > 0 ? (
+                  <div className="watch-providers" aria-label="Where to watch">
+                    {providers.map((name) => (
+                      <Link
+                        className="chip clickable"
+                        key={name}
+                        to={`${libraryPathFor(item.mediaType)}?watch=${encodeURIComponent(name)}`}
+                      >
+                        {name}
+                      </Link>
                     ))}
                   </div>
-                )}
-                {metadata.overview ? (
-                  <ExpandableText
-                    className="overview"
-                    text={metadata.overview}
-                    collapsedChars={140}
-                  />
                 ) : null}
-                {metadata.watchProviders && metadata.watchProviders.length > 0 && (
-                  <div className="watch-providers" aria-label="Where to watch">
-                    {[...new Set(metadata.watchProviders.map(canonicalizeWatchProvider))]
-                      .slice(0, 3)
-                      .map((name) => (
-                        <Link
-                          className="chip clickable"
-                          key={name}
-                          to={`${libraryPathFor(item.mediaType)}?watch=${encodeURIComponent(name)}`}
-                        >
-                          {name}
-                        </Link>
-                      ))}
-                  </div>
-                )}
               </div>
             </div>
           </div>
         </div>
+
         <div className="panel-track">
-          {tvStatus.waiting && (
-            <div className="notice warn" style={{ margin: 0 }}>
-              {tvStatus.label}
-            </div>
-          )}
+          {tvStatus.waiting ? <div className="notice warn">{tvStatus.label}</div> : null}
 
-          {item.mediaType !== 'game' && (
-            <div className="field">
-              <Select
-                id="tracking"
-                label="Status"
-                value={item.trackingState}
-                onChange={(value) => onChange(setTrackingState(item, value as TrackingState))}
-                options={TRACKING_STATES.map((s) => ({ value: s, label: TRACKING_LABELS[s] }))}
-              />
-            </div>
-          )}
+          {item.mediaType !== 'game' ? (
+            <Select
+              id="tracking"
+              label="Status"
+              value={item.trackingState}
+              onChange={(value) => onChange(setTrackingState(item, value as TrackingState))}
+              options={TRACKING_STATES.map((s) => ({ value: s, label: TRACKING_LABELS[s] }))}
+            />
+          ) : null}
 
-          {(item.mediaType === 'tv' || item.mediaType === 'movie') && (
-            <div className="detail-grid">
-              {item.mediaType === 'tv' && (
-                <>
-                  <div className="field" style={{ margin: 0 }}>
-                    <label>Season</label>
-                    {seasonOptions.length <= 12 ? (
-                      <div className="season-pills" role="listbox" aria-label="Season">
-                        {seasonOptions.map((n) => (
-                          <button
-                            key={n}
-                            type="button"
-                            role="option"
-                            aria-selected={(item.progress?.seasonNumber ?? 1) === n}
-                            className={`season-pill ${
-                              (item.progress?.seasonNumber ?? 1) === n ? 'active' : ''
-                            }`}
-                            onClick={() => setSeasonEpisode(n, item.progress?.episodeNumber)}
-                          >
-                            {n === 0 ? 'Specials' : n}
-                          </button>
-                        ))}
-                      </div>
-                    ) : (
-                      <Select
-                        ariaLabel="Season"
-                        value={String(item.progress?.seasonNumber ?? minSeason)}
-                        onChange={(value) =>
-                          setSeasonEpisode(Number(value), item.progress?.episodeNumber)
-                        }
-                        options={seasonOptions.map((n) => ({
-                          value: String(n),
-                          label: n === 0 ? 'Specials' : `Season ${n}`,
-                        }))}
-                      />
-                    )}
-                    <span className="hint">
-                      {seasonCount} season{seasonCount === 1 ? '' : 's'}
-                    </span>
+          {item.mediaType === 'tv' ? (
+            <>
+              <div className="now-strip">
+                <div>
+                  <div className="metric-label">Now</div>
+                  <div className="metric-value">
+                    S{currentSeason} · E{item.progress?.episodeNumber ?? 1}
+                    {currentEpisodeTitle ? ` · ${currentEpisodeTitle}` : ''}
                   </div>
-                  <div className="field" style={{ margin: 0 }}>
-                    <label htmlFor="episode">Episode</label>
+                </div>
+                <div className="now-actions">
+                  <button
+                    className="btn sm"
+                    onClick={handleNextEpisode}
+                    disabled={atLastKnownEpisode}
+                  >
+                    Next
+                  </button>
+                  {item.metadata.lastAiredSeason !== undefined ? (
+                    <button className="btn sm" onClick={() => onChange(catchUpToLatest(item))}>
+                      Catch up
+                    </button>
+                  ) : null}
+                </div>
+              </div>
+
+              {seasonOptions.length <= 12 ? (
+                <div className="season-pills" role="listbox" aria-label="Season">
+                  {seasonOptions.map((n) => (
+                    <button
+                      key={n}
+                      type="button"
+                      role="option"
+                      aria-selected={currentSeason === n}
+                      className={`season-pill ${currentSeason === n ? 'active' : ''}`}
+                      onClick={() => {
+                        setEpisodeSeason(n);
+                        setSeasonEpisode(n, item.progress?.episodeNumber);
+                      }}
+                    >
+                      {n === 0 ? 'Sp' : n}
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <Select
+                  ariaLabel="Season"
+                  value={String(currentSeason)}
+                  onChange={(value) => {
+                    const n = Number(value);
+                    setEpisodeSeason(n);
+                    setSeasonEpisode(n, item.progress?.episodeNumber);
+                  }}
+                  options={seasonOptions.map((n) => ({
+                    value: String(n),
+                    label: n === 0 ? 'Specials' : `Season ${n}`,
+                  }))}
+                />
+              )}
+
+              {isTmdbTv ? (
+                <div className="episode-block">
+                  <div className="episode-tools">
+                    <span className="metric-label">
+                      {maxEpisodeThisSeason ? `${maxEpisodeThisSeason} episodes` : 'Episodes'}
+                    </span>
+                    {episodes && episodes.length > 5 ? (
+                      <button
+                        type="button"
+                        className="btn ghost sm"
+                        onClick={() => setShowAllEpisodes((v) => !v)}
+                      >
+                        {showAllEpisodes ? 'Nearby' : `All ${episodes.length}`}
+                      </button>
+                    ) : null}
+                  </div>
+                  {episodesLoading ? (
+                    <div className="skeleton" style={{ height: 72 }} />
+                  ) : episodes && episodes.length > 0 ? (
+                    <div className="episode-list">
+                      {visibleEpisodes.map((ep) => {
+                        const current =
+                          item.progress?.seasonNumber === ep.seasonNumber &&
+                          item.progress?.episodeNumber === ep.episodeNumber;
+                        return (
+                          <button
+                            key={ep.episodeNumber}
+                            ref={current ? currentEpisodeRef : undefined}
+                            className={`episode-row ${current ? 'current' : ''}`}
+                            onClick={() => setToEpisode(ep)}
+                            title="Set as current episode"
+                          >
+                            <span className="ep-num">E{ep.episodeNumber}</span>
+                            <span className="ep-name">{ep.name}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <div className="notice">No episode data for this season.</div>
+                  )}
+                </div>
+              ) : (
+                <div className="metric-grid">
+                  <Metric
+                    label="Episode"
+                    hint={
+                      maxEpisodeThisSeason
+                        ? `Season ${currentSeason} has ${maxEpisodeThisSeason}`
+                        : undefined
+                    }
+                  >
                     <input
                       id="episode"
                       type="number"
@@ -445,378 +490,191 @@ export function DetailPanel({
                         )
                       }
                     />
-                    <span className="hint">
-                      {maxEpisodeThisSeason
-                        ? `Season ${currentSeason} has ${maxEpisodeThisSeason} episodes`
-                        : 'Episode count unknown until metadata is loaded'}
-                    </span>
-                  </div>
-                </>
-              )}
-              <div className="field" style={{ margin: 0 }}>
-                <label htmlFor="position">Playback position</label>
-                <input
-                  id="position"
-                  placeholder="MM:SS"
-                  value={positionText}
-                  onChange={(e) => setPositionText(e.target.value)}
-                  onBlur={() => {
-                    const secs = parsePosition(positionText);
-                    if (secs === undefined) setProgress({ positionSeconds: undefined });
-                    else onChange(saveWatchPosition(item, secs));
-                  }}
-                />
-              </div>
-              {item.mediaType === 'movie' && metadata.runtimeMinutes && (
-                <div className="kv">
-                  <div className="k">Runtime</div>
-                  <div className="v">
-                    {metadata.runtimeMinutes} min
-                    {moviePercent(item) !== undefined ? ` · ${moviePercent(item)}% watched` : ''}
-                  </div>
+                  </Metric>
+                  <Metric label="Position">
+                    <input
+                      id="position"
+                      placeholder="MM:SS"
+                      value={positionText}
+                      onChange={(e) => setPositionText(e.target.value)}
+                      onBlur={() => {
+                        const secs = parsePosition(positionText);
+                        if (secs === undefined) setProgress({ positionSeconds: undefined });
+                        else onChange(saveWatchPosition(item, secs));
+                      }}
+                    />
+                  </Metric>
                 </div>
               )}
-            </div>
-          )}
 
-          {(item.mediaType === 'tv' ||
-            (item.mediaType === 'movie' && item.trackingState === 'completed')) && (
-            <div className="panel-actions" style={{ marginTop: 0, marginBottom: 4 }}>
-              {item.mediaType === 'tv' && (
-                <>
-                  <button
-                    className="btn sm"
-                    onClick={handleNextEpisode}
-                    disabled={atLastKnownEpisode}
-                    title={
-                      atLastKnownEpisode
-                        ? 'Already on the last episode of the last season'
-                        : maxEpisodeThisSeason
-                          ? 'Advance one episode; rolls into the next season after the finale'
-                          : undefined
-                    }
-                  >
-                    Next episode
-                  </button>
-                  {item.metadata.lastAiredSeason !== undefined && (
-                    <button className="btn sm" onClick={() => onChange(catchUpToLatest(item))}>
-                      Caught up to latest
-                    </button>
-                  )}
-                </>
-              )}
-              {item.trackingState === 'completed' && (
-                <>
+              {item.trackingState === 'completed' ? (
+                <div className="now-actions">
                   <button className="btn sm primary" onClick={() => onChange(logWatchToday(item))}>
                     Log rewatch
                   </button>
                   <button className="btn sm ghost" onClick={() => onChange(startRewatch(item))}>
                     Start over
                   </button>
-                  {(item.rewatchCount ?? 0) > 0 ? (
-                    <span className="hint" style={{ alignSelf: 'center' }}>
-                      {item.rewatchCount} extra watch{item.rewatchCount === 1 ? '' : 'es'} logged
-                    </span>
-                  ) : null}
-                </>
-              )}
-            </div>
-          )}
-
-          {isTmdbTv && (
-            <div className="section" style={{ margin: 0 }}>
-              <div className="section-head" style={{ marginBottom: 8 }}>
-                <h2 style={{ fontSize: 14 }}>Episodes</h2>
-                <div className="episode-tools">
-                  <Select
-                    className="select-compact"
-                    ariaLabel="Episode season"
-                    value={String(episodeSeason)}
-                    onChange={(value) => setEpisodeSeason(Number(value))}
-                    options={seasonOptions.map((n) => ({
-                      value: String(n),
-                      label: n === 0 ? 'Specials' : `Season ${n}`,
-                    }))}
-                  />
-                  {episodes && episodes.length > 6 ? (
-                    <button
-                      type="button"
-                      className="btn ghost sm"
-                      onClick={() => setShowAllEpisodes((v) => !v)}
-                    >
-                      {showAllEpisodes ? 'Nearby' : `All ${episodes.length}`}
-                    </button>
-                  ) : null}
                 </div>
-              </div>
-              {episodesLoading ? (
-                <div className="skeleton" style={{ height: 72 }} />
-              ) : episodes && episodes.length > 0 ? (
-                <div className="episode-list">
-                  {visibleEpisodes.map((ep) => {
-                    const current =
-                      item.progress?.seasonNumber === ep.seasonNumber &&
-                      item.progress?.episodeNumber === ep.episodeNumber;
-                    return (
-                      <button
-                        key={ep.episodeNumber}
-                        ref={current ? currentEpisodeRef : undefined}
-                        className={`episode-row ${current ? 'current' : ''}`}
-                        onClick={() => setToEpisode(ep)}
-                        title="Set as current episode"
-                      >
-                        <span className="ep-num">E{ep.episodeNumber}</span>
-                        <span className="ep-name">{ep.name}</span>
-                        <span className="ep-date">{ep.airDate ? formatDate(ep.airDate) : ''}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              ) : (
-                <div className="notice">No episode data for this season.</div>
-              )}
-            </div>
-          )}
+              ) : null}
+            </>
+          ) : null}
 
-          {item.mediaType === 'game' && item.game && (
+          {item.mediaType === 'movie' ? (
             <>
-              <div className="detail-grid">
-                <div className="field" style={{ margin: 0 }}>
-                  <Select
-                    id="ownership"
-                    label="Ownership"
-                    value={ownership === 'not-owned' ? 'not-owned' : 'owned'}
-                    onChange={(value) =>
-                      onChange(applyOwnership(item, value as 'owned' | 'not-owned'))
-                    }
-                    options={[
-                      { value: 'owned', label: OWNERSHIP_LABELS.owned },
-                      { value: 'not-owned', label: OWNERSHIP_LABELS['not-owned'] },
-                    ]}
+              <div className="metric-grid">
+                <Metric label="Position">
+                  <input
+                    id="position"
+                    placeholder="MM:SS"
+                    value={positionText}
+                    onChange={(e) => setPositionText(e.target.value)}
+                    onBlur={() => {
+                      const secs = parsePosition(positionText);
+                      if (secs === undefined) setProgress({ positionSeconds: undefined });
+                      else onChange(saveWatchPosition(item, secs));
+                    }}
                   />
+                </Metric>
+                <Metric
+                  label="Runtime"
+                  hint={
+                    moviePercent(item) !== undefined ? `${moviePercent(item)}% watched` : undefined
+                  }
+                >
+                  {metadata.runtimeMinutes ? `${metadata.runtimeMinutes} min` : '—'}
+                </Metric>
+              </div>
+              {item.trackingState === 'completed' ? (
+                <div className="now-actions">
+                  <button className="btn sm primary" onClick={() => onChange(logWatchToday(item))}>
+                    Log rewatch
+                  </button>
+                  <button className="btn sm ghost" onClick={() => onChange(startRewatch(item))}>
+                    Start over
+                  </button>
                 </div>
+              ) : null}
+            </>
+          ) : null}
+
+          {item.mediaType === 'game' && item.game ? (
+            <>
+              <div className="metric-grid">
+                <Select
+                  id="ownership"
+                  label="Ownership"
+                  value={ownership === 'not-owned' ? 'not-owned' : 'owned'}
+                  onChange={(value) =>
+                    onChange(applyOwnership(item, value as 'owned' | 'not-owned'))
+                  }
+                  options={[
+                    { value: 'owned', label: OWNERSHIP_LABELS.owned },
+                    { value: 'not-owned', label: OWNERSHIP_LABELS['not-owned'] },
+                  ]}
+                />
                 {ownership === 'owned' ? (
-                  <div className="field" style={{ margin: 0 }}>
-                    <Select
-                      id="playstate"
-                      label="Play state"
-                      value={(playState === 'wishlist' ? 'backlog' : playState) ?? 'backlog'}
-                      onChange={(value) =>
-                        onChange(applyGamePlayState(item, value as GamePlayState))
-                      }
-                      options={OWNED_PLAY_STATES.map((state) => ({
-                        value: state,
-                        label: GAME_PLAY_LABELS[state],
-                      }))}
-                    />
-                  </div>
-                ) : null}
-                <div className="field" style={{ margin: 0 }}>
                   <Select
-                    id="playmode"
-                    label="Play mode"
-                    value={item.game.playMode}
-                    onChange={(value) => setGame({ playMode: value as PlayMode })}
-                    options={(Object.keys(PLAY_MODE_LABELS) as PlayMode[]).map((mode) => ({
-                      value: mode,
-                      label: PLAY_MODE_LABELS[mode],
+                    id="playstate"
+                    label="Play state"
+                    value={(playState === 'wishlist' ? 'backlog' : playState) ?? 'backlog'}
+                    onChange={(value) => onChange(applyGamePlayState(item, value as GamePlayState))}
+                    options={OWNED_PLAY_STATES.map((state) => ({
+                      value: state,
+                      label: GAME_PLAY_LABELS[state],
                     }))}
                   />
-                </div>
-                {platformChoices.length > 0 ? (
-                  <div className="field" style={{ margin: 0 }}>
-                    <Select
-                      id="platform"
-                      label="Platform"
-                      value={item.game.platform ?? preferredPlatform(item.metadata.platforms)}
-                      onChange={(value) => setGame({ platform: value || undefined })}
-                      options={platformChoices.map((p) => ({ value: p, label: p }))}
-                    />
-                  </div>
-                ) : null}
-                {ownership === 'owned' ? (
-                  <div className="field" style={{ margin: 0 }}>
-                    <label htmlFor="hoursPlayed">Hours played</label>
-                    <input
-                      id="hoursPlayed"
-                      type="number"
-                      min={0}
-                      step={0.5}
-                      value={item.game.hoursPlayed ?? ''}
-                      onChange={(e) =>
-                        setGame({
-                          hoursPlayed: e.target.value ? Number(e.target.value) : undefined,
-                        })
-                      }
-                    />
-                  </div>
-                ) : null}
-                <div className="field" style={{ margin: 0 }}>
-                  <label htmlFor="manualHours">My expected hours</label>
+                ) : (
+                  <Metric label="List">Want to buy</Metric>
+                )}
+              </div>
+              {ownership === 'owned' ? (
+                <Metric
+                  label="Hours"
+                  hint={
+                    hourTarget
+                      ? `${item.game.hoursPlayed ?? 0}h of ~${Math.round(hourTarget * 10) / 10}h`
+                      : undefined
+                  }
+                >
                   <input
-                    id="manualHours"
+                    id="hoursPlayed"
                     type="number"
                     min={0}
                     step={0.5}
-                    value={item.game.manualExpectedHours ?? ''}
+                    value={item.game.hoursPlayed ?? ''}
                     onChange={(e) =>
                       setGame({
-                        manualExpectedHours: e.target.value ? Number(e.target.value) : undefined,
+                        hoursPlayed: e.target.value ? Number(e.target.value) : undefined,
                       })
                     }
                   />
-                </div>
-              </div>
-              {ownership === 'not-owned' ? (
-                <div className="notice" style={{ marginTop: 8 }}>
-                  On your buy list — not in the owned library yet.
-                </div>
-              ) : null}
-              {ownership === 'owned' && hourTarget ? (
-                <div className="kv" style={{ marginBottom: 12 }}>
-                  <div className="k">Progress vs estimate</div>
-                  <div className="v">
-                    {item.game.hoursPlayed ?? 0}h / {Math.round(hourTarget * 10) / 10}h
-                    {item.game.manualExpectedHours
-                      ? ' (your estimate)'
-                      : item.game.lengthEstimate?.normalEstimateSeconds
-                        ? ' (IGDB)'
-                        : ' (RAWG community playtime)'}
-                    {hourPct !== undefined ? ` · ${hourPct}%` : ''}
+                  {hourPct !== undefined ? (
                     <div className="hours-track" aria-hidden>
-                      <div className="hours-fill" style={{ width: `${hourPct ?? 0}%` }} />
+                      <div className="hours-fill" style={{ width: `${hourPct}%` }} />
                     </div>
-                  </div>
-                </div>
-              ) : null}
-              {ownership === 'not-owned' ||
-              playState === 'beaten' ||
-              playState === 'completionist' ? (
-                <div className="panel-actions" style={{ marginTop: 8, marginBottom: 8 }}>
-                  {ownership === 'not-owned' ? (
-                    <button
-                      className="btn primary sm"
-                      onClick={() => onChange(applyOwnership(item, 'owned'))}
-                    >
-                      I own this now
-                    </button>
-                  ) : (
-                    <button className="btn sm ghost" onClick={() => onChange(startRewatch(item))}>
-                      New playthrough
-                    </button>
-                  )}
-                </div>
-              ) : null}
-              {lengthLine && (
-                <div className="kv" style={{ marginBottom: 12 }}>
-                  <div className="k">Time to beat ({estimate?.provider})</div>
-                  <div className="v">{lengthLine}</div>
-                </div>
-              )}
-              <div className="panel-actions" style={{ marginTop: 0, marginBottom: 4 }}>
-                <button className="btn sm" onClick={fetchLength} disabled={fetchingLength}>
-                  {fetchingLength ? 'Fetching…' : 'Fetch time to beat'}
-                </button>
-              </div>
-              {lengthError && (
-                <div className="notice" style={{ marginTop: 8 }}>
-                  {lengthError}
-                </div>
-              )}
-              {(item.metadata.developers?.length ||
-                item.metadata.publishers?.length ||
-                item.metadata.metacritic != null ||
-                item.metadata.esrbRating ||
-                item.metadata.communityPlaytimeHours != null ||
-                beatenShare !== undefined) && (
-                <p className="hint" style={{ marginTop: 10 }}>
-                  {item.metadata.developers?.length
-                    ? `Dev: ${item.metadata.developers.join(', ')}. `
-                    : ''}
-                  {item.metadata.publishers?.length
-                    ? `Pub: ${item.metadata.publishers.join(', ')}. `
-                    : ''}
-                  {item.metadata.metacritic != null
-                    ? `Metacritic ${item.metadata.metacritic}. `
-                    : ''}
-                  {item.metadata.esrbRating ? `ESRB ${item.metadata.esrbRating}. ` : ''}
-                  {item.metadata.communityPlaytimeHours
-                    ? `Community playtime ~${item.metadata.communityPlaytimeHours}h. `
-                    : ''}
-                  {beatenShare !== undefined
-                    ? `${beatenShare}% of RAWG players have beaten it.`
-                    : ''}
-                </p>
-              )}
-              {item.metadata.gameplayTags?.length ? (
-                <p className="hint">
-                  RAWG tags: {item.metadata.gameplayTags.slice(0, 8).join(', ')}
-                </p>
-              ) : null}
-              {(item.metadata.websiteUrl ||
-                (item.metadata.storeLinks ?? []).some((l) => l.url)) && (
-                <div className="panel-actions" style={{ marginTop: 8, marginBottom: 4 }}>
-                  {item.metadata.websiteUrl ? (
-                    <a
-                      className="btn sm"
-                      href={item.metadata.websiteUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                    >
-                      Official site
-                    </a>
                   ) : null}
-                  {(item.metadata.storeLinks ?? [])
-                    .filter((link) => link.url)
-                    .map((link) => (
-                      <a
-                        key={`${link.name}-${link.url}`}
-                        className="btn sm"
-                        href={link.url}
-                        target="_blank"
-                        rel="noreferrer"
-                      >
-                        {link.name}
-                      </a>
-                    ))}
-                </div>
+                </Metric>
+              ) : (
+                <button
+                  className="btn primary sm"
+                  onClick={() => onChange(applyOwnership(item, 'owned'))}
+                >
+                  I own this now
+                </button>
               )}
+              {playState === 'beaten' || playState === 'completionist' ? (
+                <button className="btn sm ghost" onClick={() => onChange(startRewatch(item))}>
+                  New playthrough
+                </button>
+              ) : null}
             </>
-          )}
+          ) : null}
 
-          <div className="detail-grid">
-            <div className="field" style={{ margin: 0 }}>
-              <label htmlFor="rating">Rating (0–10)</label>
-              <input
-                id="rating"
-                type="number"
-                min={0}
-                max={10}
-                step={0.5}
-                value={item.personalRating ?? ''}
-                onChange={(e) =>
-                  onChange({
-                    personalRating: e.target.value ? Number(e.target.value) : undefined,
-                  })
-                }
-              />
-            </div>
-            <div className="field" style={{ margin: 0 }}>
-              <label htmlFor="tags">Tags (comma separated)</label>
-              <input
-                id="tags"
-                value={item.tags.join(', ')}
-                onChange={(e) =>
-                  onChange({
-                    tags: e.target.value
-                      .split(',')
-                      .map((t) => t.trim())
-                      .filter(Boolean),
-                  })
-                }
-              />
+          <details className="panel-more">
+            <summary>More</summary>
+            <div className="panel-more-body">
+              {metadata.overview ? (
+                <ExpandableText
+                  className="overview"
+                  text={metadata.overview}
+                  collapsedChars={160}
+                />
+              ) : null}
+              <div className="metric-grid">
+                <Metric label="Rating">
+                  <input
+                    id="rating"
+                    type="number"
+                    min={0}
+                    max={10}
+                    step={0.5}
+                    value={item.personalRating ?? ''}
+                    onChange={(e) =>
+                      onChange({
+                        personalRating: e.target.value ? Number(e.target.value) : undefined,
+                      })
+                    }
+                  />
+                </Metric>
+                <Metric label="Tags">
+                  <input
+                    id="tags"
+                    value={item.tags.join(', ')}
+                    onChange={(e) =>
+                      onChange({
+                        tags: e.target.value
+                          .split(',')
+                          .map((t) => t.trim())
+                          .filter(Boolean),
+                      })
+                    }
+                    placeholder="comfort, friends"
+                  />
+                </Metric>
+              </div>
               {item.tags.length > 0 ? (
-                <div className="chip-cloud" style={{ marginTop: 8 }}>
+                <div className="chip-cloud">
                   {item.tags.map((tag) => (
                     <Link
                       key={tag}
@@ -827,15 +685,112 @@ export function DetailPanel({
                     </Link>
                   ))}
                 </div>
-              ) : (
-                <span className="hint">Saved as you type — e.g. comfort, with-friends</span>
-              )}
-            </div>
-          </div>
+              ) : null}
 
-          <details className="panel-more">
-            <summary>Notes & more</summary>
-            <div className="panel-more-body">
+              {item.mediaType === 'tv' && isTmdbTv ? (
+                <Metric label="Position">
+                  <input
+                    placeholder="MM:SS"
+                    value={positionText}
+                    onChange={(e) => setPositionText(e.target.value)}
+                    onBlur={() => {
+                      const secs = parsePosition(positionText);
+                      if (secs === undefined) setProgress({ positionSeconds: undefined });
+                      else onChange(saveWatchPosition(item, secs));
+                    }}
+                  />
+                </Metric>
+              ) : null}
+
+              {item.mediaType === 'game' && item.game ? (
+                <>
+                  <div className="metric-grid">
+                    <Select
+                      id="playmode"
+                      label="Play mode"
+                      value={item.game.playMode}
+                      onChange={(value) => setGame({ playMode: value as PlayMode })}
+                      options={(Object.keys(PLAY_MODE_LABELS) as PlayMode[]).map((mode) => ({
+                        value: mode,
+                        label: PLAY_MODE_LABELS[mode],
+                      }))}
+                    />
+                    {platformChoices.length > 0 ? (
+                      <Select
+                        id="platform"
+                        label="Platform"
+                        value={item.game.platform ?? preferredPlatform(item.metadata.platforms)}
+                        onChange={(value) => setGame({ platform: value || undefined })}
+                        options={platformChoices.map((p) => ({ value: p, label: p }))}
+                      />
+                    ) : null}
+                    <Metric label="My expected hours">
+                      <input
+                        id="manualHours"
+                        type="number"
+                        min={0}
+                        step={0.5}
+                        value={item.game.manualExpectedHours ?? ''}
+                        onChange={(e) =>
+                          setGame({
+                            manualExpectedHours: e.target.value
+                              ? Number(e.target.value)
+                              : undefined,
+                          })
+                        }
+                      />
+                    </Metric>
+                  </div>
+                  {lengthLine ? <p className="hint">{lengthLine}</p> : null}
+                  <button className="btn sm" onClick={fetchLength} disabled={fetchingLength}>
+                    {fetchingLength ? 'Fetching…' : 'Fetch time to beat'}
+                  </button>
+                  {lengthError ? <div className="notice">{lengthError}</div> : null}
+                  {(item.metadata.developers?.length ||
+                    item.metadata.metacritic != null ||
+                    beatenShare !== undefined) && (
+                    <p className="hint">
+                      {item.metadata.developers?.length
+                        ? `${item.metadata.developers.join(', ')}. `
+                        : ''}
+                      {item.metadata.metacritic != null
+                        ? `Metacritic ${item.metadata.metacritic}. `
+                        : ''}
+                      {beatenShare !== undefined ? `${beatenShare}% beaten on RAWG.` : ''}
+                    </p>
+                  )}
+                  {(item.metadata.websiteUrl ||
+                    (item.metadata.storeLinks ?? []).some((l) => l.url)) && (
+                    <div className="now-actions">
+                      {item.metadata.websiteUrl ? (
+                        <a
+                          className="btn sm"
+                          href={item.metadata.websiteUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          Official site
+                        </a>
+                      ) : null}
+                      {(item.metadata.storeLinks ?? [])
+                        .filter((link) => link.url)
+                        .slice(0, 2)
+                        .map((link) => (
+                          <a
+                            key={`${link.name}-${link.url}`}
+                            className="btn sm"
+                            href={link.url}
+                            target="_blank"
+                            rel="noreferrer"
+                          >
+                            {link.name}
+                          </a>
+                        ))}
+                    </div>
+                  )}
+                </>
+              ) : null}
+
               <div className="field" style={{ margin: 0 }}>
                 <label htmlFor="notes">Notes</label>
                 <textarea
@@ -844,33 +799,17 @@ export function DetailPanel({
                   onChange={(e) => onChange({ notes: e.target.value })}
                 />
               </div>
-              <div className="detail-grid">
-                <div className="kv">
-                  <div className="k">Added</div>
-                  <div className="v">{formatRelative(item.addedAt)}</div>
-                </div>
-                <div className="kv">
-                  <div className="k">Updated</div>
-                  <div className="v">{formatRelative(item.lastActivityAt)}</div>
-                </div>
-                <div className="kv">
-                  <div className="k">Source</div>
-                  <div className="v" style={{ textTransform: 'uppercase' }}>
-                    {item.provider}
-                  </div>
-                </div>
-                <div className="kv">
-                  <div className="k">Refreshed</div>
-                  <div className="v">{formatDate(item.lastProviderRefreshAt)}</div>
-                </div>
+              <div className="metric-grid">
+                <Metric label="Added">{formatRelative(item.addedAt)}</Metric>
+                <Metric label="Updated">{formatRelative(item.lastActivityAt)}</Metric>
               </div>
-              {refreshError && <div className="notice error">{refreshError}</div>}
-              <div className="panel-actions" style={{ marginTop: 0 }}>
-                {onRefresh && item.provider !== 'manual' && (
+              {refreshError ? <div className="notice error">{refreshError}</div> : null}
+              <div className="now-actions">
+                {onRefresh && item.provider !== 'manual' ? (
                   <button className="btn sm" onClick={onRefresh} disabled={refreshing}>
                     {refreshing ? 'Refreshing…' : 'Refresh'}
                   </button>
-                )}
+                ) : null}
                 {!confirmRemove ? (
                   <button className="btn sm danger" onClick={() => setConfirmRemove(true)}>
                     Remove

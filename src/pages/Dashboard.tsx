@@ -2,15 +2,15 @@ import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { MediaCard } from '../components/MediaCard';
 import { DetailPanel } from '../components/DetailPanel';
+import { TypeLaunch } from '../components/TypeLaunch';
 import { useAllItems, useLibraryActions } from '../hooks/useLibrary';
 import { clearUpdates, useUnseenUpdates } from '../hooks/useRefresh';
 import type { LibraryItem } from '../domain/types';
-import { MEDIA_LABELS } from '../domain/media';
 import { deriveGamePlayState, deriveOwnership } from '../domain/game';
 import { deriveTvStatus } from '../domain/tvStatus';
 import { formatRelative } from '../utils/relativeTime';
 
-function Rail({
+function Shelf({
   title,
   items,
   onOpen,
@@ -76,7 +76,6 @@ export function Dashboard() {
     const ownedGames = all.filter((i) => i.mediaType === 'game' && deriveOwnership(i) === 'owned');
     return {
       counts: {
-        total: all.length,
         tv: all.filter((i) => i.mediaType === 'tv').length,
         movie: all.filter((i) => i.mediaType === 'movie').length,
         game: all.filter((i) => i.mediaType === 'game').length,
@@ -95,7 +94,7 @@ export function Dashboard() {
     : null;
 
   const isEmpty = (items?.length ?? 0) === 0;
-  const hasRails =
+  const hasShelves =
     data.continueWatching.length +
       data.continuePlaying.length +
       data.wantToBuy.length +
@@ -107,8 +106,8 @@ export function Dashboard() {
     <div>
       <div className="page-header">
         <div>
-          <div className="page-title">Welcome back</div>
-          <div className="page-subtitle">What are you watching, playing, and waiting for next?</div>
+          <div className="page-title">Home</div>
+          <div className="page-subtitle">Jump into what you are watching or playing.</div>
         </div>
         <Link to="/add" className="btn primary">
           Add something
@@ -116,9 +115,9 @@ export function Dashboard() {
       </div>
 
       {items === undefined ? (
-        <div className="stat-grid">
-          {Array.from({ length: 4 }).map((_, i) => (
-            <div key={i} className="skeleton" style={{ height: 84 }} />
+        <div className="type-launch">
+          {Array.from({ length: 3 }).map((_, i) => (
+            <div key={i} className="skeleton" style={{ height: 96 }} />
           ))}
         </div>
       ) : isEmpty ? (
@@ -132,36 +131,7 @@ export function Dashboard() {
         </div>
       ) : (
         <>
-          <div className="stat-grid">
-            <div className="stat">
-              <div className="num">{data.counts.total}</div>
-              <div className="label">Total titles</div>
-            </div>
-            <Link to="/tv" className="stat">
-              <div className="num">{data.counts.tv}</div>
-              <div className="label">{MEDIA_LABELS.tv}</div>
-            </Link>
-            <Link to="/movies" className="stat">
-              <div className="num">{data.counts.movie}</div>
-              <div className="label">{MEDIA_LABELS.movie}</div>
-            </Link>
-            <Link to="/games" className="stat">
-              <div className="num">{data.counts.game}</div>
-              <div className="label">{MEDIA_LABELS.game}</div>
-            </Link>
-            {data.counts.game > 0 ? (
-              <>
-                <Link to="/games?shelf=owned" className="stat">
-                  <div className="num">{data.ownedGames.length}</div>
-                  <div className="label">Owned games</div>
-                </Link>
-                <Link to="/games?shelf=want" className="stat">
-                  <div className="num">{data.wantToBuy.length}</div>
-                  <div className="label">Want to buy</div>
-                </Link>
-              </>
-            ) : null}
-          </div>
+          <TypeLaunch counts={data.counts} gameOwned={data.ownedGames.length} />
 
           {visibleUpdates.length > 0 && (
             <div className="section">
@@ -188,36 +158,29 @@ export function Dashboard() {
             </div>
           )}
 
-          <Rail
+          <Shelf
             title="Continue watching"
             items={data.continueWatching}
             onOpen={setSelected}
             href="/tv"
           />
-          <Rail
+          <Shelf
             title="Continue playing"
             items={data.continuePlaying}
             onOpen={setSelected}
             href="/games?shelf=owned"
           />
-          <Rail
+          <Shelf
             title="Want to buy"
             items={data.wantToBuy}
             onOpen={setSelected}
             href="/games?shelf=want"
           />
-          <Rail
-            title="Waiting for next episode / season"
-            items={data.waitingForNext}
-            onOpen={setSelected}
-            href="/tv"
-          />
-          <Rail title="Recent" items={data.recent} onOpen={setSelected} />
+          <Shelf title="Waiting" items={data.waitingForNext} onOpen={setSelected} href="/tv" />
+          <Shelf title="Recent" items={data.recent} onOpen={setSelected} />
 
-          {!hasRails ? (
-            <div className="notice">
-              Your library is here — mark a title In progress to fill this home screen.
-            </div>
+          {!hasShelves ? (
+            <div className="notice">Mark a title In progress to fill this home screen.</div>
           ) : null}
         </>
       )}

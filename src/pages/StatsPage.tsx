@@ -2,10 +2,10 @@ import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { useAllItems } from '../hooks/useLibrary';
 import { ActivityHeatmap } from '../components/ActivityHeatmap';
+import { TypeLaunch } from '../components/TypeLaunch';
 import { computeStats } from '../domain/stats';
 import { libraryPathFor } from '../domain/activity';
 import { MEDIA_LABELS } from '../domain/media';
-import { GAME_PLAY_LABELS, GAME_PLAY_STATES } from '../domain/game';
 
 export function StatsPage() {
   const items = useAllItems();
@@ -28,7 +28,9 @@ export function StatsPage() {
         <div className="page-header">
           <div>
             <div className="page-title">Statistics</div>
-            <div className="page-subtitle">Insights across your whole library.</div>
+            <div className="page-subtitle">
+              A quiet read of how you spend time with your library.
+            </div>
           </div>
         </div>
         <div className="empty">
@@ -45,201 +47,161 @@ export function StatsPage() {
 
   const maxMonth = Math.max(1, ...stats.completionsByMonth.map((m) => m.count));
   const maxGenre = Math.max(1, ...stats.topGenres.map((g) => g.count));
+  const maxHours = Math.max(
+    1,
+    ...(['tv', 'movie', 'game'] as const).map((t) => stats.hoursByType[t]),
+  );
 
   return (
     <div>
       <div className="page-header">
         <div>
           <div className="page-title">Statistics</div>
-          <div className="page-subtitle">Insights across your whole library.</div>
+          <div className="page-subtitle">How the library breaks down — not a spreadsheet.</div>
         </div>
       </div>
 
-      <div className="stat-grid">
-        <div className="stat">
-          <div className="num">{stats.total}</div>
-          <div className="label">Total titles</div>
-        </div>
-        <div className="stat">
-          <div className="num">{stats.completed}</div>
-          <div className="label">Completed</div>
-        </div>
-        <div className="stat">
-          <div className="num">{stats.backlog}</div>
-          <div className="label">In backlog</div>
-        </div>
-        <div className="stat">
-          <div className="num">{stats.byTracking.active}</div>
-          <div className="label">In progress</div>
-        </div>
-        <div className="stat">
-          <div className="num">{stats.byGamePlay.playing}</div>
-          <div className="label">Playing now</div>
-        </div>
-        <div className="stat">
-          <div className="num">
-            {stats.hoursInvested < 10 ? stats.hoursInvested : Math.round(stats.hoursInvested)}
+      <TypeLaunch counts={stats.byType} gameOwned={stats.gamesOwned} />
+
+      <div className="insight-board">
+        <section className="insight-card">
+          <h2>Progress</h2>
+          <div className="insight-metrics">
+            <InsightStat value={stats.completed} label="Finished" />
+            <InsightStat value={stats.byTracking.active} label="In progress" />
+            <InsightStat value={stats.backlog} label="Backlog" />
+            <InsightStat value={stats.rewatchTotal} label="Rewatches" />
           </div>
-          <div className="label">Hours invested</div>
-        </div>
-        <div className="stat">
-          <div className="num">{stats.gamesOwned}</div>
-          <div className="label">Games owned</div>
-        </div>
-        <div className="stat">
-          <div className="num">{stats.gamesWanted}</div>
-          <div className="label">Want to buy</div>
-        </div>
-        <div className="stat">
-          <div className="num">{stats.rewatchTotal}</div>
-          <div className="label">Rewatches</div>
-        </div>
-        <div className="stat">
-          <div className="num">
-            {stats.backlogHours < 10 ? stats.backlogHours : Math.round(stats.backlogHours)}
+        </section>
+
+        <section className="insight-card">
+          <h2>Time</h2>
+          <div className="insight-metrics">
+            <InsightStat
+              value={
+                stats.hoursInvested < 10 ? stats.hoursInvested : Math.round(stats.hoursInvested)
+              }
+              label="Hours in"
+            />
+            <InsightStat
+              value={stats.backlogHours < 10 ? stats.backlogHours : Math.round(stats.backlogHours)}
+              label="Hours left"
+            />
+            <InsightStat
+              value={stats.averageRating ? stats.averageRating.toFixed(1) : '—'}
+              label="Avg rating"
+            />
           </div>
-          <div className="label">Backlog hours left</div>
-        </div>
-        <div className="stat">
-          <div className="num">{stats.averageRating ? stats.averageRating.toFixed(1) : '—'}</div>
-          <div className="label">Average rating</div>
-        </div>
-      </div>
+          <div className="type-bars">
+            {(['tv', 'movie', 'game'] as const).map((t) => (
+              <div className="type-bar" key={t}>
+                <span>{MEDIA_LABELS[t]}</span>
+                <div className="type-bar-track">
+                  <div
+                    className="type-bar-fill"
+                    style={{ width: `${(stats.hoursByType[t] / maxHours) * 100}%` }}
+                  />
+                </div>
+                <strong>{stats.hoursByType[t]}h</strong>
+              </div>
+            ))}
+          </div>
+        </section>
 
-      <div className="section">
-        <div className="section-head">
-          <h2>Finish calendar</h2>
-          <Link to="/activity" className="section-more">
-            Open diary
-          </Link>
-        </div>
-        <ActivityHeatmap days={stats.heatmap} />
-        <p className="hint">
-          Each square is a day (Sunday at the top). Darker means more finishes or rewatches — adding
-          or starting a title is in the diary, not here.
-        </p>
-      </div>
-
-      <div className="section">
-        <div className="section-head">
-          <h2>Hours invested by type</h2>
-        </div>
-        <div className="stat-grid">
-          {(['tv', 'movie', 'game'] as const).map((t) => (
-            <div className="stat" key={t}>
-              <div className="num">{stats.hoursByType[t]}</div>
-              <div className="label">{MEDIA_LABELS[t]} hours</div>
+        {stats.gamesOwned + stats.gamesWanted > 0 ? (
+          <section className="insight-card">
+            <h2>Games</h2>
+            <div className="insight-metrics">
+              <InsightStat value={stats.gamesOwned} label="Owned" />
+              <InsightStat value={stats.gamesWanted} label="Want" />
+              <InsightStat value={stats.byGamePlay.playing} label="Playing" />
+              <InsightStat value={stats.gamesBeaten} label="Beaten" />
             </div>
-          ))}
-        </div>
-      </div>
+          </section>
+        ) : null}
 
-      {stats.ratingBuckets.some((b) => b.count > 0) ? (
-        <div className="section">
+        <section className="insight-card insight-wide">
           <div className="section-head">
-            <h2>Ratings</h2>
+            <h2>Finish calendar</h2>
+            <Link to="/activity" className="section-more">
+              Diary
+            </Link>
           </div>
+          <ActivityHeatmap days={stats.heatmap} />
+        </section>
+
+        <section className="insight-card">
+          <h2>Last 6 months</h2>
           <div className="bars">
-            {stats.ratingBuckets.map((b) => (
-              <div className="bar-col" key={b.score}>
+            {stats.completionsByMonth.map((m) => (
+              <div className="bar-col" key={m.month}>
                 <div className="bar-track">
                   <div
                     className="bar-fill"
-                    style={{
-                      height: `${(b.count / Math.max(1, ...stats.ratingBuckets.map((x) => x.count))) * 100}%`,
-                    }}
-                    title={`${b.count} rated ${b.score}`}
+                    style={{ height: `${(m.count / maxMonth) * 100}%` }}
+                    title={`${m.count} completed`}
                   />
                 </div>
-                <div className="bar-value">{b.count}</div>
-                <div className="bar-label">{b.score}</div>
+                <div className="bar-value">{m.count}</div>
+                <div className="bar-label">{m.label}</div>
               </div>
             ))}
           </div>
-        </div>
-      ) : null}
+        </section>
 
-      <div className="section">
-        <div className="section-head">
-          <h2>Completions (last 6 months)</h2>
-        </div>
-        <div className="bars">
-          {stats.completionsByMonth.map((m) => (
-            <div className="bar-col" key={m.month}>
-              <div className="bar-track">
-                <div
-                  className="bar-fill"
-                  style={{ height: `${(m.count / maxMonth) * 100}%` }}
-                  title={`${m.count} completed`}
-                />
-              </div>
-              <div className="bar-value">{m.count}</div>
-              <div className="bar-label">{m.label}</div>
+        {stats.ratingBuckets.some((b) => b.count > 0) ? (
+          <section className="insight-card">
+            <h2>Ratings</h2>
+            <div className="bars">
+              {stats.ratingBuckets.map((b) => (
+                <div className="bar-col" key={b.score}>
+                  <div className="bar-track">
+                    <div
+                      className="bar-fill"
+                      style={{
+                        height: `${(b.count / Math.max(1, ...stats.ratingBuckets.map((x) => x.count))) * 100}%`,
+                      }}
+                      title={`${b.count} rated ${b.score}`}
+                    />
+                  </div>
+                  <div className="bar-value">{b.count}</div>
+                  <div className="bar-label">{b.score}</div>
+                </div>
+              ))}
             </div>
-          ))}
-        </div>
-      </div>
+          </section>
+        ) : null}
 
-      <div className="section">
-        <div className="section-head">
+        <section className="insight-card insight-wide">
           <h2>Top genres</h2>
-        </div>
-        {stats.topGenres.length === 0 ? (
-          <div className="notice">No genres yet — add titles from a provider to populate this.</div>
-        ) : (
-          stats.topGenres.map((g) => (
-            <Link
-              className="genre-row"
-              key={g.genre}
-              to={`${libraryPathFor('movie')}?genre=${encodeURIComponent(g.genre)}`}
-            >
-              <div className="genre-name">{g.genre}</div>
-              <div className="genre-track">
-                <div className="genre-fill" style={{ width: `${(g.count / maxGenre) * 100}%` }} />
-              </div>
-              <div className="genre-count">{g.count}</div>
-            </Link>
-          ))
-        )}
+          {stats.topGenres.length === 0 ? (
+            <div className="notice">Add titles from a provider to populate genres.</div>
+          ) : (
+            stats.topGenres.slice(0, 6).map((g) => (
+              <Link
+                className="genre-row"
+                key={g.genre}
+                to={`${libraryPathFor('movie')}?genre=${encodeURIComponent(g.genre)}`}
+              >
+                <div className="genre-name">{g.genre}</div>
+                <div className="genre-track">
+                  <div className="genre-fill" style={{ width: `${(g.count / maxGenre) * 100}%` }} />
+                </div>
+                <div className="genre-count">{g.count}</div>
+              </Link>
+            ))
+          )}
+        </section>
       </div>
+    </div>
+  );
+}
 
-      {GAME_PLAY_STATES.some((s) => stats.byGamePlay[s] > 0) ? (
-        <div className="section">
-          <div className="section-head">
-            <h2>Games by play state</h2>
-          </div>
-          <div className="stat-grid">
-            {GAME_PLAY_STATES.filter((s) => stats.byGamePlay[s] > 0).map((s) => (
-              <div className="stat" key={s}>
-                <div className="num">{stats.byGamePlay[s]}</div>
-                <div className="label">{GAME_PLAY_LABELS[s]}</div>
-              </div>
-            ))}
-            <div className="stat">
-              <div className="num">{stats.gamesBeaten}</div>
-              <div className="label">Beaten or 100%</div>
-            </div>
-          </div>
-        </div>
-      ) : null}
-
-      <div className="section">
-        <div className="section-head">
-          <h2>Library by type</h2>
-        </div>
-        <div className="stat-grid">
-          {(['tv', 'movie', 'game'] as const).map((t) => (
-            <Link
-              key={t}
-              to={`/${t === 'movie' ? 'movies' : t === 'game' ? 'games' : 'tv'}`}
-              className="stat"
-            >
-              <div className="num">{stats.byType[t]}</div>
-              <div className="label">{MEDIA_LABELS[t]}</div>
-            </Link>
-          ))}
-        </div>
-      </div>
+function InsightStat({ value, label }: { value: number | string; label: string }) {
+  return (
+    <div className="insight-stat">
+      <div className="num">{value}</div>
+      <div className="label">{label}</div>
     </div>
   );
 }
