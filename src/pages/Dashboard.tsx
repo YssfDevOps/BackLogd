@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { MediaCard } from '../components/MediaCard';
 import { DetailPanel } from '../components/DetailPanel';
 import { useAllItems, useLibraryActions } from '../hooks/useLibrary';
-import { markUpdatesSeen, useUpdates } from '../hooks/useRefresh';
+import { clearUpdates, useUnseenUpdates } from '../hooks/useRefresh';
 import type { LibraryItem } from '../domain/types';
 import { MEDIA_LABELS } from '../domain/media';
 import { deriveGamePlayState, deriveOwnership } from '../domain/game';
@@ -44,11 +44,9 @@ function Rail({
 
 export function Dashboard() {
   const items = useAllItems();
-  const updates = useUpdates(8);
+  const updates = useUnseenUpdates(8);
   const { update, remove, refresh, refreshingId, refreshError } = useLibraryActions();
   const [selected, setSelected] = useState<LibraryItem | null>(null);
-
-  const unseenUpdates = updates?.filter((u) => !u.seen) ?? [];
 
   const data = useMemo(() => {
     const all = items ?? [];
@@ -172,11 +170,9 @@ export function Dashboard() {
             <div className="section">
               <div className="section-head">
                 <h2>What's new</h2>
-                {unseenUpdates.length > 0 ? (
-                  <button type="button" className="btn ghost sm" onClick={() => markUpdatesSeen()}>
-                    Mark as read
-                  </button>
-                ) : null}
+                <button type="button" className="btn ghost sm" onClick={() => clearUpdates()}>
+                  Got it
+                </button>
               </div>
               {updates.map((u) => (
                 <div className="update-item" key={u.id}>

@@ -78,14 +78,28 @@ export class LibraryRepository {
 
   // ----- update events -----
 
+  /** Newest-first cap so What's new cannot grow forever in IndexedDB. */
+  static readonly MAX_STORED_UPDATES = 24;
+
   async addUpdates(events: UpdateEvent[]): Promise<void> {
     if (events.length === 0) return;
     await this.database.updates.bulkPut(events);
+    const all = await this.database.updates.toArray();
+    if (all.length <= LibraryRepository.MAX_STORED_UPDATES) return;
+    const extras = all
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      .slice(LibraryRepository.MAX_STORED_UPDATES);
+    await this.database.updates.bulkDelete(extras.map((u) => u.id));
   }
 
   async recentUpdates(limit = 30): Promise<UpdateEvent[]> {
     const all = await this.database.updates.toArray();
     return all.sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, limit);
+  }
+
+  async unseenUpdates(limit = 8): Promise<UpdateEvent[]> {
+    const unseen = await this.database.updates.filter((u) => !u.seen).toArray();
+    return unseen.sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, limit);
   }
 
   async unseenUpdateCount(): Promise<number> {
@@ -95,6 +109,11 @@ export class LibraryRepository {
   async markUpdatesSeen(): Promise<void> {
     const unseen = await this.database.updates.filter((u) => !u.seen).toArray();
     await this.database.updates.bulkPut(unseen.map((u) => ({ ...u, seen: true })));
+  }
+
+  /** Removes every What's new item after the user dismisses the feed. */
+  async clearUpdates(): Promise<void> {
+    await this.database.updates.clear();
   }
 
   // ----- settings -----

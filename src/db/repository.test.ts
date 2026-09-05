@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { BackLogdDatabase } from './database';
 import { LibraryRepository } from './repository';
 import { buildLibraryItem } from '../domain/media';
-import type { ProviderMetadata } from '../domain/types';
+import type { ProviderMetadata, UpdateEvent } from '../domain/types';
 
 const meta = (title: string): ProviderMetadata => ({
   title,
@@ -70,6 +70,65 @@ describe('LibraryRepository (IndexedDB persistence)', () => {
     const dup = await repo.findByProvider('tmdb', '603', 'movie');
     expect(dup?.metadata.title).toBe('The Matrix');
     expect(await repo.findByProvider('tmdb', '999', 'movie')).toBeUndefined();
+  });
+
+  it('prunes stored updates to the newest 24 and can clear them', async () => {
+    const events: UpdateEvent[] = Array.from({ length: 30 }, (_, i) => ({
+      id: `u-${i}`,
+      localId: 'item-1',
+      mediaType: 'tv',
+      title: 'Show',
+      kind: 'new-episode',
+      message: `Episode ${i}`,
+      createdAt: new Date(Date.UTC(2026, 0, i + 1)).toISOString(),
+      seen: false,
+    }));
+    await repo.addUpdates(events);
+    const kept = await repo.recentUpdates(100);
+    expect(kept).toHaveLength(24);
+    expect(kept[0].id).toBe('u-29');
+    expect(kept.at(-1)?.id).toBe('u-6');
+
+    await repo.clearUpdates();
+    expect(await repo.recentUpdates()).toHaveLength(0);
+    expect(await repo.unseenUpdateCount()).toBe(0);
+  });
+
+  it('lists unseen updates newest first', async () => {
+    await repo.addUpdates([
+      {
+        id: 'old',
+        localId: 'a',
+        mediaType: 'movie',
+        title: 'Old',
+        kind: 'released',
+        message: 'Old news',
+        createdAt: '2026-01-01T00:00:00.000Z',
+        seen: false,
+      },
+      {
+        id: 'seen',
+        localId: 'b',
+        mediaType: 'movie',
+        title: 'Seen',
+        kind: 'released',
+        message: 'Already read',
+        createdAt: '2026-02-01T00:00:00.000Z',
+        seen: true,
+      },
+      {
+        id: 'new',
+        localId: 'c',
+        mediaType: 'movie',
+        title: 'New',
+        kind: 'released',
+        message: 'Fresh news',
+        createdAt: '2026-03-01T00:00:00.000Z',
+        seen: false,
+      },
+    ]);
+    const unseen = await repo.unseenUpdates(8);
+    expect(unseen.map((u) => u.id)).toEqual(['new', 'old']);
   });
 
   it('persists and reads settings', async () => {

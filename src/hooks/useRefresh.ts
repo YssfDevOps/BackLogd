@@ -16,6 +16,11 @@ export function useUpdates(limit = 30) {
   );
 }
 
+/** Home What's new: only items the user has not dismissed yet. */
+export function useUnseenUpdates(limit = 8) {
+  return useLiveQuery(() => libraryRepository.unseenUpdates(limit), [limit]);
+}
+
 export function useUnseenUpdateCount(): number {
   return useLiveQuery(() => db.updates.filter((u) => !u.seen).count(), []) ?? 0;
 }
@@ -60,4 +65,8 @@ export function useManualRefresh() {
 
 export function markUpdatesSeen(): Promise<void> {
   return libraryRepository.markUpdatesSeen();
+}
+
+export function clearUpdates(): Promise<void> {
+  return libraryRepository.clearUpdates();
 }
