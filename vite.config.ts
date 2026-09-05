@@ -144,8 +144,8 @@ export default defineConfig({
         short_name: 'BackLogd',
         description:
           'Local-first tracker for your TV shows, movies, and games. Your data stays on your device.',
-        theme_color: '#0b0d12',
-        background_color: '#0b0d12',
+        theme_color: '#070b14',
+        background_color: '#070b14',
         display: 'standalone',
         start_url: base,
         scope: base,

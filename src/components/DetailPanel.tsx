@@ -482,9 +482,6 @@ export function DetailPanel({
       aria-label={metadata.title}
     >
       <div className="panel" ref={panelRef} onClick={(e) => e.stopPropagation()}>
-        <button className="panel-close" onClick={onClose} aria-label="Close details">
-          <CloseIcon />
-        </button>
         <div className="panel-cinema">
           <div
             className="backdrop"
@@ -532,24 +529,29 @@ export function DetailPanel({
         </div>
 
         <div className="panel-track">
-          <div className="panel-tabs" role="tablist" aria-label="Title details">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={trackTab === 'progress'}
-              className={trackTab === 'progress' ? 'active' : ''}
-              onClick={() => setTrackTab('progress')}
-            >
-              Progress
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={trackTab === 'details'}
-              className={trackTab === 'details' ? 'active' : ''}
-              onClick={() => setTrackTab('details')}
-            >
-              Details
+          <div className="panel-track-head">
+            <div className="panel-tabs" role="tablist" aria-label="Title details">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={trackTab === 'progress'}
+                className={trackTab === 'progress' ? 'active' : ''}
+                onClick={() => setTrackTab('progress')}
+              >
+                Progress
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={trackTab === 'details'}
+                className={trackTab === 'details' ? 'active' : ''}
+                onClick={() => setTrackTab('details')}
+              >
+                Details
+              </button>
+            </div>
+            <button className="panel-close" onClick={onClose} aria-label="Close details">
+              <CloseIcon />
             </button>
           </div>
 
