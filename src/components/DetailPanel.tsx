@@ -47,7 +47,7 @@ import { libraryPathFor } from '../domain/activity';
 import { canonicalizeWatchProvider } from '../domain/watchProviders';
 import { displayPosterUrl } from '../domain/covers';
 import { isAnime } from '../domain/anime';
-import { buildAnimeWatchOrder } from '../domain/animeMovies';
+import { buildAnimeWatchOrder, type WatchOrderEntry } from '../domain/animeMovies';
 import {
   displayEpisodeNumber,
   displaySeasonForProgress,
@@ -68,6 +68,61 @@ import {
   isFutureDate,
   parsePosition,
 } from '../utils/time';
+import { formatNowEpisodeLine, truncateAtWord } from '../utils/text';
+import type { MessageKey, MessageVars } from '../i18n/messages';
+
+type Translate = (key: MessageKey, vars?: MessageVars) => string;
+
+function episodeGridClass(count: number): string {
+  if (count > 32) return 'episode-grid dense packed';
+  if (count > 16) return 'episode-grid dense';
+  return 'episode-grid';
+}
+
+function WatchOrderChips({
+  entries,
+  movieInLibrary,
+  addingRelatedId,
+  onAdd,
+  t,
+}: {
+  entries: WatchOrderEntry[];
+  movieInLibrary: (providerId: string) => boolean;
+  addingRelatedId: string | null;
+  onAdd: (entry: Extract<WatchOrderEntry, { kind: 'movie' }>) => void;
+  t: Translate;
+}) {
+  return (
+    <div className="watch-order">
+      <span className="metric-label">{t('watchOrderTitle')}</span>
+      <div className="watch-order-flow">
+        {entries.map((entry, index) => (
+          <div key={entry.key} className={`watch-order-chip ${entry.kind}`}>
+            <span className="watch-order-n">{index + 1}</span>
+            <span className="watch-order-chip-label" title={entry.label}>
+              {truncateAtWord(entry.label, 28)}
+            </span>
+            {entry.kind === 'movie' ? (
+              movieInLibrary(entry.related.providerId) ? (
+                <span className="chip quiet">{t('inLibrary')}</span>
+              ) : (
+                <button
+                  type="button"
+                  className="btn sm"
+                  disabled={addingRelatedId === entry.related.providerId}
+                  aria-label={t('addMovie')}
+                  onClick={() => onAdd(entry)}
+                >
+                  {t('addMovie')}
+                </button>
+              )
+            ) : null}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 interface Props {
   item: LibraryItem;
@@ -471,11 +526,19 @@ export function DetailPanel({
     </Metric>
   );
 
-  const detailsBody = (
-    <div className="panel-details">
-      {metadata.overview ? (
-        <ExpandableText className="overview" text={metadata.overview} collapsedChars={520} />
-      ) : null}
+  const notesField = (
+    <div className="field notes-field">
+      <label htmlFor="notes">{t('notes')}</label>
+      <textarea
+        id="notes"
+        value={item.notes ?? ''}
+        onChange={(e) => onChange({ notes: e.target.value })}
+      />
+    </div>
+  );
+
+  const ratingTags = (
+    <>
       <div className="metric-grid">
         <Metric label="Rating">
           <input
@@ -501,7 +564,7 @@ export function DetailPanel({
               onChange({
                 tags: e.target.value
                   .split(',')
-                  .map((t) => t.trim())
+                  .map((tag) => tag.trim())
                   .filter(Boolean),
               })
             }
@@ -522,8 +585,75 @@ export function DetailPanel({
           ))}
         </div>
       ) : null}
+    </>
+  );
 
+  const detailActions = (
+    <>
+      {refreshError ? <div className="notice error">{refreshError}</div> : null}
+      {shareError ? <div className="notice error">{shareError}</div> : null}
+      <div className="now-actions">
+        <button
+          className="btn sm"
+          disabled={sharing}
+          onClick={() => {
+            setSharing(true);
+            setShareError('');
+            void downloadShareCard(item)
+              .catch(() => setShareError(t('shareFailed')))
+              .finally(() => setSharing(false));
+          }}
+        >
+          {sharing ? t('sharing') : t('shareCard')}
+        </button>
+        {onRefresh && item.provider !== 'manual' ? (
+          <button className="btn sm" onClick={onRefresh} disabled={refreshing}>
+            {refreshing ? t('refreshing') : t('refresh')}
+          </button>
+        ) : null}
+        {!confirmRemove ? (
+          <button className="btn sm danger" onClick={() => setConfirmRemove(true)}>
+            {t('remove')}
+          </button>
+        ) : (
+          <>
+            <button className="btn sm danger" onClick={onRemove}>
+              {t('confirm')}
+            </button>
+            <button className="btn sm ghost" onClick={() => setConfirmRemove(false)}>
+              {t('cancel')}
+            </button>
+          </>
+        )}
+      </div>
+    </>
+  );
+
+  const detailsBody = (
+    <div className={`panel-details ${item.mediaType}`}>
+      {item.mediaType === 'game' || !metadata.overview ? null : watchOrder.length > 1 ? (
+        <p className="overview compact">
+          {truncateAtWord(metadata.overview.replace(/\s+/g, ' ').trim(), 180)}
+        </p>
+      ) : (
+        <ExpandableText className="overview" text={metadata.overview} collapsedChars={240} />
+      )}
+      {ratingTags}
       {item.mediaType === 'tv' && isTmdbTv ? positionField : null}
+      {relatedFlash ? (
+        <div className="notice success" role="status">
+          {relatedFlash}
+        </div>
+      ) : null}
+      {watchOrder.length > 1 ? (
+        <WatchOrderChips
+          entries={watchOrder}
+          movieInLibrary={movieInLibrary}
+          addingRelatedId={addingRelatedId}
+          onAdd={(entry) => void addRelatedMovie(entry.related)}
+          t={t}
+        />
+      ) : null}
 
       {item.mediaType === 'game' && item.game ? (
         <>
@@ -547,20 +677,6 @@ export function DetailPanel({
                 options={platformChoices.map((p) => ({ value: p, label: p }))}
               />
             ) : null}
-            <Metric label="My expected hours">
-              <input
-                id="manualHours"
-                type="number"
-                min={0}
-                step={0.5}
-                value={item.game.manualExpectedHours ?? ''}
-                onChange={(e) =>
-                  setGame({
-                    manualExpectedHours: e.target.value ? Number(e.target.value) : undefined,
-                  })
-                }
-              />
-            </Metric>
           </div>
           {lengthLine ? <p className="hint">{lengthLine}</p> : null}
           <button className="btn sm" onClick={fetchLength} disabled={fetchingLength}>
@@ -622,50 +738,8 @@ export function DetailPanel({
         </>
       ) : null}
 
-      <div className="field" style={{ margin: 0 }}>
-        <label htmlFor="notes">{t('notes')}</label>
-        <textarea
-          id="notes"
-          value={item.notes ?? ''}
-          onChange={(e) => onChange({ notes: e.target.value })}
-        />
-      </div>
-      {refreshError ? <div className="notice error">{refreshError}</div> : null}
-      {shareError ? <div className="notice error">{shareError}</div> : null}
-      <div className="now-actions">
-        <button
-          className="btn sm"
-          disabled={sharing}
-          onClick={() => {
-            setSharing(true);
-            setShareError('');
-            void downloadShareCard(item)
-              .catch(() => setShareError(t('shareFailed')))
-              .finally(() => setSharing(false));
-          }}
-        >
-          {sharing ? t('sharing') : t('shareCard')}
-        </button>
-        {onRefresh && item.provider !== 'manual' ? (
-          <button className="btn sm" onClick={onRefresh} disabled={refreshing}>
-            {refreshing ? t('refreshing') : t('refresh')}
-          </button>
-        ) : null}
-        {!confirmRemove ? (
-          <button className="btn sm danger" onClick={() => setConfirmRemove(true)}>
-            {t('remove')}
-          </button>
-        ) : (
-          <>
-            <button className="btn sm danger" onClick={onRemove}>
-              {t('confirm')}
-            </button>
-            <button className="btn sm ghost" onClick={() => setConfirmRemove(false)}>
-              {t('cancel')}
-            </button>
-          </>
-        )}
-      </div>
+      {item.mediaType === 'game' ? null : notesField}
+      {detailActions}
     </div>
   );
 
@@ -776,12 +850,14 @@ export function DetailPanel({
               {item.mediaType === 'tv' ? (
                 <>
                   <div className="now-strip">
-                    <div>
+                    <div className="now-strip-copy">
                       <div className="metric-label">{t('now')}</div>
                       <div className="metric-value">
-                        {progressDisplay?.label ?? `Season ${currentSeason}`} · E
-                        {displayEpisodeNumber(item.progress?.episodeNumber ?? 1, progressDisplay)}
-                        {currentEpisodeTitle ? ` · ${currentEpisodeTitle}` : ''}
+                        {formatNowEpisodeLine(
+                          progressDisplay?.label ?? `Season ${currentSeason}`,
+                          displayEpisodeNumber(item.progress?.episodeNumber ?? 1, progressDisplay),
+                          currentEpisodeTitle,
+                        )}
                       </div>
                       {currentAirDate ? (
                         <div className={`metric-hint ${currentUnreleased ? 'unreleased' : ''}`}>
@@ -805,12 +881,6 @@ export function DetailPanel({
                       ) : null}
                     </div>
                   </div>
-
-                  {relatedFlash ? (
-                    <div className="notice success" role="status">
-                      {relatedFlash}
-                    </div>
-                  ) : null}
 
                   {displays.length <= 12 ? (
                     <div className="season-pills" role="listbox" aria-label="Season">
@@ -869,7 +939,7 @@ export function DetailPanel({
                         <div className="skeleton" style={{ height: 72 }} />
                       ) : visibleEpisodes.length > 0 ? (
                         <div
-                          className={`episode-grid${visibleEpisodes.length > 24 ? ' dense' : ''}`}
+                          className={episodeGridClass(visibleEpisodes.length)}
                           role="listbox"
                           aria-label="Episodes"
                         >
@@ -946,51 +1016,6 @@ export function DetailPanel({
                       {positionField}
                     </div>
                   )}
-
-                  {watchOrder.length > 1 ? (
-                    <div className="watch-order">
-                      <span className="metric-label">{t('watchOrderTitle')}</span>
-                      <p className="watch-order-lede">{t('watchOrderLede')}</p>
-                      {watchOrder.map((entry, index) => (
-                        <div key={entry.key} className="watch-order-row">
-                          <span className="watch-order-n">{index + 1}</span>
-                          {entry.kind === 'movie' && entry.related.posterUrl ? (
-                            <img
-                              className="watch-order-poster"
-                              src={entry.related.posterUrl}
-                              alt=""
-                              referrerPolicy="no-referrer"
-                            />
-                          ) : null}
-                          <div className="watch-order-copy">
-                            <strong>{entry.label}</strong>
-                            <span>
-                              {entry.kind === 'season'
-                                ? t('thisShow')
-                                : formatReleaseLabel(entry.date, 'year') || t('upcomingBadge')}
-                              {entry.date && entry.kind === 'season'
-                                ? ` · ${formatReleaseLabel(entry.date, 'year')}`
-                                : ''}
-                            </span>
-                          </div>
-                          {entry.kind === 'movie' ? (
-                            movieInLibrary(entry.related.providerId) ? (
-                              <span className="chip">{t('inLibrary')}</span>
-                            ) : (
-                              <button
-                                type="button"
-                                className="btn sm"
-                                disabled={addingRelatedId === entry.related.providerId}
-                                onClick={() => void addRelatedMovie(entry.related)}
-                              >
-                                {t('addMovie')}
-                              </button>
-                            )
-                          ) : null}
-                        </div>
-                      ))}
-                    </div>
-                  ) : null}
 
                   {item.trackingState === 'completed' ? (
                     <div className="now-actions">
@@ -1072,32 +1097,50 @@ export function DetailPanel({
                     )}
                   </div>
                   {ownership === 'owned' ? (
-                    <Metric
-                      label="Hours"
-                      hint={
-                        hourTarget
-                          ? `${item.game.hoursPlayed ?? 0}h of ~${Math.round(hourTarget * 10) / 10}h`
-                          : undefined
-                      }
-                    >
-                      <input
-                        id="hoursPlayed"
-                        type="number"
-                        min={0}
-                        step={0.5}
-                        value={item.game.hoursPlayed ?? ''}
-                        onChange={(e) =>
-                          setGame({
-                            hoursPlayed: e.target.value ? Number(e.target.value) : undefined,
-                          })
+                    <div className="metric-grid">
+                      <Metric
+                        label="Hours"
+                        hint={
+                          hourTarget
+                            ? `${item.game.hoursPlayed ?? 0}h of ~${Math.round(hourTarget * 10) / 10}h`
+                            : undefined
                         }
-                      />
-                      {hourPct !== undefined ? (
-                        <div className="hours-track" aria-hidden>
-                          <div className="hours-fill" style={{ width: `${hourPct}%` }} />
-                        </div>
-                      ) : null}
-                    </Metric>
+                      >
+                        <input
+                          id="hoursPlayed"
+                          type="number"
+                          min={0}
+                          step={0.5}
+                          value={item.game.hoursPlayed ?? ''}
+                          onChange={(e) =>
+                            setGame({
+                              hoursPlayed: e.target.value ? Number(e.target.value) : undefined,
+                            })
+                          }
+                        />
+                        {hourPct !== undefined ? (
+                          <div className="hours-track" aria-hidden>
+                            <div className="hours-fill" style={{ width: `${hourPct}%` }} />
+                          </div>
+                        ) : null}
+                      </Metric>
+                      <Metric label="My expected hours">
+                        <input
+                          id="manualHours"
+                          type="number"
+                          min={0}
+                          step={0.5}
+                          value={item.game.manualExpectedHours ?? ''}
+                          onChange={(e) =>
+                            setGame({
+                              manualExpectedHours: e.target.value
+                                ? Number(e.target.value)
+                                : undefined,
+                            })
+                          }
+                        />
+                      </Metric>
+                    </div>
                   ) : (
                     <button
                       className="btn primary sm"
@@ -1111,12 +1154,11 @@ export function DetailPanel({
                       New playthrough
                     </button>
                   ) : null}
+                  {notesField}
                   {metadata.overview ? (
-                    <ExpandableText
-                      className="overview"
-                      text={metadata.overview}
-                      collapsedChars={360}
-                    />
+                    <p className="overview compact">
+                      {truncateAtWord(metadata.overview.replace(/\s+/g, ' ').trim(), 160)}
+                    </p>
                   ) : null}
                 </>
               ) : null}

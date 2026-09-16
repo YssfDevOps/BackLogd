@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { normalizeWhitespace, truncateAtWord } from './text';
+import { formatNowEpisodeLine, normalizeWhitespace, truncateAtWord } from './text';
 
 describe('truncateAtWord', () => {
   it('returns short text unchanged', () => {
@@ -25,5 +25,23 @@ describe('truncateAtWord', () => {
 describe('normalizeWhitespace', () => {
   it('collapses newlines and repeated spaces', () => {
     expect(normalizeWhitespace('a\n\n  b   c\t d')).toBe('a b c d');
+  });
+});
+
+describe('formatNowEpisodeLine', () => {
+  it('omits the title when it is empty', () => {
+    expect(formatNowEpisodeLine('Season 1', 2)).toBe('Season 1 · E2');
+  });
+
+  it('keeps a short title in full', () => {
+    expect(formatNowEpisodeLine('Season 1', 1, 'Pilot', 42)).toBe('Season 1 · E1 · Pilot');
+  });
+
+  it('truncates long TMDB filenames so the now-strip stays one line', () => {
+    const line = formatNowEpisodeLine('season_1.0', 2, 'eps1.1_ones-and-zer0es.mpeg', 42);
+    expect(line.startsWith('season_1.0 · E2 · ')).toBe(true);
+    expect(line.endsWith('…')).toBe(true);
+    expect(line.length).toBeLessThanOrEqual(43);
+    expect(line.includes('eps1.1_ones-and-zer0es.mpeg')).toBe(false);
   });
 });

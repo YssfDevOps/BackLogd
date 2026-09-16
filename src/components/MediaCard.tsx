@@ -74,11 +74,9 @@ export function MediaCard({ item, onOpen, layout = 'grid' }: Props) {
     </span>
   );
 
-  const screenshotOnly = item.mediaType === 'game' && !metadata.coverUrl;
-
   return (
     <div
-      className={`card ${layout === 'list' ? 'list' : ''} card-${item.mediaType}${screenshotOnly ? ' card-shot' : ''}`}
+      className={`card ${layout === 'list' ? 'list' : ''} card-${item.mediaType}`}
       role="button"
       tabIndex={0}
       aria-label={`Open ${metadata.title}`}
