@@ -32,7 +32,18 @@ interface TmdbSearchItem {
   status?: string;
   last_episode_to_air?: TmdbEpisode | null;
   next_episode_to_air?: TmdbEpisode | null;
-  seasons?: { season_number: number; air_date?: string | null; episode_count?: number }[];
+  original_language?: string;
+  belongs_to_collection?: {
+    id: number;
+    name?: string;
+    poster_path?: string | null;
+  } | null;
+  seasons?: {
+    season_number: number;
+    name?: string | null;
+    air_date?: string | null;
+    episode_count?: number;
+  }[];
   'watch/providers'?: {
     results?: Record<
       string,
@@ -52,6 +63,7 @@ interface TmdbEpisode {
   air_date?: string | null;
   name?: string;
   overview?: string;
+  still_path?: string | null;
 }
 
 type TmdbGenreKind = 'movie' | 'tv';
@@ -177,9 +189,21 @@ export class TmdbProvider implements MetadataProvider {
       nextEpisodeName: nextAired?.name,
       nextSeasonNumber: futureSeason?.season_number,
       nextSeasonAirDate: futureSeason?.air_date ?? undefined,
+      originalLanguage: item.original_language,
+      collectionId: item.belongs_to_collection?.id
+        ? `tmdb-col:${item.belongs_to_collection.id}`
+        : undefined,
+      collectionName: item.belongs_to_collection?.name,
+      collectionPosterUrl: item.belongs_to_collection?.poster_path
+        ? `${IMAGE_BASE}/w342${item.belongs_to_collection.poster_path}`
+        : undefined,
       seasonEpisodeCounts: (item.seasons ?? [])
         .filter((s) => typeof s.episode_count === 'number' && s.episode_count > 0)
-        .map((s) => ({ season: s.season_number, episodes: s.episode_count as number })),
+        .map((s) => ({
+          season: s.season_number,
+          episodes: s.episode_count as number,
+          name: s.name ?? undefined,
+        })),
     };
   }
 
@@ -232,6 +256,7 @@ export class TmdbProvider implements MetadataProvider {
         name: e.name ?? `Episode ${e.episode_number}`,
         airDate: e.air_date ?? undefined,
         overview: e.overview,
+        stillUrl: e.still_path ? `${IMAGE_BASE}/w300${e.still_path}` : undefined,
       }));
   }
 }

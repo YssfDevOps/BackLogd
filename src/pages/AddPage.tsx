@@ -5,28 +5,39 @@ import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { libraryRepository } from '../db/repository';
 import { buildLibraryItem, MEDIA_LABELS, TRACKING_LABELS, TRACKING_STATES } from '../domain/media';
 import { GAME_ADD_LABELS, GAME_ADD_STATES } from '../domain/game';
+import { findExistingDuplicate } from '../domain/duplicates';
+import { displayPosterUrl } from '../domain/covers';
 import type { GamePlayState, MediaType, TrackingState } from '../domain/types';
 import { ProviderError, type ProviderSearchResult } from '../providers/types';
 import { formatReleaseLabel } from '../utils/time';
 import { Select } from '../components/Select';
 import { ExpandableText } from '../components/ExpandableText';
-import { FilmIcon, GameIcon, SearchIcon, TvIcon } from '../components/icons';
+import { FilmIcon, GameIcon, LayersIcon, SearchIcon, TvIcon } from '../components/icons';
+import { useI18n } from '../i18n/useI18n';
 
 const TYPES: MediaType[] = ['tv', 'movie', 'game'];
+type SearchScope = MediaType | 'all';
 
 const TYPE_TILES = [
-  { key: 'tv' as const, Icon: TvIcon, hint: 'Series from TMDB' },
-  { key: 'movie' as const, Icon: FilmIcon, hint: 'Films from TMDB' },
-  { key: 'game' as const, Icon: GameIcon, hint: 'Games from RAWG' },
+  { key: 'all' as const, Icon: LayersIcon, hintKey: 'searchAllHint' as const },
+  { key: 'tv' as const, Icon: TvIcon, hintKey: 'searchTvHint' as const },
+  { key: 'movie' as const, Icon: FilmIcon, hintKey: 'searchMovieHint' as const },
+  { key: 'game' as const, Icon: GameIcon, hintKey: 'searchGameHint' as const },
 ];
+
+function parseScope(value: string | null): SearchScope {
+  if (value === 'all' || value === null || value === '') return 'all';
+  return TYPES.includes(value as MediaType) ? (value as MediaType) : 'all';
+}
 
 export function AddPage() {
   const [params, setParams] = useSearchParams();
   const { registry } = useSettings();
+  const { t } = useI18n();
   const online = useOnlineStatus();
-  const initialType = (params.get('type') as MediaType) || 'movie';
-  const [mediaType, setMediaType] = useState<MediaType>(
-    TYPES.includes(initialType) ? initialType : 'movie',
+  const [scope, setScope] = useState<SearchScope>(() => parseScope(params.get('type')));
+  const [manualType, setManualType] = useState<MediaType>(
+    TYPES.includes(params.get('type') as MediaType) ? (params.get('type') as MediaType) : 'movie',
   );
 
   const [query, setQuery] = useState('');
@@ -36,18 +47,20 @@ export function AddPage() {
   const [flash, setFlash] = useState<string>('');
   const abortRef = useRef<AbortController | null>(null);
 
-  const provider = registry.providerFor(mediaType);
-  const configured = provider.isConfigured();
+  const mediaType = scope === 'all' ? manualType : scope;
+  const configured =
+    scope === 'all' ? registry.isAnySearchConfigured() : registry.providerFor(scope).isConfigured();
+  const providerName = scope === 'all' ? 'TMDB / RAWG' : registry.providerFor(scope).name;
 
-  const setType = (t: MediaType) => {
-    setMediaType(t);
+  const setType = (next: SearchScope) => {
+    setScope(next);
     setResults([]);
     setSearchState('idle');
-    params.set('type', t);
+    if (next !== 'all') setManualType(next);
+    params.set('type', next);
     setParams(params, { replace: true });
   };
 
-  // Debounced provider search.
   useEffect(() => {
     if (!query.trim() || !configured) {
       setResults([]);
@@ -60,7 +73,10 @@ export function AddPage() {
       abortRef.current = controller;
       setSearchState('loading');
       try {
-        const found = await registry.search(query.trim(), mediaType, controller.signal);
+        const found =
+          scope === 'all'
+            ? await registry.searchAll(query.trim(), controller.signal)
+            : await registry.search(query.trim(), scope, controller.signal);
         setResults(found);
         setSearchState('done');
       } catch (err) {
@@ -77,7 +93,7 @@ export function AddPage() {
       }
     }, 400);
     return () => clearTimeout(handle);
-  }, [query, mediaType, configured, registry]);
+  }, [query, scope, configured, registry]);
 
   const addFromResult = async (
     result: ProviderSearchResult,
@@ -90,12 +106,15 @@ export function AddPage() {
       result.mediaType,
     );
     if (existing) {
-      setFlash(`“${result.metadata.title}” is already in your library.`);
+      setFlash(`“${result.metadata.title}” ${t('alreadyInLibrary')}`);
       return;
     }
-    // Enrich with full details (genres, runtime, seasons) so nothing needs to be
-    // entered by hand. Fall back to the search metadata if the details call fails
-    // (e.g. offline or rate-limited), keeping the add resilient.
+    const catalog = await libraryRepository.all();
+    const dup = findExistingDuplicate(catalog, result);
+    if (dup) {
+      setFlash(`“${result.metadata.title}” ${t('alreadyInLibrary')}`);
+      return;
+    }
     let metadata = result.metadata;
     try {
       const full = await registry
@@ -106,6 +125,7 @@ export function AddPage() {
         ...full,
         genres: full.genres.length ? full.genres : result.metadata.genres,
         posterUrl: full.posterUrl ?? result.metadata.posterUrl,
+        coverUrl: full.coverUrl ?? result.metadata.coverUrl,
         backdropUrl: full.backdropUrl ?? result.metadata.backdropUrl,
       };
     } catch {
@@ -123,33 +143,33 @@ export function AddPage() {
     setFlash(`Added “${metadata.title}” to ${MEDIA_LABELS[result.mediaType]}.`);
   };
 
+  const tileLabel = (key: SearchScope) => (key === 'all' ? t('searchAll') : MEDIA_LABELS[key]);
+
   return (
     <div>
       <div className="page-header">
         <div>
-          <div className="page-title">Search & Add</div>
-          <div className="page-subtitle">
-            Find a title from a provider, or add a custom entry you already own.
-          </div>
+          <div className="page-title">{t('addTitle')}</div>
+          <div className="page-subtitle">{t('addSubtitle')}</div>
         </div>
       </div>
 
       <div className="type-launch add-types" role="tablist" aria-label="Media type">
-        {TYPE_TILES.map(({ key, Icon, hint }) => (
+        {TYPE_TILES.map(({ key, Icon, hintKey }) => (
           <button
             key={key}
             type="button"
-            className={`type-tile ${mediaType === key ? 'active' : ''}`}
-            aria-pressed={mediaType === key}
-            aria-label={MEDIA_LABELS[key]}
+            className={`type-tile ${scope === key ? 'active' : ''}`}
+            aria-pressed={scope === key}
+            aria-label={tileLabel(key)}
             onClick={() => setType(key)}
           >
             <span className="type-tile-icon" aria-hidden>
               <Icon />
             </span>
             <span className="type-tile-copy">
-              <span className="type-tile-label">{MEDIA_LABELS[key]}</span>
-              <span className="type-tile-hint">{hint}</span>
+              <span className="type-tile-label">{tileLabel(key)}</span>
+              <span className="type-tile-hint">{t(hintKey)}</span>
             </span>
           </button>
         ))}
@@ -163,7 +183,7 @@ export function AddPage() {
 
       {!configured && (
         <div className="notice warn">
-          No {provider.name} API key configured, so provider search is disabled. Add your key in{' '}
+          No {providerName} API key configured, so provider search is disabled. Add your key in{' '}
           <Link to="/settings" style={{ color: 'var(--accent)' }}>
             Settings
           </Link>{' '}
@@ -173,7 +193,7 @@ export function AddPage() {
 
       {configured && !online && (
         <div className="notice warn">
-          You're offline — {provider.name} search is unavailable. You can still add a custom entry
+          You're offline — {providerName} search is unavailable. You can still add a custom entry
           below.
         </div>
       )}
@@ -183,7 +203,11 @@ export function AddPage() {
           <div className="search-field search-field-lg">
             <SearchIcon />
             <input
-              placeholder={`Search ${provider.name} for ${MEDIA_LABELS[mediaType].toLowerCase()}…`}
+              placeholder={
+                scope === 'all'
+                  ? t('searchEverywhere')
+                  : `Search ${providerName} for ${MEDIA_LABELS[scope].toLowerCase()}…`
+              }
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               aria-label="Provider search"
@@ -191,7 +215,9 @@ export function AddPage() {
           </div>
           <div className="search-results">
             {searchState === 'idle' && !query.trim() ? (
-              <p className="search-idle">Start typing to search {provider.name}.</p>
+              <p className="search-idle">
+                {scope === 'all' ? t('searchIdleAll') : `Start typing to search ${providerName}.`}
+              </p>
             ) : null}
             {searchState === 'loading' && (
               <>
@@ -206,8 +232,9 @@ export function AddPage() {
             )}
             {results.map((r) => (
               <SearchResultRow
-                key={`${r.provider}-${r.providerId}`}
+                key={`${r.provider}-${r.mediaType}-${r.providerId}`}
                 result={r}
+                showType={scope === 'all'}
                 onAdd={addFromResult}
               />
             ))}
@@ -215,16 +242,23 @@ export function AddPage() {
         </div>
       )}
 
-      <ManualAddForm mediaType={mediaType} onAdded={setFlash} />
+      <ManualAddForm
+        mediaType={mediaType}
+        allowTypePick={scope === 'all'}
+        onTypeChange={setManualType}
+        onAdded={setFlash}
+      />
     </div>
   );
 }
 
 function SearchResultRow({
   result,
+  showType,
   onAdd,
 }: {
   result: ProviderSearchResult;
+  showType: boolean;
   onAdd: (r: ProviderSearchResult, s: TrackingState, playState?: GamePlayState) => void;
 }) {
   const [status, setStatus] = useState<TrackingState>('planned');
@@ -247,25 +281,22 @@ function SearchResultRow({
           ? 'Story + online'
           : 'Single-player'
       : undefined;
+  const poster = displayPosterUrl(result.metadata);
 
   return (
     <div className={`result result-${result.mediaType}`}>
-      <div
-        className="thumb"
-        style={
-          result.metadata.posterUrl
-            ? { backgroundImage: `url(${result.metadata.posterUrl})` }
-            : undefined
-        }
-      />
+      <div className="thumb" style={poster ? { backgroundImage: `url(${poster})` } : undefined} />
       <div className="info">
         <h4>{result.metadata.title}</h4>
         {result.metadata.originalTitle &&
           result.metadata.originalTitle !== result.metadata.title && (
             <p className="result-original">{result.metadata.originalTitle}</p>
           )}
-        {metaBits.length > 0 ? (
+        {metaBits.length > 0 || showType ? (
           <div className="result-meta">
+            {showType ? (
+              <span className="badge upcoming">{MEDIA_LABELS[result.mediaType]}</span>
+            ) : null}
             {metaBits.map((bit) => (
               <span key={bit}>{bit}</span>
             ))}
@@ -281,7 +312,7 @@ function SearchResultRow({
             text={result.metadata.overview}
             collapsedChars={280}
           />
-        ) : metaBits.length === 0 ? (
+        ) : metaBits.length === 0 && !showType ? (
           <p className="result-empty">No description available.</p>
         ) : null}
       </div>
@@ -324,9 +355,13 @@ interface ManualForm {
 
 function ManualAddForm({
   mediaType,
+  allowTypePick,
+  onTypeChange,
   onAdded,
 }: {
   mediaType: MediaType;
+  allowTypePick: boolean;
+  onTypeChange: (type: MediaType) => void;
   onAdded: (msg: string) => void;
 }) {
   const [form, setForm] = useState<ManualForm>({
@@ -396,6 +431,17 @@ function ManualAddForm({
         want a private entry with your own poster and notes.
       </p>
       <form onSubmit={submit}>
+        {allowTypePick ? (
+          <div className="field">
+            <Select
+              id="m-type"
+              label="Type"
+              value={mediaType}
+              onChange={(value) => onTypeChange(value as MediaType)}
+              options={TYPES.map((type) => ({ value: type, label: MEDIA_LABELS[type] }))}
+            />
+          </div>
+        ) : null}
         <div className="field">
           <label htmlFor="m-title">Title *</label>
           <input

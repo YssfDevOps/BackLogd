@@ -32,10 +32,15 @@ import {
   setTrackingState,
   startRewatch,
   logWatchToday,
+  watchUpToEpisode,
 } from '../domain/progress';
 import { deriveTvStatus } from '../domain/tvStatus';
 import { libraryPathFor } from '../domain/activity';
 import { canonicalizeWatchProvider } from '../domain/watchProviders';
+import { displayPosterUrl } from '../domain/covers';
+import { groupAnimeCours, isAnime } from '../domain/anime';
+import { downloadShareCard } from '../utils/shareCard';
+import { useI18n } from '../i18n/useI18n';
 import {
   formatDate,
   formatHours,
@@ -67,9 +72,15 @@ export function DetailPanel({
   refreshing,
   refreshError,
 }: Props) {
-  const { registry } = useSettings();
+  const { registry, settings } = useSettings();
+  const { t } = useI18n();
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [trackTab, setTrackTab] = useState<TrackTab>('progress');
+  const [sharing, setSharing] = useState(false);
+  const [shareError, setShareError] = useState('');
+  const [showSpecials, setShowSpecials] = useState(
+    settings.hideSpecials === false || (item.progress?.seasonNumber ?? 1) === 0,
+  );
   const [positionText, setPositionText] = useState(
     formatPosition(item.progress?.positionSeconds).replace('--:--', ''),
   );
@@ -122,7 +133,9 @@ export function DetailPanel({
     setTrackTab('progress');
     setEpisodeSeason(item.progress?.seasonNumber ?? 1);
     setConfirmRemove(false);
-  }, [item.localId, item.progress?.seasonNumber]);
+    setShareError('');
+    setShowSpecials(settings.hideSpecials === false || (item.progress?.seasonNumber ?? 1) === 0);
+  }, [item.localId, item.progress?.seasonNumber, settings.hideSpecials]);
 
   useEffect(() => {
     setEpisodeCache({});
@@ -168,6 +181,7 @@ export function DetailPanel({
   }, []);
 
   const { metadata } = item;
+  const poster = displayPosterUrl(metadata);
   const dateLabel =
     item.mediaType === 'movie' || metadata.releaseState === 'upcoming'
       ? formatReleaseLabel(metadata.releaseDate, 'full')
@@ -249,10 +263,24 @@ export function DetailPanel({
     maxSeasonNumber(item) ?? metadata.totalSeasons ?? item.progress?.seasonNumber ?? 1,
   );
   const hasSpecials = (item.metadata.seasonEpisodeCounts ?? []).some((s) => s.season === 0);
+  const courGroups = isAnime(item) ? groupAnimeCours(item.metadata.seasonEpisodeCounts ?? []) : [];
   const seasonOptions = [
-    ...(hasSpecials ? [0] : []),
-    ...Array.from({ length: seasonCount }, (_, i) => i + 1),
+    ...(hasSpecials && showSpecials ? [0] : []),
+    ...(courGroups.length > 0
+      ? courGroups.flatMap((g) => g.seasons)
+      : Array.from({ length: seasonCount }, (_, i) => i + 1)),
   ];
+  const courFor = (n: number) => courGroups.find((g) => g.seasons.includes(n));
+  const seasonPillLabel = (n: number) => {
+    if (n === 0) return 'Sp';
+    const cour = courFor(n);
+    if (cour) return cour.label.replace(/^Cour\s+/i, 'C');
+    return String(n);
+  };
+  const seasonFullLabel = (n: number) => {
+    if (n === 0) return 'Specials';
+    return courFor(n)?.label ?? `Season ${n}`;
+  };
   const currentSeason = item.progress?.seasonNumber ?? 1;
   const liveEpisodeMax = liveMaxFor(currentSeason);
   const maxEpisodeThisSeason = liveEpisodeMax ?? episodeCountForSeason(item, currentSeason);
@@ -502,7 +530,21 @@ export function DetailPanel({
         />
       </div>
       {refreshError ? <div className="notice error">{refreshError}</div> : null}
+      {shareError ? <div className="notice error">{shareError}</div> : null}
       <div className="now-actions">
+        <button
+          className="btn sm"
+          disabled={sharing}
+          onClick={() => {
+            setSharing(true);
+            setShareError('');
+            void downloadShareCard(item)
+              .catch(() => setShareError(t('shareFailed')))
+              .finally(() => setSharing(false));
+          }}
+        >
+          {sharing ? t('sharing') : t('shareCard')}
+        </button>
         {onRefresh && item.provider !== 'manual' ? (
           <button className="btn sm" onClick={onRefresh} disabled={refreshing}>
             {refreshing ? 'Refreshing…' : 'Refresh'}
@@ -539,16 +581,16 @@ export function DetailPanel({
           <div
             className="backdrop"
             style={
-              metadata.backdropUrl || metadata.posterUrl
-                ? { backgroundImage: `url(${metadata.backdropUrl ?? metadata.posterUrl})` }
+              metadata.backdropUrl || poster
+                ? { backgroundImage: `url(${metadata.backdropUrl ?? poster})` }
                 : { background: 'linear-gradient(135deg, var(--bg-3), var(--bg-1))' }
             }
           >
             <div className="panel-cinema-copy">
-              {metadata.posterUrl ? (
+              {poster ? (
                 <div
                   className="panel-poster"
-                  style={{ backgroundImage: `url(${metadata.posterUrl})` }}
+                  style={{ backgroundImage: `url(${poster})` }}
                   aria-hidden
                 />
               ) : null}
@@ -575,6 +617,14 @@ export function DetailPanel({
                       </Link>
                     ))}
                   </div>
+                ) : null}
+                {metadata.collectionId && metadata.collectionName ? (
+                  <Link
+                    className="chip clickable"
+                    to={`/collections?set=${encodeURIComponent(metadata.collectionId)}`}
+                  >
+                    {metadata.collectionName}
+                  </Link>
                 ) : null}
               </div>
             </div>
@@ -667,7 +717,7 @@ export function DetailPanel({
                           className={`season-pill ${episodeSeason === n ? 'active' : ''}`}
                           onClick={() => browseSeason(n)}
                         >
-                          {n === 0 ? 'Sp' : n}
+                          {seasonPillLabel(n)}
                         </button>
                       ))}
                     </div>
@@ -678,7 +728,7 @@ export function DetailPanel({
                       onChange={(value) => browseSeason(Number(value))}
                       options={seasonOptions.map((n) => ({
                         value: String(n),
-                        label: n === 0 ? 'Specials' : `Season ${n}`,
+                        label: seasonFullLabel(n),
                       }))}
                     />
                   )}
@@ -687,9 +737,22 @@ export function DetailPanel({
                     <div className="episode-block">
                       <div className="episode-tools">
                         <span className="metric-label">
-                          {episodeSeason === 0 ? 'Specials' : `Season ${episodeSeason}`}
+                          {seasonFullLabel(episodeSeason)}
                           {episodes?.length ? ` · ${episodes.length}` : ''}
                         </span>
+                        {hasSpecials ? (
+                          <button
+                            type="button"
+                            className="btn ghost sm"
+                            onClick={() => {
+                              const next = !showSpecials;
+                              setShowSpecials(next);
+                              if (!next && episodeSeason === 0) browseSeason(1);
+                            }}
+                          >
+                            {showSpecials ? t('hideSpecialsAction') : t('showSpecials')}
+                          </button>
+                        ) : null}
                       </div>
                       {episodesLoading ? (
                         <div className="skeleton" style={{ height: 72 }} />
@@ -699,27 +762,60 @@ export function DetailPanel({
                             const current =
                               item.progress?.seasonNumber === ep.seasonNumber &&
                               item.progress?.episodeNumber === ep.episodeNumber;
+                            const watched =
+                              (item.progress?.seasonNumber ?? 1) > ep.seasonNumber ||
+                              ((item.progress?.seasonNumber ?? 1) === ep.seasonNumber &&
+                                (item.progress?.episodeNumber ?? 1) > ep.episodeNumber);
                             const unreleased = isFutureDate(ep.airDate);
                             const shortDate = formatShortDate(ep.airDate);
                             const airLabel = ep.airDate
                               ? `${unreleased ? 'airs' : 'aired'} ${formatDate(ep.airDate)}`
                               : 'air date unknown';
                             return (
-                              <button
-                                key={ep.episodeNumber}
-                                type="button"
-                                role="option"
-                                aria-selected={current}
-                                className={`episode-cell ${current ? 'current' : ''} ${unreleased ? 'unreleased' : ''}`}
-                                onClick={() => setToEpisode(ep)}
-                                title={`${ep.name} · ${airLabel}`}
-                                aria-label={`Episode ${ep.episodeNumber}${ep.name ? `, ${ep.name}` : ''}, ${airLabel}`}
-                              >
-                                <span className="episode-num">{ep.episodeNumber}</span>
-                                {shortDate ? (
-                                  <span className="episode-date">{shortDate}</span>
-                                ) : null}
-                              </button>
+                              <div key={ep.episodeNumber} className="episode-wrap">
+                                <button
+                                  type="button"
+                                  role="option"
+                                  aria-selected={current}
+                                  className={`episode-cell ${current ? 'current' : ''} ${watched ? 'watched' : ''} ${unreleased ? 'unreleased' : ''}`}
+                                  onClick={() => setToEpisode(ep)}
+                                  aria-label={`Episode ${ep.episodeNumber}${ep.name ? `, ${ep.name}` : ''}, ${airLabel}`}
+                                >
+                                  <span className="episode-num">{ep.episodeNumber}</span>
+                                  {shortDate ? (
+                                    <span className="episode-date">{shortDate}</span>
+                                  ) : null}
+                                </button>
+                                <div className="episode-pop" role="tooltip">
+                                  {ep.stillUrl ? (
+                                    <div
+                                      className="episode-still"
+                                      style={{ backgroundImage: `url(${ep.stillUrl})` }}
+                                    />
+                                  ) : null}
+                                  <div className="episode-pop-copy">
+                                    <strong>{ep.name}</strong>
+                                    <span>{airLabel}</span>
+                                    <button
+                                      type="button"
+                                      className="btn sm"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        onChange(
+                                          watchUpToEpisode(
+                                            item,
+                                            ep.seasonNumber,
+                                            ep.episodeNumber,
+                                            ep.name,
+                                          ),
+                                        );
+                                      }}
+                                    >
+                                      {t('watchedUpTo')}
+                                    </button>
+                                  </div>
+                                </div>
+                              </div>
                             );
                           })}
                         </div>

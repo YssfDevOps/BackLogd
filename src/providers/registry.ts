@@ -35,4 +35,26 @@ export class ProviderRegistry {
   ): Promise<ProviderSearchResult[]> {
     return this.providerFor(mediaType).search(query, mediaType, signal);
   }
+
+  /** Search TV, movies, and games in parallel when those providers are configured. */
+  async searchAll(query: string, signal?: AbortSignal): Promise<ProviderSearchResult[]> {
+    const tasks: Promise<ProviderSearchResult[]>[] = [];
+    if (this.tmdb.isConfigured()) {
+      tasks.push(this.tmdb.search(query, 'tv', signal));
+      tasks.push(this.tmdb.search(query, 'movie', signal));
+    }
+    if (this.rawg.isConfigured()) {
+      tasks.push(this.rawg.search(query, 'game', signal));
+    }
+    const settled = await Promise.allSettled(tasks);
+    const rows: ProviderSearchResult[] = [];
+    for (const result of settled) {
+      if (result.status === 'fulfilled') rows.push(...result.value);
+    }
+    return rows;
+  }
+
+  isAnySearchConfigured(): boolean {
+    return this.tmdb.isConfigured() || this.rawg.isConfigured();
+  }
 }

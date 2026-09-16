@@ -72,6 +72,12 @@ describe('TmdbProvider genre resolution', () => {
           genres: [{ id: 878, name: 'Science Fiction' }],
           runtime: 164,
           release_date: '2017-10-06',
+          original_language: 'en',
+          belongs_to_collection: {
+            id: 422837,
+            name: 'Blade Runner Collection',
+            poster_path: '/col.jpg',
+          },
           'watch/providers': {
             results: {
               US: { flatrate: [{ provider_name: 'Netflix' }, { provider_name: 'Max' }] },
@@ -87,6 +93,9 @@ describe('TmdbProvider genre resolution', () => {
     expect(details.genres).toEqual(['Science Fiction']);
     expect(details.runtimeMinutes).toBe(164);
     expect(details.watchProviders).toEqual(['Netflix', 'Max']);
+    expect(details.collectionId).toBe('tmdb-col:422837');
+    expect(details.collectionName).toBe('Blade Runner Collection');
+    expect(details.originalLanguage).toBe('en');
   });
 
   it('maps season episode counts from a TV detail response', async () => {
@@ -115,10 +124,10 @@ describe('TmdbProvider genre resolution', () => {
 
     expect(details.totalSeasons).toBe(5);
     expect(details.seasonEpisodeCounts).toEqual([
-      { season: 0, episodes: 7 },
-      { season: 1, episodes: 7 },
-      { season: 2, episodes: 13 },
-      { season: 5, episodes: 16 },
+      { season: 0, episodes: 7, name: undefined },
+      { season: 1, episodes: 7, name: undefined },
+      { season: 2, episodes: 13, name: undefined },
+      { season: 5, episodes: 16, name: undefined },
     ]);
   });
 
@@ -128,7 +137,13 @@ describe('TmdbProvider genre resolution', () => {
         '/tv/1/season/2',
         {
           episodes: [
-            { season_number: 2, episode_number: 1, name: 'Good News', air_date: '2025-01-17' },
+            {
+              season_number: 2,
+              episode_number: 1,
+              name: 'Good News',
+              air_date: '2025-01-17',
+              still_path: '/still.jpg',
+            },
             {
               season_number: 2,
               episode_number: 2,
@@ -145,7 +160,12 @@ describe('TmdbProvider genre resolution', () => {
     const episodes = await provider.getSeasonEpisodes('1', 2);
 
     expect(episodes).toHaveLength(2);
-    expect(episodes[0]).toMatchObject({ seasonNumber: 2, episodeNumber: 1, name: 'Good News' });
+    expect(episodes[0]).toMatchObject({
+      seasonNumber: 2,
+      episodeNumber: 1,
+      name: 'Good News',
+      stillUrl: expect.stringContaining('/w300/still.jpg'),
+    });
     expect(episodes[1].name).toBe('Goodbye, Mrs. Selvig');
   });
 

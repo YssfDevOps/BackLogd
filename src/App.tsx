@@ -9,6 +9,7 @@ import { UpcomingPage } from './pages/UpcomingPage';
 import { StatsPage } from './pages/StatsPage';
 import { CollectionsPage } from './pages/CollectionsPage';
 import { SettingsPage } from './pages/SettingsPage';
+import { GlancePage } from './pages/GlancePage';
 import { routerBasename } from './utils/base';
 
 const router = createBrowserRouter(
@@ -22,6 +23,7 @@ const router = createBrowserRouter(
         { path: 'movies', element: <LibraryPage mediaType="movie" /> },
         { path: 'games', element: <LibraryPage mediaType="game" /> },
         { path: 'upcoming', element: <UpcomingPage /> },
+        { path: 'glance', element: <GlancePage /> },
         { path: 'collections', element: <CollectionsPage /> },
         { path: 'add', element: <AddPage /> },
         { path: 'stats', element: <StatsPage /> },

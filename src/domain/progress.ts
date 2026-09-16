@@ -237,6 +237,27 @@ export function catchUpToLatest(item: LibraryItem): Partial<LibraryItem> {
   };
 }
 
+/** Jump progress to a specific episode and treat everything before it as watched. */
+export function watchUpToEpisode(
+  item: LibraryItem,
+  season: number,
+  episode: number,
+  episodeTitle?: string,
+): Partial<LibraryItem> {
+  const clamped = clampTvProgress(item, season, episode);
+  return {
+    trackingState: item.trackingState === 'completed' ? 'completed' : 'active',
+    startedAt: item.startedAt ?? nowIso(),
+    progress: {
+      ...item.progress,
+      seasonNumber: clamped.seasonNumber,
+      episodeNumber: clamped.episodeNumber,
+      episodeTitle,
+      positionSeconds: 0,
+    },
+  };
+}
+
 /** Percentage watched for a movie, when both position and runtime are known. */
 export function moviePercent(item: LibraryItem): number | undefined {
   const runtime = item.metadata.runtimeMinutes;

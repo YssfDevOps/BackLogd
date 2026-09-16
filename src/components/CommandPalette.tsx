@@ -16,6 +16,7 @@ const COMMANDS: PaletteCommand[] = [
     hint: 'TV shows waiting on a season',
     to: '/tv?shelf=waiting',
   },
+  { id: 'glance', label: 'Go to Glance', hint: 'PWA widget', to: '/glance' },
   { id: 'collections', label: 'Go to Shelves', hint: 'tags and streaming', to: '/collections' },
   { id: 'add', label: 'Add / Search a title', hint: 'new', to: '/add' },
   { id: 'stats', label: 'Go to Statistics', hint: 'insights', to: '/stats' },

@@ -1,5 +1,6 @@
 import type { MediaType, ProviderMetadata } from '../domain/types';
 import { inferPlayMode } from '../domain/game';
+import { gameArtFromStores } from '../domain/covers';
 import { ProviderError, type MetadataProvider, type ProviderSearchResult } from './types';
 
 const API_BASE = 'https://api.rawg.io/api';
@@ -74,11 +75,16 @@ export class RawgProvider implements MetadataProvider {
     const gameplayTags = (game.tags ?? []).map((t) => t.name).filter(Boolean);
     const genres = game.genres?.map((g) => g.name) ?? [];
     const platforms = game.platforms?.map((p) => p.platform.name) ?? [];
+    const storeLinks = (game.stores ?? [])
+      .filter((s) => s.store?.name)
+      .map((s) => ({ name: s.store!.name, url: s.url }));
+    const art = gameArtFromStores(game.background_image ?? undefined, storeLinks);
     return {
       title: game.name,
       overview: game.description_raw,
-      posterUrl: game.background_image ?? undefined,
-      backdropUrl: game.background_image ?? undefined,
+      posterUrl: art.posterUrl,
+      backdropUrl: art.backdropUrl,
+      coverUrl: art.coverUrl,
       genres,
       releaseDate: game.released ?? undefined,
       releaseState: released === undefined ? 'unknown' : released ? 'released' : 'upcoming',
@@ -91,9 +97,7 @@ export class RawgProvider implements MetadataProvider {
       metacritic: game.metacritic ?? undefined,
       esrbRating: game.esrb_rating?.name,
       communityPlaytimeHours: game.playtime && game.playtime > 0 ? game.playtime : undefined,
-      storeLinks: (game.stores ?? [])
-        .filter((s) => s.store?.name)
-        .map((s) => ({ name: s.store!.name, url: s.url })),
+      storeLinks,
       communityStatusCounts: game.added_by_status,
     };
   }
@@ -117,6 +121,23 @@ export class RawgProvider implements MetadataProvider {
   async getDetails(providerId: string): Promise<ProviderMetadata> {
     const url = this.url(`/games/${providerId}`, {});
     const game = await this.request<RawgGame>(url);
-    return this.toMetadata(game);
+    const metadata = this.toMetadata(game);
+    try {
+      const seriesUrl = this.url(`/games/${providerId}/game-series`, { page_size: '20' });
+      const series = await this.request<{ results?: { id: number; name: string }[] }>(seriesUrl);
+      const names = [game.name, ...(series.results ?? []).map((r) => r.name)];
+      const ids = [game.id, ...(series.results ?? []).map((r) => r.id)];
+      if ((series.results ?? []).length > 0) {
+        const seriesName = [...names].sort((a, b) => a.length - b.length)[0];
+        return {
+          ...metadata,
+          collectionId: `rawg-series:${Math.min(...ids)}`,
+          collectionName: seriesName,
+        };
+      }
+    } catch {
+      // Series data is optional.
+    }
+    return metadata;
   }
 }

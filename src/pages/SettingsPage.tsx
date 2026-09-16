@@ -1,13 +1,24 @@
 import { useRef, useState } from 'react';
 import { useSettings } from '../context/SettingsContext';
+import { useAllItems, useLibraryActions } from '../hooks/useLibrary';
 import { useManualRefresh } from '../hooks/useRefresh';
 import { libraryRepository } from '../db/repository';
 import { SCHEMA_VERSION } from '../db/database';
 import { applyImport, buildBackup, parseBackup, type ImportMode } from '../utils/backup';
+import { ACCENT_OPTIONS } from '../domain/accent';
+import { findDuplicateGroups, preferKeep } from '../domain/duplicates';
+import { displayPosterUrl } from '../domain/covers';
+import type { AccentId, LocaleId } from '../domain/types';
+import { useI18n } from '../i18n/useI18n';
+import { Select } from '../components/Select';
 
 export function SettingsPage() {
   const { settings, updateSettings } = useSettings();
+  const { t } = useI18n();
+  const items = useAllItems();
+  const { mergeDuplicates } = useLibraryActions();
   const { run: runRefresh, running: refreshing, result: refreshResult } = useManualRefresh();
+  const duplicateGroups = findDuplicateGroups(items ?? []);
   const [tmdb, setTmdb] = useState(settings.tmdbApiKey ?? '');
   const [rawg, setRawg] = useState(settings.rawgApiKey ?? '');
   const [proxy, setProxy] = useState(settings.gameLengthProxyUrl ?? '');
@@ -91,20 +102,20 @@ export function SettingsPage() {
 
       <div className="section">
         <div className="section-head">
-          <h2>Appearance</h2>
+          <h2>{t('appearance')}</h2>
         </div>
         <p className="hint" style={{ marginTop: 0 }}>
           Dark and light are designed as two palettes — not an invert. Your choice is saved on this
           device.
         </p>
-        <div className="theme-toggle" role="group" aria-label="Color theme">
+        <div className="theme-toggle" role="group" aria-label={t('themeGroup')}>
           <button
             type="button"
             className={settings.theme !== 'light' ? 'active' : ''}
             aria-pressed={settings.theme !== 'light'}
             onClick={() => void updateSettings({ theme: 'dark' })}
           >
-            Dark
+            {t('themeDark')}
           </button>
           <button
             type="button"
@@ -112,9 +123,52 @@ export function SettingsPage() {
             aria-pressed={settings.theme === 'light'}
             onClick={() => void updateSettings({ theme: 'light' })}
           >
-            Light
+            {t('themeLight')}
           </button>
         </div>
+        <div className="field" style={{ marginTop: 18 }}>
+          <Select
+            id="locale"
+            label={t('language')}
+            value={(settings.locale ?? 'system') as LocaleId}
+            onChange={(value) => void updateSettings({ locale: value as LocaleId })}
+            options={[
+              { value: 'system', label: t('languageSystem') },
+              { value: 'en', label: t('languageEn') },
+              { value: 'es', label: t('languageEs') },
+            ]}
+          />
+        </div>
+        <div className="field">
+          <span className="metric-label">{t('accent')}</span>
+          <div className="accent-swatches" role="group" aria-label={t('accent')}>
+            {ACCENT_OPTIONS.map((option) => (
+              <button
+                key={option.id}
+                type="button"
+                className={`accent-swatch accent-${option.id} ${
+                  (settings.accent ?? 'sky') === option.id ? 'active' : ''
+                }`}
+                aria-pressed={(settings.accent ?? 'sky') === option.id}
+                aria-label={option.label}
+                onClick={() => void updateSettings({ accent: option.id as AccentId })}
+              />
+            ))}
+          </div>
+        </div>
+        <label className="check-row">
+          <input
+            type="checkbox"
+            checked={settings.hideSpecials !== false}
+            onChange={(e) => void updateSettings({ hideSpecials: e.target.checked })}
+          />
+          <span>
+            {t('hideSpecials')}
+            <span className="hint" style={{ display: 'block', marginTop: 4 }}>
+              {t('hideSpecialsHint')}
+            </span>
+          </span>
+        </label>
       </div>
 
       <div className="section">
@@ -216,6 +270,55 @@ export function SettingsPage() {
             {refreshResult.events.length > 0 && ` ${refreshResult.events.length} update(s) found.`}
             {refreshResult.errors > 0 && ` ${refreshResult.errors} could not be reached.`}
           </div>
+        )}
+      </div>
+
+      <div className="section">
+        <div className="section-head">
+          <h2>{t('duplicates')}</h2>
+        </div>
+        <p className="hint" style={{ marginTop: 0 }}>
+          {t('duplicatesHint')}
+        </p>
+        {duplicateGroups.length === 0 ? (
+          <div className="notice">{t('noDuplicates')}</div>
+        ) : (
+          duplicateGroups.map((group) => {
+            const keep = group.items.reduce((a, b) => preferKeep(a, b));
+            return (
+              <div key={group.key} className="dup-group">
+                {group.items.map((item) => (
+                  <div key={item.localId} className="dup-row">
+                    <div
+                      className="thumb"
+                      style={
+                        displayPosterUrl(item.metadata)
+                          ? { backgroundImage: `url(${displayPosterUrl(item.metadata)})` }
+                          : undefined
+                      }
+                    />
+                    <div>
+                      <strong>{item.metadata.title}</strong>
+                      <div className="hint">
+                        {item.provider} · {item.trackingState}
+                      </div>
+                    </div>
+                    {item.localId !== keep.localId ? (
+                      <button
+                        type="button"
+                        className="btn sm"
+                        onClick={() => void mergeDuplicates(keep, item)}
+                      >
+                        {t('merge')}
+                      </button>
+                    ) : (
+                      <span className="chip">Keep</span>
+                    )}
+                  </div>
+                ))}
+              </div>
+            );
+          })
         )}
       </div>
 

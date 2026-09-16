@@ -12,6 +12,7 @@ import { cardProgressPercent } from '../domain/progress';
 import { deriveTvStatus } from '../domain/tvStatus';
 import { formatHours, formatReleaseLabel } from '../utils/time';
 import { formatRelative } from '../utils/relativeTime';
+import { displayPosterUrl } from '../domain/covers';
 import { FilmIcon, GameIcon, TvIcon } from './icons';
 
 interface Props {
@@ -73,9 +74,12 @@ export function MediaCard({ item, onOpen, layout = 'grid' }: Props) {
     </span>
   );
 
+  const poster = displayPosterUrl(metadata);
+  const screenshotOnly = item.mediaType === 'game' && !metadata.coverUrl;
+
   return (
     <div
-      className={`card ${layout === 'list' ? 'list' : ''} card-${item.mediaType}`}
+      className={`card ${layout === 'list' ? 'list' : ''} card-${item.mediaType}${screenshotOnly ? ' card-shot' : ''}`}
       role="button"
       tabIndex={0}
       aria-label={`Open ${metadata.title}`}
@@ -87,11 +91,8 @@ export function MediaCard({ item, onOpen, layout = 'grid' }: Props) {
         }
       }}
     >
-      <div
-        className="poster"
-        style={metadata.posterUrl ? { backgroundImage: `url(${metadata.posterUrl})` } : undefined}
-      >
-        {!metadata.posterUrl && (
+      <div className="poster" style={poster ? { backgroundImage: `url(${poster})` } : undefined}>
+        {!poster && (
           <span className="fallback">
             <TypeMark type={item.mediaType} />
           </span>

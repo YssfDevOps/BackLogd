@@ -52,4 +52,10 @@ describe('AddPage manual add flow', () => {
     expect(screen.getByRole('heading', { name: /Add a custom game/i })).toBeInTheDocument();
     expect(screen.getByLabelText('Title *')).toBeInTheDocument();
   });
+
+  it('offers a single All search tile across TV, movies, and games', async () => {
+    renderAdd();
+    expect(await screen.findByRole('button', { name: 'All' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'TV Shows' })).toBeInTheDocument();
+  });
 });
