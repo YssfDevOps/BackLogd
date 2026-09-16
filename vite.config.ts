@@ -151,13 +151,6 @@ export default defineConfig({
         scope: base,
         shortcuts: [
           {
-            name: 'Glance',
-            short_name: 'Glance',
-            description: 'Widget-style library glance',
-            url: `${base}glance`.replace(/\/{2,}/g, '/'),
-            icons: [{ src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' }],
-          },
-          {
             name: 'Search / Add',
             short_name: 'Add',
             url: `${base}add`.replace(/\/{2,}/g, '/'),

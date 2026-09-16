@@ -41,6 +41,8 @@ import { displayPosterUrl } from '../domain/covers';
 import { groupAnimeCours, isAnime } from '../domain/anime';
 import { downloadShareCard } from '../utils/shareCard';
 import { useI18n } from '../i18n/useI18n';
+import { EpisodePeek } from './EpisodePeek';
+import { CoverArt } from './CoverArt';
 import {
   formatDate,
   formatHours,
@@ -588,11 +590,9 @@ export function DetailPanel({
           >
             <div className="panel-cinema-copy">
               {poster ? (
-                <div
-                  className="panel-poster"
-                  style={{ backgroundImage: `url(${poster})` }}
-                  aria-hidden
-                />
+                <div className="panel-poster" aria-hidden>
+                  <CoverArt metadata={metadata} mediaType={item.mediaType} />
+                </div>
               ) : null}
               <div className="panel-hero-copy">
                 <h2>{metadata.title}</h2>
@@ -772,50 +772,27 @@ export function DetailPanel({
                               ? `${unreleased ? 'airs' : 'aired'} ${formatDate(ep.airDate)}`
                               : 'air date unknown';
                             return (
-                              <div key={ep.episodeNumber} className="episode-wrap">
-                                <button
-                                  type="button"
-                                  role="option"
-                                  aria-selected={current}
-                                  className={`episode-cell ${current ? 'current' : ''} ${watched ? 'watched' : ''} ${unreleased ? 'unreleased' : ''}`}
-                                  onClick={() => setToEpisode(ep)}
-                                  aria-label={`Episode ${ep.episodeNumber}${ep.name ? `, ${ep.name}` : ''}, ${airLabel}`}
-                                >
-                                  <span className="episode-num">{ep.episodeNumber}</span>
-                                  {shortDate ? (
-                                    <span className="episode-date">{shortDate}</span>
-                                  ) : null}
-                                </button>
-                                <div className="episode-pop" role="tooltip">
-                                  {ep.stillUrl ? (
-                                    <div
-                                      className="episode-still"
-                                      style={{ backgroundImage: `url(${ep.stillUrl})` }}
-                                    />
-                                  ) : null}
-                                  <div className="episode-pop-copy">
-                                    <strong>{ep.name}</strong>
-                                    <span>{airLabel}</span>
-                                    <button
-                                      type="button"
-                                      className="btn sm"
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        onChange(
-                                          watchUpToEpisode(
-                                            item,
-                                            ep.seasonNumber,
-                                            ep.episodeNumber,
-                                            ep.name,
-                                          ),
-                                        );
-                                      }}
-                                    >
-                                      {t('watchedUpTo')}
-                                    </button>
-                                  </div>
-                                </div>
-                              </div>
+                              <EpisodePeek
+                                key={ep.episodeNumber}
+                                ep={ep}
+                                current={current}
+                                watched={watched}
+                                unreleased={unreleased}
+                                shortDate={shortDate}
+                                airLabel={airLabel}
+                                watchLabel={t('watchedUpTo')}
+                                onSelect={() => setToEpisode(ep)}
+                                onWatchUpTo={() =>
+                                  onChange(
+                                    watchUpToEpisode(
+                                      item,
+                                      ep.seasonNumber,
+                                      ep.episodeNumber,
+                                      ep.name,
+                                    ),
+                                  )
+                                }
+                              />
                             );
                           })}
                         </div>

@@ -10,7 +10,6 @@ import { findDuplicateGroups, preferKeep } from '../domain/duplicates';
 import { displayPosterUrl } from '../domain/covers';
 import type { AccentId, LocaleId } from '../domain/types';
 import { useI18n } from '../i18n/useI18n';
-import { Select } from '../components/Select';
 
 export function SettingsPage() {
   const { settings, updateSettings } = useSettings();
@@ -127,48 +126,63 @@ export function SettingsPage() {
           </button>
         </div>
         <div className="field" style={{ marginTop: 18 }}>
-          <Select
-            id="locale"
-            label={t('language')}
-            value={(settings.locale ?? 'system') as LocaleId}
-            onChange={(value) => void updateSettings({ locale: value as LocaleId })}
-            options={[
-              { value: 'system', label: t('languageSystem') },
-              { value: 'en', label: t('languageEn') },
-              { value: 'es', label: t('languageEs') },
-            ]}
-          />
-        </div>
-        <div className="field">
-          <span className="metric-label">{t('accent')}</span>
-          <div className="accent-swatches" role="group" aria-label={t('accent')}>
-            {ACCENT_OPTIONS.map((option) => (
+          <span className="metric-label">{t('language')}</span>
+          <div className="theme-toggle locale-toggle" role="group" aria-label={t('language')}>
+            {(
+              [
+                ['system', t('languageSystem')],
+                ['en', t('languageEn')],
+                ['es', t('languageEs')],
+              ] as const
+            ).map(([id, label]) => (
               <button
-                key={option.id}
+                key={id}
                 type="button"
-                className={`accent-swatch accent-${option.id} ${
-                  (settings.accent ?? 'sky') === option.id ? 'active' : ''
-                }`}
-                aria-pressed={(settings.accent ?? 'sky') === option.id}
-                aria-label={option.label}
-                onClick={() => void updateSettings({ accent: option.id as AccentId })}
-              />
+                className={(settings.locale ?? 'system') === id ? 'active' : ''}
+                aria-pressed={(settings.locale ?? 'system') === id}
+                onClick={() => void updateSettings({ locale: id as LocaleId })}
+              >
+                {label}
+              </button>
             ))}
           </div>
         </div>
-        <label className="check-row">
-          <input
-            type="checkbox"
-            checked={settings.hideSpecials !== false}
-            onChange={(e) => void updateSettings({ hideSpecials: e.target.checked })}
-          />
+        <div className="field">
+          <span className="metric-label">{t('accent')}</span>
+          <div className="accent-swatches" role="radiogroup" aria-label={t('accent')}>
+            {ACCENT_OPTIONS.map((option) => {
+              const active = (settings.accent ?? 'sky') === option.id;
+              return (
+                <button
+                  key={option.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  className={`accent-chip accent-${option.id} ${active ? 'active' : ''}`}
+                  onClick={() => void updateSettings({ accent: option.id as AccentId })}
+                >
+                  <span className="accent-chip-dot" aria-hidden />
+                  <span>{option.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+        <button
+          type="button"
+          className={`setting-switch ${settings.hideSpecials !== false ? 'on' : ''}`}
+          role="switch"
+          aria-checked={settings.hideSpecials !== false}
+          onClick={() => void updateSettings({ hideSpecials: !(settings.hideSpecials !== false) })}
+        >
           <span>
-            {t('hideSpecials')}
-            <span className="hint" style={{ display: 'block', marginTop: 4 }}>
-              {t('hideSpecialsHint')}
-            </span>
+            <span className="setting-switch-title">{t('hideSpecials')}</span>
+            <span className="hint">{t('hideSpecialsHint')}</span>
           </span>
-        </label>
+          <span className="switch-track" aria-hidden>
+            <span className="switch-thumb" />
+          </span>
+        </button>
       </div>
 
       <div className="section">

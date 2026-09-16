@@ -14,7 +14,6 @@ import {
   FilmIcon,
   GameIcon,
   GearIcon,
-  GridIcon,
   HomeIcon,
   MenuIcon,
   PlusIcon,
@@ -39,7 +38,6 @@ const PRIMARY: NavItem[] = [
 ];
 
 const SECONDARY: NavItem[] = [
-  { to: '/glance', labelKey: 'navGlance', Icon: GridIcon },
   { to: '/add', labelKey: 'navAdd', Icon: PlusIcon },
   { to: '/collections', labelKey: 'navShelves', Icon: TagIcon },
   { to: '/stats', labelKey: 'navStats', Icon: ChartIcon },
@@ -90,7 +88,6 @@ export function Layout() {
   const [navOpen, setNavOpen] = useState(false);
   const primary = PRIMARY.map((item) => (item.to === '/' ? { ...item, badge: unseen } : item));
   const theme = settings.theme === 'light' ? 'light' : 'dark';
-  const glance = location.pathname === '/glance';
 
   useEffect(() => {
     setNavOpen(false);
@@ -106,7 +103,7 @@ export function Layout() {
   }, [navOpen]);
 
   return (
-    <div className={`app-shell ${glance ? 'glance-shell' : ''}`}>
+    <div className="app-shell">
       <header className="mobile-topbar">
         <button
           type="button"
