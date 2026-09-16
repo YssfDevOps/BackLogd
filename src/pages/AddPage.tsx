@@ -281,9 +281,9 @@ function SearchResultRow({
             text={result.metadata.overview}
             collapsedChars={280}
           />
-        ) : (
+        ) : metaBits.length === 0 ? (
           <p className="result-empty">No description available.</p>
-        )}
+        ) : null}
       </div>
       <div className="result-actions">
         {result.mediaType === 'game' ? (
