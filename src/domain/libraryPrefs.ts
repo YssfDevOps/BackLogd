@@ -35,7 +35,7 @@ function asLayout(value: unknown): LayoutMode {
   return value === 'list' ? 'list' : 'grid';
 }
 
-/** Load per-library sort/filter/layout. Falls back to the old global layout key. */
+/** Load per-library sort/filter/layout. Falls back to the old global layout key only on a first-ever visit. */
 export function loadLibraryPrefs(mediaType: MediaType): LibraryPrefs {
   try {
     const raw = localStorage.getItem(keyFor(mediaType));
@@ -43,9 +43,14 @@ export function loadLibraryPrefs(mediaType: MediaType): LibraryPrefs {
       const parsed = JSON.parse(raw) as Partial<LibraryPrefs>;
       return { ...DEFAULT_LIBRARY_PREFS, ...parsed, layout: asLayout(parsed.layout) };
     }
-    const legacy = localStorage.getItem('backlogd-library-layout');
-    if (legacy === 'list' || legacy === 'grid') {
-      return { ...DEFAULT_LIBRARY_PREFS, layout: legacy };
+    const hasTyped = (['tv', 'movie', 'game'] as const).some((type) =>
+      Boolean(localStorage.getItem(keyFor(type))),
+    );
+    if (!hasTyped) {
+      const legacy = localStorage.getItem('backlogd-library-layout');
+      if (legacy === 'list' || legacy === 'grid') {
+        return { ...DEFAULT_LIBRARY_PREFS, layout: legacy };
+      }
     }
   } catch {
     /* ignore quota / private mode */

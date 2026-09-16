@@ -13,8 +13,10 @@ describe('libraryPrefs', () => {
     expect(loadLibraryPrefs('movie')).toMatchObject({ layout: 'grid', sort: 'release' });
   });
 
-  it('falls back to the old global layout key', () => {
+  it('falls back to the old global layout key only before any per-type prefs exist', () => {
     localStorage.setItem('backlogd-library-layout', 'list');
     expect(loadLibraryPrefs('game').layout).toBe('list');
+    saveLibraryPrefs('tv', { ...DEFAULT_LIBRARY_PREFS, layout: 'list' });
+    expect(loadLibraryPrefs('movie').layout).toBe('grid');
   });
 });
