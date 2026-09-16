@@ -72,6 +72,24 @@ describe('related anime movies', () => {
         genreIds: [27],
       }),
     ).toBe(false);
+    expect(
+      isRelatedAnimeMovie(demon, {
+        id: 820232,
+        title: "Sibling's Bond",
+        originalTitle: '鬼滅の刃 兄妹の絆',
+        originalLanguage: 'ja',
+        genreIds: [16],
+      }),
+    ).toBe(false);
+    expect(
+      isRelatedAnimeMovie(demon, {
+        id: 802401,
+        title: 'Mt. Natagumo Arc',
+        originalTitle: '鬼滅の刃 那田蜘蛛山編',
+        originalLanguage: 'ja',
+        genreIds: [16],
+      }),
+    ).toBe(false);
   });
 
   it('interleaves seasons and movies by date (S1 → movie → later seasons)', () => {
