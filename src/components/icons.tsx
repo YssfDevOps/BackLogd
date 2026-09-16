@@ -131,6 +131,15 @@ export function ListIcon() {
   );
 }
 
+export function SearchIcon() {
+  return (
+    <Icon>
+      <circle {...stroke} cx="11" cy="11" r="6.2" />
+      <path {...stroke} d="M15.6 15.6 19.2 19.2" />
+    </Icon>
+  );
+}
+
 export function TagIcon() {
   return (
     <Icon>

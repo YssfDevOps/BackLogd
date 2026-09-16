@@ -43,8 +43,10 @@ function facts(item: LibraryItem): string[] {
   }
   if (item.mediaType === 'game') {
     if (item.game?.platform) bits.push(item.game.platform);
-    const hours = estimatedHours(item);
-    if (hours !== undefined) bits.push(formatHours(hours * 3600) ?? '');
+    else {
+      const hours = estimatedHours(item);
+      if (hours !== undefined) bits.push(formatHours(hours * 3600) ?? '');
+    }
   }
   return bits.filter(Boolean).slice(0, 2);
 }
@@ -73,7 +75,7 @@ export function MediaCard({ item, onOpen, layout = 'grid' }: Props) {
 
   return (
     <div
-      className={`card ${layout === 'list' ? 'list' : ''}`}
+      className={`card ${layout === 'list' ? 'list' : ''} card-${item.mediaType}`}
       role="button"
       tabIndex={0}
       aria-label={`Open ${metadata.title}`}
@@ -95,7 +97,6 @@ export function MediaCard({ item, onOpen, layout = 'grid' }: Props) {
           </span>
         )}
         {metadata.releaseState === 'upcoming' && <span className="badge upcoming">Upcoming</span>}
-        {ownership === 'owned' && <span className="badge owned">Owned</span>}
         {ownership === 'not-owned' && <span className="badge want">Want to buy</span>}
         {progress !== undefined && (
           <div
