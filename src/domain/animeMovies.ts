@@ -89,7 +89,7 @@ export function isRelatedAnimeMovie(
   if (THEATRICAL.test(blob)) return true;
   const orig = normalizeFranchiseName(movie.originalTitle ?? '');
   const tvOrig = normalizeFranchiseName(tv.originalTitle || tv.title);
-  return orig === tvOrig || orig.startsWith(`${tvOrig} `);
+  return Boolean(tvOrig) && orig === tvOrig;
 }
 
 export function pickRelatedAnimeMovies(
