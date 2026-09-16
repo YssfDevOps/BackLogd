@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { useSettings } from '../context/SettingsContext';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { libraryRepository } from '../db/repository';
-import { buildLibraryItem, MEDIA_LABELS, TRACKING_LABELS, TRACKING_STATES } from '../domain/media';
+import { buildLibraryItem, TRACKING_LABELS, TRACKING_STATES } from '../domain/media';
 import { GAME_ADD_LABELS, GAME_ADD_STATES } from '../domain/game';
 import { findExistingDuplicate } from '../domain/duplicates';
 import { CoverArt } from '../components/CoverArt';
@@ -140,10 +140,12 @@ export function AddPage() {
       playState: result.mediaType === 'game' ? (playState ?? 'backlog') : undefined,
     });
     await libraryRepository.add(item);
-    setFlash(t('addedTo', { title: metadata.title, type: MEDIA_LABELS[result.mediaType] }));
+    setFlash(t('addedTo', { title: metadata.title, type: typeName(result.mediaType) }));
   };
 
-  const tileLabel = (key: SearchScope) => (key === 'all' ? t('searchAll') : MEDIA_LABELS[key]);
+  const typeName = (key: MediaType) =>
+    key === 'tv' ? t('navTv') : key === 'movie' ? t('navMovies') : t('navGames');
+  const tileLabel = (key: SearchScope) => (key === 'all' ? t('searchAll') : typeName(key));
 
   return (
     <div>
@@ -299,7 +301,13 @@ function SearchResultRow({
         {metaBits.length > 0 || showType ? (
           <div className="result-meta">
             {showType ? (
-              <span className="badge upcoming">{MEDIA_LABELS[result.mediaType]}</span>
+              <span className="badge upcoming">
+                {result.mediaType === 'tv'
+                  ? t('navTv')
+                  : result.mediaType === 'movie'
+                    ? t('navMovies')
+                    : t('navGames')}
+              </span>
             ) : null}
             {metaBits.map((bit) => (
               <span key={bit}>{bit}</span>
@@ -446,7 +454,11 @@ function ManualAddForm({
               label={t('typeLabel')}
               value={mediaType}
               onChange={(value) => onTypeChange(value as MediaType)}
-              options={TYPES.map((type) => ({ value: type, label: MEDIA_LABELS[type] }))}
+              options={TYPES.map((type) => ({
+                value: type,
+                label:
+                  type === 'tv' ? t('navTv') : type === 'movie' ? t('navMovies') : t('navGames'),
+              }))}
             />
           </div>
         ) : null}
