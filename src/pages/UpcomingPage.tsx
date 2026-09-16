@@ -14,7 +14,7 @@ import {
   weekdayLabels,
   type UpcomingEntry,
 } from '../domain/calendar';
-import { displayPosterUrl } from '../domain/covers';
+import { CoverArt } from '../components/CoverArt';
 import { useI18n } from '../i18n/useI18n';
 
 function TypeMark({ type }: { type: MediaType }) {
@@ -84,14 +84,9 @@ export function UpcomingPage() {
       key={entry.key}
       onClick={() => setSelectedId(entry.item.localId)}
     >
-      <div
-        className="thumb"
-        style={
-          displayPosterUrl(entry.item.metadata)
-            ? { backgroundImage: `url(${displayPosterUrl(entry.item.metadata)})` }
-            : undefined
-        }
-      />
+      <div className="thumb">
+        <CoverArt metadata={entry.item.metadata} mediaType={entry.item.mediaType} />
+      </div>
       <div className="info">
         <h4>
           <TypeMark type={entry.item.mediaType} />
@@ -191,14 +186,24 @@ export function UpcomingPage() {
                 ? `${formatDate(cells[0]?.iso)} – ${formatDate(cells[6]?.iso)}`
                 : monthLabel(year, monthIndex, lang)}
             </h2>
-            <div className="now-actions">
-              <button type="button" className="btn sm ghost" onClick={() => shift(-1)}>
+            <div className="now-actions cal-nav">
+              <button
+                type="button"
+                className="cal-nav-btn"
+                aria-label={t('calendarPrev')}
+                onClick={() => shift(-1)}
+              >
                 ‹
               </button>
-              <button type="button" className="btn sm ghost" onClick={() => setCursor(new Date())}>
-                Today
+              <button type="button" className="cal-today" onClick={() => setCursor(new Date())}>
+                {t('calendarToday')}
               </button>
-              <button type="button" className="btn sm ghost" onClick={() => shift(1)}>
+              <button
+                type="button"
+                className="cal-nav-btn"
+                aria-label={t('calendarNext')}
+                onClick={() => shift(1)}
+              >
                 ›
               </button>
             </div>
@@ -210,24 +215,31 @@ export function UpcomingPage() {
               ))}
             </div>
             <div className="cal-grid">
-              {cells.map((cell) => (
-                <div
-                  key={cell.iso}
-                  className={`cal-cell ${cell.inMonth ? '' : 'muted'} ${cell.iso === today ? 'today' : ''}`}
-                >
-                  <div className="cal-day">{Number(cell.iso.slice(-2))}</div>
-                  {cell.entries.map((entry) => (
-                    <button
-                      key={entry.key}
-                      type="button"
-                      className={`cal-chip cal-${entry.item.mediaType}`}
-                      onClick={() => setSelectedId(entry.item.localId)}
-                    >
-                      {entry.item.metadata.title}
-                    </button>
-                  ))}
-                </div>
-              ))}
+              {cells.map((cell, i) => {
+                const dayNum = Number(cell.iso.slice(-2));
+                const weekend = i % 7 >= 5;
+                const hasEvents = cell.entries.length > 0;
+                return (
+                  <div
+                    key={cell.iso}
+                    className={`cal-cell ${cell.inMonth ? '' : 'muted'} ${cell.iso === today ? 'today' : ''} ${weekend ? 'weekend' : ''} ${hasEvents ? 'has-events' : ''}`}
+                  >
+                    <div className="cal-day">
+                      <span>{dayNum}</span>
+                    </div>
+                    {cell.entries.map((entry) => (
+                      <button
+                        key={entry.key}
+                        type="button"
+                        className={`cal-chip cal-${entry.item.mediaType}`}
+                        onClick={() => setSelectedId(entry.item.localId)}
+                      >
+                        {entry.item.metadata.title}
+                      </button>
+                    ))}
+                  </div>
+                );
+              })}
             </div>
           </div>
         </div>

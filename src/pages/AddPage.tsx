@@ -6,7 +6,7 @@ import { libraryRepository } from '../db/repository';
 import { buildLibraryItem, MEDIA_LABELS, TRACKING_LABELS, TRACKING_STATES } from '../domain/media';
 import { GAME_ADD_LABELS, GAME_ADD_STATES } from '../domain/game';
 import { findExistingDuplicate } from '../domain/duplicates';
-import { displayPosterUrl } from '../domain/covers';
+import { CoverArt } from '../components/CoverArt';
 import type { GamePlayState, MediaType, TrackingState } from '../domain/types';
 import { ProviderError, type ProviderSearchResult } from '../providers/types';
 import { formatReleaseLabel } from '../utils/time';
@@ -281,11 +281,12 @@ function SearchResultRow({
           ? 'Story + online'
           : 'Single-player'
       : undefined;
-  const poster = displayPosterUrl(result.metadata);
 
   return (
     <div className={`result result-${result.mediaType}`}>
-      <div className="thumb" style={poster ? { backgroundImage: `url(${poster})` } : undefined} />
+      <div className="thumb">
+        <CoverArt metadata={result.metadata} mediaType={result.mediaType} />
+      </div>
       <div className="info">
         <h4>{result.metadata.title}</h4>
         {result.metadata.originalTitle &&

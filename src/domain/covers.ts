@@ -1,17 +1,40 @@
+import type { ProviderMetadata } from './types';
+
+const STEAM_CDNS = [
+  'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps',
+  'https://cdn.cloudflare.steamstatic.com/steam/apps',
+];
+
 /** Steam app id from a store URL such as store.steampowered.com/app/1174180. */
 export function steamAppIdFromUrl(url: string | undefined): string | undefined {
   if (!url) return undefined;
-  const match = /(?:store\.steampowered\.com|steamcommunity\.com)\/app\/(\d+)/i.exec(url);
-  return match?.[1];
+  const store = /(?:store\.steampowered\.com|steamcommunity\.com)\/app\/(\d+)/i.exec(url);
+  if (store?.[1]) return store[1];
+  const apps = /\/apps\/(\d+)\//i.exec(url);
+  return apps?.[1];
+}
+
+function steamAssetUrls(appId: string, file: string): string[] {
+  return STEAM_CDNS.map((base) => `${base}/${appId}/${file}`);
 }
 
 /** Portrait Steam library capsule (2:3), used as a game cover instead of a screenshot. */
 export function steamLibraryCoverUrl(appId: string): string {
-  return `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${appId}/library_600x900.jpg`;
+  return steamAssetUrls(appId, 'library_600x900.jpg')[0];
+}
+
+/** Fallback portrait used in the Steam client when the library capsule is missing. */
+export function steamHeroCapsuleUrl(appId: string): string {
+  return steamAssetUrls(appId, 'hero_capsule.jpg')[0];
 }
 
 export function steamHeaderUrl(appId: string): string {
-  return `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${appId}/header.jpg`;
+  return steamAssetUrls(appId, 'header.jpg')[0];
+}
+
+/** True when the URL is a tall Steam capsule, not a landscape screenshot. */
+export function isPortraitGameArtUrl(url: string | undefined): boolean {
+  return Boolean(url && /library_600x900|hero_capsule|portrait\.png/i.test(url));
 }
 
 /** Prefer a portrait Steam cover; keep the RAWG screenshot as the backdrop. */
@@ -42,4 +65,32 @@ export function displayPosterUrl(metadata: {
   posterUrl?: string;
 }): string | undefined {
   return metadata.coverUrl || metadata.posterUrl;
+}
+
+/**
+ * Ordered art URLs for a card. Steam library capsules 404 on some titles, so callers
+ * should walk this list (img onError) down to the screenshot.
+ */
+export function artUrlCandidates(
+  metadata: Pick<ProviderMetadata, 'coverUrl' | 'posterUrl' | 'backdropUrl' | 'storeLinks'>,
+): string[] {
+  const urls: string[] = [];
+  const push = (url?: string) => {
+    if (url && !urls.includes(url)) urls.push(url);
+  };
+  const steamId =
+    (metadata.storeLinks ?? [])
+      .map((link) => steamAppIdFromUrl(link.url))
+      .find((id): id is string => Boolean(id)) ??
+    steamAppIdFromUrl(metadata.coverUrl) ??
+    steamAppIdFromUrl(metadata.posterUrl);
+  push(metadata.coverUrl);
+  if (steamId) {
+    for (const file of ['library_600x900.jpg', 'hero_capsule.jpg', 'portrait.png'] as const) {
+      steamAssetUrls(steamId, file).forEach(push);
+    }
+  }
+  push(metadata.posterUrl);
+  push(metadata.backdropUrl);
+  return urls;
 }
