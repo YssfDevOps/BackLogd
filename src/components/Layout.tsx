@@ -3,6 +3,8 @@ import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useAutoRefresh, useUnseenUpdateCount } from '../hooks/useRefresh';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { useSettings } from '../context/SettingsContext';
+import { useI18n } from '../i18n/useI18n';
+import type { MessageKey } from '../i18n/messages';
 import { CommandPalette } from './CommandPalette';
 import { LogoMark } from './LogoMark';
 import {
@@ -12,6 +14,7 @@ import {
   FilmIcon,
   GameIcon,
   GearIcon,
+  GridIcon,
   HomeIcon,
   MenuIcon,
   PlusIcon,
@@ -21,28 +24,37 @@ import {
 
 interface NavItem {
   to: string;
-  label: string;
+  labelKey: MessageKey;
   Icon: ComponentType;
   end?: boolean;
   badge?: number;
 }
 
 const PRIMARY: NavItem[] = [
-  { to: '/', label: 'Home', Icon: HomeIcon, end: true },
-  { to: '/tv', label: 'TV Shows', Icon: TvIcon },
-  { to: '/movies', label: 'Movies', Icon: FilmIcon },
-  { to: '/games', label: 'Games', Icon: GameIcon },
-  { to: '/upcoming', label: 'Upcoming', Icon: CalendarIcon },
+  { to: '/', labelKey: 'navHome', Icon: HomeIcon, end: true },
+  { to: '/tv', labelKey: 'navTv', Icon: TvIcon },
+  { to: '/movies', labelKey: 'navMovies', Icon: FilmIcon },
+  { to: '/games', labelKey: 'navGames', Icon: GameIcon },
+  { to: '/upcoming', labelKey: 'navUpcoming', Icon: CalendarIcon },
 ];
 
 const SECONDARY: NavItem[] = [
-  { to: '/add', label: 'Search / Add', Icon: PlusIcon },
-  { to: '/collections', label: 'Shelves', Icon: TagIcon },
-  { to: '/stats', label: 'Statistics', Icon: ChartIcon },
-  { to: '/settings', label: 'Settings', Icon: GearIcon },
+  { to: '/glance', labelKey: 'navGlance', Icon: GridIcon },
+  { to: '/add', labelKey: 'navAdd', Icon: PlusIcon },
+  { to: '/collections', labelKey: 'navShelves', Icon: TagIcon },
+  { to: '/stats', labelKey: 'navStats', Icon: ChartIcon },
+  { to: '/settings', labelKey: 'navSettings', Icon: GearIcon },
 ];
 
-function Links({ items, onNavigate }: { items: NavItem[]; onNavigate?: () => void }) {
+function Links({
+  items,
+  onNavigate,
+  t,
+}: {
+  items: NavItem[];
+  onNavigate?: () => void;
+  t: (key: MessageKey) => string;
+}) {
   return (
     <>
       {items.map((item) => (
@@ -56,7 +68,7 @@ function Links({ items, onNavigate }: { items: NavItem[]; onNavigate?: () => voi
           <span className="icon" aria-hidden>
             <item.Icon />
           </span>
-          {item.label}
+          {t(item.labelKey)}
           {item.badge ? (
             <span className="nav-badge" aria-label={`${item.badge} new updates`}>
               {item.badge}
@@ -74,9 +86,11 @@ export function Layout() {
   const online = useOnlineStatus();
   const location = useLocation();
   const { settings, updateSettings } = useSettings();
+  const { t } = useI18n();
   const [navOpen, setNavOpen] = useState(false);
   const primary = PRIMARY.map((item) => (item.to === '/' ? { ...item, badge: unseen } : item));
   const theme = settings.theme === 'light' ? 'light' : 'dark';
+  const glance = location.pathname === '/glance';
 
   useEffect(() => {
     setNavOpen(false);
@@ -92,12 +106,12 @@ export function Layout() {
   }, [navOpen]);
 
   return (
-    <div className="app-shell">
+    <div className={`app-shell ${glance ? 'glance-shell' : ''}`}>
       <header className="mobile-topbar">
         <button
           type="button"
           className="menu-toggle"
-          aria-label={navOpen ? 'Close menu' : 'Open menu'}
+          aria-label={navOpen ? t('closeMenu') : t('openMenu')}
           aria-expanded={navOpen}
           aria-controls="primary-nav"
           onClick={() => setNavOpen((open) => !open)}
@@ -113,7 +127,7 @@ export function Layout() {
         <button
           type="button"
           className="nav-backdrop"
-          aria-label="Close menu"
+          aria-label={t('closeMenu')}
           onClick={() => setNavOpen(false)}
         />
       ) : null}
@@ -125,18 +139,18 @@ export function Layout() {
             <div className="tag">Watch · Play · Track</div>
           </div>
         </div>
-        <Links items={primary} onNavigate={() => setNavOpen(false)} />
-        <div className="nav-section">More</div>
-        <Links items={SECONDARY} onNavigate={() => setNavOpen(false)} />
+        <Links items={primary} t={t} onNavigate={() => setNavOpen(false)} />
+        <div className="nav-section">{t('navMore')}</div>
+        <Links items={SECONDARY} t={t} onNavigate={() => setNavOpen(false)} />
         <div className="sidebar-footer">
-          <div className="theme-toggle" role="group" aria-label="Color theme">
+          <div className="theme-toggle" role="group" aria-label={t('themeGroup')}>
             <button
               type="button"
               className={theme === 'dark' ? 'active' : ''}
               aria-pressed={theme === 'dark'}
               onClick={() => void updateSettings({ theme: 'dark' })}
             >
-              Dark
+              {t('themeDark')}
             </button>
             <button
               type="button"
@@ -144,20 +158,17 @@ export function Layout() {
               aria-pressed={theme === 'light'}
               onClick={() => void updateSettings({ theme: 'light' })}
             >
-              Light
+              {t('themeLight')}
             </button>
           </div>
-          <p>
-            Press <kbd>⌘</kbd> / <kbd>Ctrl</kbd> + <kbd>K</kbd> to jump anywhere.
-          </p>
+          <p>{t('jumpHint')}</p>
         </div>
       </nav>
       <CommandPalette />
       <main className="content">
         {!online && (
           <div className="offline-banner" role="status">
-            You're offline — your library still works. Search and metadata refresh need a
-            connection.
+            {t('offline')}
           </div>
         )}
         <Outlet />

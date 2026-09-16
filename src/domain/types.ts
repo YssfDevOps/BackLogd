@@ -14,6 +14,11 @@ export type ReleaseState = 'upcoming' | 'released' | 'unknown';
 
 export type TrackingState = 'planned' | 'active' | 'paused' | 'completed' | 'dropped';
 
+/** Cool accents only — never gold/yellow. */
+export type AccentId = 'sky' | 'teal' | 'indigo' | 'violet' | 'cyan';
+
+export type LocaleId = 'system' | 'en' | 'es';
+
 /** Games only — how the user is actually tracking the title. */
 export type GamePlayState =
   'wishlist' | 'backlog' | 'playing' | 'on-hold' | 'beaten' | 'completionist' | 'dropped';
@@ -68,7 +73,15 @@ export interface ProviderMetadata {
   watchProviders?: string[];
 
   /** TV: episode counts per season (season 0 = specials). */
-  seasonEpisodeCounts?: { season: number; episodes: number }[];
+  seasonEpisodeCounts?: { season: number; episodes: number; name?: string }[];
+  /** ISO 639-1 from TMDB (used to detect anime cours). */
+  originalLanguage?: string;
+  /** Franchise / collection id, e.g. tmdb-col:10 or rawg-series:28. */
+  collectionId?: string;
+  collectionName?: string;
+  collectionPosterUrl?: string;
+  /** Portrait box art when it differs from a landscape screenshot (games). */
+  coverUrl?: string;
 
   // ----- TV airing status (used to derive "waiting for next episode/season") -----
   /** Raw provider status, e.g. "Returning Series", "Ended", "Canceled". */
@@ -183,12 +196,19 @@ export interface AppSettings {
   refreshTtlHours: number;
   /** ISO 3166-1 region for TMDB watch providers (e.g. US, ES). */
   watchProviderRegion?: string;
+  locale?: LocaleId;
+  accent?: AccentId;
+  /** Hide TV season 0 (specials) in the episode grid unless toggled. */
+  hideSpecials?: boolean;
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
   id: 'app',
   theme: 'dark',
   refreshTtlHours: 24,
+  locale: 'system',
+  accent: 'sky',
+  hideSpecials: true,
   // Same-origin local proxy provided by the dev/preview server (see vite.config).
   gameLengthProxyUrl: '/api/igdb/time-to-beat',
 };

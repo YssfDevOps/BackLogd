@@ -51,7 +51,11 @@ export function formatDate(iso: string | undefined): string {
   if (!iso) return '—';
   const d = parseDisplayDate(iso);
   if (!d) return iso;
-  return d.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+  const locale =
+    typeof document !== 'undefined' && document.documentElement.lang
+      ? document.documentElement.lang
+      : undefined;
+  return d.toLocaleDateString(locale, { year: 'numeric', month: 'short', day: 'numeric' });
 }
 
 export function releaseYear(iso: string | undefined): string {
@@ -84,7 +88,11 @@ export function formatShortDate(iso: string | undefined): string {
   if (!iso) return '';
   const d = parseDisplayDate(iso);
   if (!d) return iso;
-  return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  const locale =
+    typeof document !== 'undefined' && document.documentElement.lang
+      ? document.documentElement.lang
+      : undefined;
+  return d.toLocaleDateString(locale, { month: 'short', day: 'numeric' });
 }
 
 /** True when YYYY-MM-DD is after the local calendar day. Missing/invalid dates are not future. */

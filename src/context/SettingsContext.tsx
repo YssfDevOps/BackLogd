@@ -10,6 +10,8 @@ import {
 import { libraryRepository } from '../db/repository';
 import { DEFAULT_SETTINGS, type AppSettings } from '../domain/types';
 import { ProviderRegistry } from '../providers/registry';
+import { resolveAccent } from '../domain/accent';
+import { bcp47 } from '../i18n/messages';
 
 interface SettingsContextValue {
   settings: AppSettings;
@@ -48,12 +50,16 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const theme = settings.theme === 'light' ? 'light' : 'dark';
+    const accent = resolveAccent(settings.accent);
+    const lang = bcp47(settings.locale);
     document.documentElement.dataset.theme = theme;
+    document.documentElement.dataset.accent = accent;
+    document.documentElement.lang = lang;
     document.documentElement.style.colorScheme = theme;
     document
       .querySelector('meta[name="theme-color"]')
       ?.setAttribute('content', theme === 'light' ? '#eef2f7' : '#070b14');
-  }, [settings.theme]);
+  }, [settings.theme, settings.accent, settings.locale]);
 
   const updateSettings = useCallback(
     async (changes: Partial<AppSettings>) => {

@@ -3,6 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db/database';
 import { libraryRepository } from '../db/repository';
 import { mergeProviderMetadata } from '../domain/media';
+import { mergeLibraryItems } from '../domain/duplicates';
 import type { LibraryItem, MediaType } from '../domain/types';
 import { useSettings } from '../context/SettingsContext';
 
@@ -28,6 +29,12 @@ export function useLibraryActions() {
 
   const remove = useCallback(async (localId: string) => {
     await libraryRepository.remove(localId);
+  }, []);
+
+  const mergeDuplicates = useCallback(async (keep: LibraryItem, drop: LibraryItem) => {
+    const merged = mergeLibraryItems(keep, drop);
+    await libraryRepository.update(keep.localId, merged);
+    await libraryRepository.remove(drop.localId);
   }, []);
 
   const refresh = useCallback(
@@ -62,5 +69,5 @@ export function useLibraryActions() {
     [registry],
   );
 
-  return { update, remove, refresh, refreshingId, refreshError };
+  return { update, remove, refresh, mergeDuplicates, refreshingId, refreshError };
 }

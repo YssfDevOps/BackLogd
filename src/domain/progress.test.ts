@@ -13,6 +13,7 @@ import {
   startRewatch,
   tvEpisodesWatched,
   tvProgressPercent,
+  watchUpToEpisode,
 } from './progress';
 import { buildLibraryItem } from './media';
 import type { LibraryItem } from './types';
@@ -222,5 +223,15 @@ describe('progress helpers', () => {
     const next = logWatchToday(movie);
     expect(next.rewatchCount).toBe(1);
     expect(next.activityLog?.some((e) => e.kind === 'rewatch')).toBe(true);
+  });
+
+  it('watchUpToEpisode sets the current episode', () => {
+    const item = tvItem();
+    item.progress = { seasonNumber: 1, episodeNumber: 1 };
+    const changes = watchUpToEpisode(item, 2, 4, 'Episode 4');
+    expect(changes.progress?.seasonNumber).toBe(2);
+    expect(changes.progress?.episodeNumber).toBe(4);
+    expect(changes.progress?.episodeTitle).toBe('Episode 4');
+    expect(changes.trackingState).toBe('active');
   });
 });

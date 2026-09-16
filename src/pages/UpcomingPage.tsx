@@ -3,9 +3,19 @@ import { FilmIcon, GameIcon, TvIcon } from '../components/icons';
 import { Select } from '../components/Select';
 import { useAllItems, useLibraryActions } from '../hooks/useLibrary';
 import { DetailPanel } from '../components/DetailPanel';
-import type { LibraryItem, MediaType } from '../domain/types';
+import type { MediaType } from '../domain/types';
 import { addDaysIso, formatDate, todayIsoDate } from '../utils/time';
 import { formatRelative } from '../utils/relativeTime';
+import {
+  buildUpcomingEntries,
+  monthGrid,
+  monthLabel,
+  weekGrid,
+  weekdayLabels,
+  type UpcomingEntry,
+} from '../domain/calendar';
+import { displayPosterUrl } from '../domain/covers';
+import { useI18n } from '../i18n/useI18n';
 
 function TypeMark({ type }: { type: MediaType }) {
   const Icon = type === 'tv' ? TvIcon : type === 'movie' ? FilmIcon : GameIcon;
@@ -16,70 +26,31 @@ function TypeMark({ type }: { type: MediaType }) {
   );
 }
 
-interface UpcomingEntry {
-  key: string;
-  item: LibraryItem;
-  date: string;
-  label: string;
-}
-
-/** Builds every dated future entry: releases plus TV episode/season air dates. */
-function buildEntries(items: LibraryItem[]): UpcomingEntry[] {
-  const today = todayIsoDate();
-  const entries: UpcomingEntry[] = [];
-
-  for (const item of items) {
-    const md = item.metadata;
-
-    // Unreleased movie/game (or any upcoming title) release date.
-    const releaseFuture =
-      (md.releaseDate && md.releaseDate > today) || md.releaseState === 'upcoming';
-    if (releaseFuture && md.releaseDate) {
-      entries.push({
-        key: `${item.localId}-release`,
-        item,
-        date: md.releaseDate,
-        label: 'Release',
-      });
-    }
-
-    // TV: next scheduled episode.
-    if (md.nextEpisodeAirDate && md.nextEpisodeAirDate >= today) {
-      const label =
-        md.nextEpisodeSeason && md.nextEpisodeNumber
-          ? `S${md.nextEpisodeSeason}·E${md.nextEpisodeNumber}`
-          : 'Next episode';
-      entries.push({ key: `${item.localId}-ep`, item, date: md.nextEpisodeAirDate, label });
-    }
-
-    // TV: next season with a known air date (distinct from the next-episode date).
-    if (
-      md.nextSeasonAirDate &&
-      md.nextSeasonAirDate >= today &&
-      md.nextSeasonAirDate !== md.nextEpisodeAirDate
-    ) {
-      entries.push({
-        key: `${item.localId}-season`,
-        item,
-        date: md.nextSeasonAirDate,
-        label: md.nextSeasonNumber ? `Season ${md.nextSeasonNumber}` : 'New season',
-      });
-    }
-  }
-
-  return entries.sort((a, b) => a.date.localeCompare(b.date));
-}
+type CalView = 'month' | 'week' | 'list';
 
 export function UpcomingPage() {
   const items = useAllItems();
   const { update, remove, refresh, refreshingId, refreshError } = useLibraryActions();
+  const { t, lang } = useI18n();
   const [typeFilter, setTypeFilter] = useState<MediaType | 'all'>('all');
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [view, setView] = useState<CalView>('month');
+  const [cursor, setCursor] = useState(() => new Date());
 
   const entries = useMemo(() => {
-    const built = buildEntries(items ?? []);
+    const built = buildUpcomingEntries(items ?? []);
     return typeFilter === 'all' ? built : built.filter((e) => e.item.mediaType === typeFilter);
   }, [items, typeFilter]);
+
+  const today = todayIsoDate();
+  const year = cursor.getFullYear();
+  const monthIndex = cursor.getMonth();
+  const weekFrom = `${year}-${String(monthIndex + 1).padStart(2, '0')}-${String(cursor.getDate()).padStart(2, '0')}`;
+  const cells = useMemo(
+    () => (view === 'week' ? weekGrid(weekFrom, entries) : monthGrid(year, monthIndex, entries)),
+    [view, weekFrom, year, monthIndex, entries],
+  );
+  const weekdays = useMemo(() => weekdayLabels(lang), [lang]);
 
   const groups = useMemo(() => {
     const weekIso = addDaysIso(7);
@@ -96,6 +67,16 @@ export function UpcomingPage() {
     ? ((items ?? []).find((i) => i.localId === selectedId) ?? null)
     : null;
 
+  const shift = (delta: number) => {
+    if (view === 'week') {
+      const next = addDaysIso(delta * 7, weekFrom);
+      const [y, m, d] = next.split('-').map(Number);
+      setCursor(new Date(y, m - 1, d));
+      return;
+    }
+    setCursor(new Date(year, monthIndex + delta, 1));
+  };
+
   const renderEntry = (entry: UpcomingEntry) => (
     <button
       type="button"
@@ -106,8 +87,8 @@ export function UpcomingPage() {
       <div
         className="thumb"
         style={
-          entry.item.metadata.posterUrl
-            ? { backgroundImage: `url(${entry.item.metadata.posterUrl})` }
+          displayPosterUrl(entry.item.metadata)
+            ? { backgroundImage: `url(${displayPosterUrl(entry.item.metadata)})` }
             : undefined
         }
       />
@@ -129,7 +110,7 @@ export function UpcomingPage() {
     <div>
       <div className="page-header">
         <div>
-          <div className="page-title">Upcoming</div>
+          <div className="page-title">{t('navUpcoming')}</div>
           <div className="page-subtitle">Releases and TV air dates across your whole library.</div>
         </div>
         <Select
@@ -138,12 +119,35 @@ export function UpcomingPage() {
           value={typeFilter}
           onChange={(value) => setTypeFilter(value as MediaType | 'all')}
           options={[
-            { value: 'all', label: 'All types' },
-            { value: 'tv', label: 'TV Shows' },
-            { value: 'movie', label: 'Movies' },
-            { value: 'game', label: 'Games' },
+            { value: 'all', label: t('allTypes') },
+            { value: 'tv', label: t('navTv') },
+            { value: 'movie', label: t('navMovies') },
+            { value: 'game', label: t('navGames') },
           ]}
         />
+      </div>
+
+      <div
+        className="segmented"
+        role="tablist"
+        aria-label="Calendar view"
+        style={{ marginBottom: 16 }}
+      >
+        {(['month', 'week', 'list'] as const).map((key) => (
+          <button
+            key={key}
+            type="button"
+            className={view === key ? 'active' : ''}
+            aria-pressed={view === key}
+            onClick={() => setView(key)}
+          >
+            {key === 'month'
+              ? t('calendarMonth')
+              : key === 'week'
+                ? t('calendarWeek')
+                : t('calendarList')}
+          </button>
+        ))}
       </div>
 
       {items === undefined ? (
@@ -157,7 +161,7 @@ export function UpcomingPage() {
             here. Shows without an announced date appear in “Waiting for next season” on Home.
           </p>
         </div>
-      ) : (
+      ) : view === 'list' ? (
         <div>
           {groups.thisWeek.length > 0 ? (
             <div className="section">
@@ -175,6 +179,54 @@ export function UpcomingPage() {
               {groups.later.map(renderEntry)}
             </div>
           ) : null}
+        </div>
+      ) : (
+        <div className="section cal-wrap">
+          <div className="section-head">
+            <h2>
+              {view === 'week'
+                ? `${formatDate(cells[0]?.iso)} – ${formatDate(cells[6]?.iso)}`
+                : monthLabel(year, monthIndex, lang)}
+            </h2>
+            <div className="now-actions">
+              <button type="button" className="btn sm ghost" onClick={() => shift(-1)}>
+                ‹
+              </button>
+              <button type="button" className="btn sm ghost" onClick={() => setCursor(new Date())}>
+                Today
+              </button>
+              <button type="button" className="btn sm ghost" onClick={() => shift(1)}>
+                ›
+              </button>
+            </div>
+          </div>
+          <div className={`cal ${view === 'week' ? 'cal-week' : ''}`}>
+            <div className="cal-weekdays">
+              {weekdays.map((day) => (
+                <span key={day}>{day}</span>
+              ))}
+            </div>
+            <div className="cal-grid">
+              {cells.map((cell) => (
+                <div
+                  key={cell.iso}
+                  className={`cal-cell ${cell.inMonth ? '' : 'muted'} ${cell.iso === today ? 'today' : ''}`}
+                >
+                  <div className="cal-day">{Number(cell.iso.slice(-2))}</div>
+                  {cell.entries.map((entry) => (
+                    <button
+                      key={entry.key}
+                      type="button"
+                      className={`cal-chip cal-${entry.item.mediaType}`}
+                      onClick={() => setSelectedId(entry.item.localId)}
+                    >
+                      {entry.item.metadata.title}
+                    </button>
+                  ))}
+                </div>
+              ))}
+            </div>
+          </div>
         </div>
       )}
 

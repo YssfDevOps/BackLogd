@@ -15,6 +15,7 @@ export interface EpisodeInfo {
   name: string;
   airDate?: string;
   overview?: string;
+  stillUrl?: string;
 }
 
 export class ProviderError extends Error {

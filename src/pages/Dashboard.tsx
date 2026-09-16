@@ -8,7 +8,10 @@ import { clearUpdates, useUnseenUpdates } from '../hooks/useRefresh';
 import type { LibraryItem } from '../domain/types';
 import { deriveGamePlayState, deriveOwnership } from '../domain/game';
 import { deriveTvStatus } from '../domain/tvStatus';
+import { matchesLibraryQuery } from '../domain/media';
 import { formatRelative } from '../utils/relativeTime';
+import { SearchIcon } from '../components/icons';
+import { useI18n } from '../i18n/useI18n';
 
 function Shelf({
   title,
@@ -99,9 +102,11 @@ function WaitingShelf({
 export function Dashboard() {
   const items = useAllItems();
   const updates = useUnseenUpdates(8);
+  const { t } = useI18n();
   const { update, remove, refresh, refreshingId, refreshError } = useLibraryActions();
   const [selected, setSelected] = useState<LibraryItem | null>(null);
   const [newsDismissed, setNewsDismissed] = useState(false);
+  const [query, setQuery] = useState('');
   const visibleUpdates = newsDismissed ? [] : (updates ?? []);
 
   const data = useMemo(() => {
@@ -144,6 +149,11 @@ export function Dashboard() {
     };
   }, [items]);
 
+  const searchHits = useMemo(() => {
+    if (!query.trim()) return [];
+    return (items ?? []).filter((item) => matchesLibraryQuery(item, query)).slice(0, 24);
+  }, [items, query]);
+
   const current = selected
     ? ((items ?? []).find((i) => i.localId === selected.localId) ?? null)
     : null;
@@ -169,6 +179,18 @@ export function Dashboard() {
         </Link>
       </div>
 
+      {!isEmpty ? (
+        <div className="search-field search-field-lg" style={{ marginBottom: 22 }}>
+          <SearchIcon />
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={t('searchLibrary')}
+            aria-label={t('searchLibrary')}
+          />
+        </div>
+      ) : null}
+
       {items === undefined ? (
         <div className="type-launch">
           {Array.from({ length: 3 }).map((_, i) => (
@@ -188,59 +210,73 @@ export function Dashboard() {
         <>
           <TypeLaunch counts={data.counts} gameOwned={data.ownedGames.length} />
 
-          {visibleUpdates.length > 0 && (
-            <div className="section">
-              <div className="section-head">
-                <h2>What's new</h2>
-                <button
-                  type="button"
-                  className="btn ghost sm"
-                  onClick={() => {
-                    setNewsDismissed(true);
-                    void clearUpdates();
-                  }}
-                >
-                  Got it
-                </button>
-              </div>
-              {visibleUpdates.map((u) => (
-                <div className="update-item" key={u.id}>
-                  <span className="dot" aria-hidden />
-                  <span className="u-msg">{u.message}</span>
-                  <span className="u-time">{formatRelative(u.createdAt)}</span>
+          {query.trim() ? (
+            searchHits.length > 0 ? (
+              <Shelf
+                title={`${searchHits.length} titles`}
+                items={searchHits}
+                onOpen={setSelected}
+              />
+            ) : (
+              <div className="notice">No titles match “{query}”.</div>
+            )
+          ) : (
+            <>
+              {visibleUpdates.length > 0 && (
+                <div className="section">
+                  <div className="section-head">
+                    <h2>What's new</h2>
+                    <button
+                      type="button"
+                      className="btn ghost sm"
+                      onClick={() => {
+                        setNewsDismissed(true);
+                        void clearUpdates();
+                      }}
+                    >
+                      Got it
+                    </button>
+                  </div>
+                  {visibleUpdates.map((u) => (
+                    <div className="update-item" key={u.id}>
+                      <span className="dot" aria-hidden />
+                      <span className="u-msg">{u.message}</span>
+                      <span className="u-time">{formatRelative(u.createdAt)}</span>
+                    </div>
+                  ))}
                 </div>
-              ))}
-            </div>
+              )}
+
+              <Shelf
+                title="Continue watching"
+                items={data.continueWatching}
+                onOpen={setSelected}
+                href={
+                  data.continueWatching.every((i) => i.mediaType === 'movie')
+                    ? '/movies?shelf=watching'
+                    : '/tv?shelf=watching'
+                }
+              />
+              <Shelf
+                title="Continue playing"
+                items={data.continuePlaying}
+                onOpen={setSelected}
+                href="/games?shelf=owned"
+              />
+              <Shelf
+                title="Want to buy"
+                items={data.wantToBuy}
+                onOpen={setSelected}
+                href="/games?shelf=want"
+              />
+              <WaitingShelf items={data.waitingForNext} onOpen={setSelected} />
+              <Shelf title="Recent" items={data.recent} onOpen={setSelected} />
+
+              {!hasShelves ? (
+                <div className="notice">Mark a title In progress to fill this home screen.</div>
+              ) : null}
+            </>
           )}
-
-          <Shelf
-            title="Continue watching"
-            items={data.continueWatching}
-            onOpen={setSelected}
-            href={
-              data.continueWatching.every((i) => i.mediaType === 'movie')
-                ? '/movies?shelf=watching'
-                : '/tv?shelf=watching'
-            }
-          />
-          <Shelf
-            title="Continue playing"
-            items={data.continuePlaying}
-            onOpen={setSelected}
-            href="/games?shelf=owned"
-          />
-          <Shelf
-            title="Want to buy"
-            items={data.wantToBuy}
-            onOpen={setSelected}
-            href="/games?shelf=want"
-          />
-          <WaitingShelf items={data.waitingForNext} onOpen={setSelected} />
-          <Shelf title="Recent" items={data.recent} onOpen={setSelected} />
-
-          {!hasShelves ? (
-            <div className="notice">Mark a title In progress to fill this home screen.</div>
-          ) : null}
         </>
       )}
 

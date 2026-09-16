@@ -140,6 +140,16 @@ export function SearchIcon() {
   );
 }
 
+export function LayersIcon() {
+  return (
+    <Icon>
+      <path {...stroke} d="M12 4.6 4.8 8.4 12 12.2l7.2-3.8Z" />
+      <path {...stroke} d="M4.8 12.4 12 16.2l7.2-3.8" />
+      <path {...stroke} d="M4.8 16.2 12 20l7.2-3.8" />
+    </Icon>
+  );
+}
+
 export function TagIcon() {
   return (
     <Icon>

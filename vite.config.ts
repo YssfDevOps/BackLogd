@@ -149,6 +149,27 @@ export default defineConfig({
         display: 'standalone',
         start_url: base,
         scope: base,
+        shortcuts: [
+          {
+            name: 'Glance',
+            short_name: 'Glance',
+            description: 'Widget-style library glance',
+            url: `${base}glance`.replace(/\/{2,}/g, '/'),
+            icons: [{ src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' }],
+          },
+          {
+            name: 'Search / Add',
+            short_name: 'Add',
+            url: `${base}add`.replace(/\/{2,}/g, '/'),
+            icons: [{ src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' }],
+          },
+          {
+            name: 'Upcoming',
+            short_name: 'Upcoming',
+            url: `${base}upcoming`.replace(/\/{2,}/g, '/'),
+            icons: [{ src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' }],
+          },
+        ],
         icons: [
           {
             src: 'icons/icon-192.png',
