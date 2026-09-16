@@ -74,14 +74,20 @@ export function DetailPanel({
     formatPosition(item.progress?.positionSeconds).replace('--:--', ''),
   );
   const [episodeSeason, setEpisodeSeason] = useState<number>(item.progress?.seasonNumber ?? 1);
-  const [episodes, setEpisodes] = useState<EpisodeInfo[] | null>(null);
+  const [episodeCache, setEpisodeCache] = useState<Record<number, EpisodeInfo[]>>({});
   const [episodesLoading, setEpisodesLoading] = useState(false);
 
   const isTmdbTv = item.mediaType === 'tv' && item.provider === 'tmdb' && Boolean(item.providerId);
+  const episodes = episodeCache[episodeSeason];
+  const progressSeason = item.progress?.seasonNumber ?? 1;
+  const nowEpisodes = episodeCache[progressSeason] ?? episodes;
 
   useEffect(() => {
     if (!isTmdbTv || !registry.tmdb.isConfigured()) {
-      setEpisodes(null);
+      return;
+    }
+    if (episodeCache[episodeSeason]) {
+      setEpisodesLoading(false);
       return;
     }
     let active = true;
@@ -89,10 +95,18 @@ export function DetailPanel({
     registry.tmdb
       .getSeasonEpisodes(item.providerId!, episodeSeason)
       .then((eps) => {
-        if (active) setEpisodes(eps);
+        if (active) {
+          setEpisodeCache((prev) => ({ ...prev, [episodeSeason]: eps }));
+        }
       })
       .catch(() => {
-        if (active) setEpisodes(null);
+        if (active) {
+          setEpisodeCache((prev) => {
+            const next = { ...prev };
+            delete next[episodeSeason];
+            return next;
+          });
+        }
       })
       .finally(() => {
         if (active) setEpisodesLoading(false);
@@ -100,6 +114,8 @@ export function DetailPanel({
     return () => {
       active = false;
     };
+    // episodeCache is read only to skip duplicate fetches for a season already loaded.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isTmdbTv, item.providerId, episodeSeason, registry]);
 
   useEffect(() => {
@@ -107,6 +123,10 @@ export function DetailPanel({
     setEpisodeSeason(item.progress?.seasonNumber ?? 1);
     setConfirmRemove(false);
   }, [item.localId, item.progress?.seasonNumber]);
+
+  useEffect(() => {
+    setEpisodeCache({});
+  }, [item.localId]);
 
   const panelRef = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
@@ -169,15 +189,22 @@ export function DetailPanel({
     onChange({ game: { ...item.game, ...patch } });
   };
 
-  const episodeTitleFor = (season?: number, ep?: number): string | undefined =>
-    episodes?.find((e) => e.seasonNumber === season && e.episodeNumber === ep)?.name;
+  const episodeTitleFor = (season?: number, ep?: number): string | undefined => {
+    if (season === undefined || ep === undefined) return undefined;
+    const list = episodeCache[season];
+    return list?.find((e) => e.seasonNumber === season && e.episodeNumber === ep)?.name;
+  };
+
+  const liveMaxFor = (season: number | undefined): number | undefined => {
+    if (season === undefined) return undefined;
+    const list = episodeCache[season];
+    if (!list || list.length === 0) return undefined;
+    return Math.max(...list.map((e) => e.episodeNumber));
+  };
 
   const handleNextEpisode = () => {
     const currentSeason = item.progress?.seasonNumber ?? 1;
-    const liveCount =
-      episodes && episodes.length > 0 && episodes[0].seasonNumber === currentSeason
-        ? Math.max(...episodes.map((e) => e.episodeNumber))
-        : undefined;
+    const liveCount = liveMaxFor(currentSeason);
     const changes = advanceEpisode(item, liveCount);
     const nextSeason = changes.progress?.seasonNumber;
     if (nextSeason !== undefined && nextSeason !== episodeSeason) {
@@ -188,10 +215,7 @@ export function DetailPanel({
   };
 
   const setSeasonEpisode = (season: number | undefined, episode: number | undefined) => {
-    const liveCount =
-      episodes && episodes.length > 0 && season !== undefined && episodes[0].seasonNumber === season
-        ? Math.max(...episodes.map((e) => e.episodeNumber))
-        : undefined;
+    const liveCount = liveMaxFor(season);
     const clamped = clampTvProgress(item, season, episode, liveCount);
     if (clamped.seasonNumber !== undefined && clamped.seasonNumber !== episodeSeason) {
       setEpisodeSeason(clamped.seasonNumber);
@@ -230,10 +254,7 @@ export function DetailPanel({
     ...Array.from({ length: seasonCount }, (_, i) => i + 1),
   ];
   const currentSeason = item.progress?.seasonNumber ?? 1;
-  const liveEpisodeMax =
-    episodes && episodes.length > 0 && episodes[0].seasonNumber === currentSeason
-      ? Math.max(...episodes.map((e) => e.episodeNumber))
-      : undefined;
+  const liveEpisodeMax = liveMaxFor(currentSeason);
   const maxEpisodeThisSeason = liveEpisodeMax ?? episodeCountForSeason(item, currentSeason);
   const atLastKnownEpisode =
     maxSeasonNumber(item) !== undefined &&
@@ -289,7 +310,7 @@ export function DetailPanel({
     : undefined;
 
   const currentEpisode =
-    episodes?.find(
+    nowEpisodes?.find(
       (ep) =>
         ep.seasonNumber === (item.progress?.seasonNumber ?? 1) &&
         ep.episodeNumber === (item.progress?.episodeNumber ?? 1),
@@ -783,13 +804,6 @@ export function DetailPanel({
 
               {item.mediaType === 'game' && item.game ? (
                 <>
-                  {metadata.overview ? (
-                    <ExpandableText
-                      className="overview"
-                      text={metadata.overview}
-                      collapsedChars={360}
-                    />
-                  ) : null}
                   <div className="metric-grid">
                     <Select
                       id="ownership"
@@ -859,6 +873,13 @@ export function DetailPanel({
                     <button className="btn sm ghost" onClick={() => onChange(startRewatch(item))}>
                       New playthrough
                     </button>
+                  ) : null}
+                  {metadata.overview ? (
+                    <ExpandableText
+                      className="overview"
+                      text={metadata.overview}
+                      collapsedChars={360}
+                    />
                   ) : null}
                 </>
               ) : null}
