@@ -2232,7 +2232,7 @@ html[data-theme='light'] .overlay {
   background: var(--bg-1);
   min-width: 0;
 }
-.watch-order-chip .watch-order-n {
+.watch-order-chip .watch-order-idx {
   font-weight: 800;
   color: var(--text-3);
   font-size: 11px;
@@ -3027,7 +3027,7 @@ kbd {
 .watch-order-item {
   position: relative;
 }
-.watch-order-n {
+.watch-order-item .watch-order-n {
   position: absolute;
   z-index: 2;
   top: 8px;

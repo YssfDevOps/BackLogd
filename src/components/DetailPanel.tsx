@@ -98,7 +98,7 @@ function WatchOrderChips({
       <div className="watch-order-flow">
         {entries.map((entry, index) => (
           <div key={entry.key} className={`watch-order-chip ${entry.kind}`}>
-            <span className="watch-order-n">{index + 1}</span>
+            <span className="watch-order-idx">{index + 1}</span>
             <span className="watch-order-chip-label" title={entry.label}>
               {truncateAtWord(entry.label, 28)}
             </span>
