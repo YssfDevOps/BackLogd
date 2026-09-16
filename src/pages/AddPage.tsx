@@ -8,10 +8,17 @@ import { GAME_ADD_LABELS, GAME_ADD_STATES } from '../domain/game';
 import type { GamePlayState, MediaType, TrackingState } from '../domain/types';
 import { ProviderError, type ProviderSearchResult } from '../providers/types';
 import { formatReleaseLabel } from '../utils/time';
-import { normalizeWhitespace, truncateAtWord } from '../utils/text';
 import { Select } from '../components/Select';
+import { ExpandableText } from '../components/ExpandableText';
+import { FilmIcon, GameIcon, SearchIcon, TvIcon } from '../components/icons';
 
 const TYPES: MediaType[] = ['tv', 'movie', 'game'];
+
+const TYPE_TILES = [
+  { key: 'tv' as const, Icon: TvIcon, hint: 'Series from TMDB' },
+  { key: 'movie' as const, Icon: FilmIcon, hint: 'Films from TMDB' },
+  { key: 'game' as const, Icon: GameIcon, hint: 'Games from RAWG' },
+];
 
 export function AddPage() {
   const [params, setParams] = useSearchParams();
@@ -122,20 +129,28 @@ export function AddPage() {
         <div>
           <div className="page-title">Search & Add</div>
           <div className="page-subtitle">
-            Find something from a provider, or add a custom entry.
+            Find a title from a provider, or add a custom entry you already own.
           </div>
         </div>
       </div>
 
-      <div className="segmented" style={{ marginBottom: 20 }}>
-        {TYPES.map((t) => (
+      <div className="type-launch add-types" role="tablist" aria-label="Media type">
+        {TYPE_TILES.map(({ key, Icon, hint }) => (
           <button
-            key={t}
-            className={mediaType === t ? 'active' : ''}
-            onClick={() => setType(t)}
-            aria-pressed={mediaType === t}
+            key={key}
+            type="button"
+            className={`type-tile ${mediaType === key ? 'active' : ''}`}
+            aria-pressed={mediaType === key}
+            aria-label={MEDIA_LABELS[key]}
+            onClick={() => setType(key)}
           >
-            {MEDIA_LABELS[t]}
+            <span className="type-tile-icon" aria-hidden>
+              <Icon />
+            </span>
+            <span className="type-tile-copy">
+              <span className="type-tile-label">{MEDIA_LABELS[key]}</span>
+              <span className="type-tile-hint">{hint}</span>
+            </span>
           </button>
         ))}
       </div>
@@ -164,18 +179,24 @@ export function AddPage() {
       )}
 
       {configured && online && (
-        <div className="section">
-          <input
-            placeholder={`Search ${provider.name} for ${MEDIA_LABELS[mediaType].toLowerCase()}…`}
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            aria-label="Provider search"
-          />
-          <div style={{ marginTop: 16 }}>
+        <div className="section search-hero">
+          <div className="search-field search-field-lg">
+            <SearchIcon />
+            <input
+              placeholder={`Search ${provider.name} for ${MEDIA_LABELS[mediaType].toLowerCase()}…`}
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              aria-label="Provider search"
+            />
+          </div>
+          <div className="search-results">
+            {searchState === 'idle' && !query.trim() ? (
+              <p className="search-idle">Start typing to search {provider.name}.</p>
+            ) : null}
             {searchState === 'loading' && (
               <>
                 {Array.from({ length: 3 }).map((_, i) => (
-                  <div key={i} className="skeleton" style={{ height: 106, marginBottom: 12 }} />
+                  <div key={i} className="skeleton" style={{ height: 128, marginBottom: 12 }} />
                 ))}
               </>
             )}
@@ -213,8 +234,22 @@ function SearchResultRow({
     result.mediaType === 'movie' || result.metadata.releaseState === 'upcoming' ? 'full' : 'year',
   );
   const inferredMode = result.metadata.suggestedPlayMode;
+  const metaBits = [
+    dateLabel,
+    ...result.metadata.genres.slice(0, 2),
+    ...(result.metadata.platforms?.slice(0, 2) ?? []),
+  ].filter(Boolean);
+  const playHint =
+    result.mediaType === 'game' && inferredMode && inferredMode !== 'unknown'
+      ? inferredMode === 'online'
+        ? 'Online / live-service'
+        : inferredMode === 'mixed'
+          ? 'Story + online'
+          : 'Single-player'
+      : undefined;
+
   return (
-    <div className="result">
+    <div className={`result result-${result.mediaType}`}>
       <div
         className="thumb"
         style={
@@ -224,38 +259,33 @@ function SearchResultRow({
         }
       />
       <div className="info">
-        <h4>
-          {result.metadata.title}{' '}
-          {dateLabel && <span style={{ color: 'var(--text-3)' }}>({dateLabel})</span>}
-        </h4>
+        <h4>{result.metadata.title}</h4>
         {result.metadata.originalTitle &&
           result.metadata.originalTitle !== result.metadata.title && (
-            <p style={{ marginBottom: 4, color: 'var(--text-3)' }}>
-              {result.metadata.originalTitle}
-            </p>
+            <p className="result-original">{result.metadata.originalTitle}</p>
           )}
-        <p>
-          {result.metadata.overview
-            ? truncateAtWord(normalizeWhitespace(result.metadata.overview), 140)
-            : [
-                result.metadata.genres.slice(0, 4).join(' · '),
-                result.metadata.platforms?.slice(0, 3).join(' · '),
-              ]
-                .filter(Boolean)
-                .join(' — ') || 'No description available.'}
-        </p>
-        {result.mediaType === 'game' && inferredMode && inferredMode !== 'unknown' ? (
-          <p style={{ marginTop: 4, color: 'var(--text-3)' }}>
-            {inferredMode === 'online'
-              ? 'Looks like an online / live-service game'
-              : inferredMode === 'mixed'
-                ? 'Story campaign + online play'
-                : 'Story / single-player'}
-            {result.metadata.platforms?.some((p) => /pc|windows|linux|mac/i.test(p)) ? ' · PC' : ''}
-          </p>
+        {metaBits.length > 0 ? (
+          <div className="result-meta">
+            {metaBits.map((bit) => (
+              <span key={bit}>{bit}</span>
+            ))}
+            {result.metadata.releaseState === 'upcoming' ? (
+              <span className="badge upcoming">Upcoming</span>
+            ) : null}
+            {playHint ? <span>{playHint}</span> : null}
+          </div>
         ) : null}
+        {result.metadata.overview ? (
+          <ExpandableText
+            className="overview"
+            text={result.metadata.overview}
+            collapsedChars={280}
+          />
+        ) : (
+          <p className="result-empty">No description available.</p>
+        )}
       </div>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <div className="result-actions">
         {result.mediaType === 'game' ? (
           <Select
             ariaLabel="Add as"
@@ -355,14 +385,17 @@ function ManualAddForm({
     });
   };
 
+  const noun = mediaType === 'game' ? 'game' : mediaType === 'tv' ? 'show' : 'movie';
+
   return (
-    <div className="section">
-      <div className="section-head">
-        <h2>
-          Add a custom {mediaType === 'game' ? 'game' : mediaType === 'tv' ? 'show' : 'movie'}
-        </h2>
-      </div>
-      <form onSubmit={submit} style={{ maxWidth: 640 }}>
+    <section className="collection-panel add-manual" aria-labelledby="manual-add-heading">
+      <div className="collection-kicker">No match?</div>
+      <h2 id="manual-add-heading">Add a custom {noun}</h2>
+      <p className="collection-lede">
+        Use this when the title is missing from {mediaType === 'game' ? 'RAWG' : 'TMDB'}, or you
+        want a private entry with your own poster and notes.
+      </p>
+      <form onSubmit={submit}>
         <div className="field">
           <label htmlFor="m-title">Title *</label>
           <input
@@ -441,6 +474,6 @@ function ManualAddForm({
           Add to library
         </button>
       </form>
-    </div>
+    </section>
   );
 }

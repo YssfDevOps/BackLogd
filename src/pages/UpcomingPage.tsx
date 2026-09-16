@@ -4,7 +4,7 @@ import { Select } from '../components/Select';
 import { useAllItems, useLibraryActions } from '../hooks/useLibrary';
 import { DetailPanel } from '../components/DetailPanel';
 import type { LibraryItem, MediaType } from '../domain/types';
-import { formatDate } from '../utils/time';
+import { addDaysIso, formatDate, todayIsoDate } from '../utils/time';
 import { formatRelative } from '../utils/relativeTime';
 
 function TypeMark({ type }: { type: MediaType }) {
@@ -23,13 +23,9 @@ interface UpcomingEntry {
   label: string;
 }
 
-function todayIso(): string {
-  return new Date().toISOString().slice(0, 10);
-}
-
 /** Builds every dated future entry: releases plus TV episode/season air dates. */
 function buildEntries(items: LibraryItem[]): UpcomingEntry[] {
-  const today = todayIso();
+  const today = todayIsoDate();
   const entries: UpcomingEntry[] = [];
 
   for (const item of items) {
@@ -86,9 +82,7 @@ export function UpcomingPage() {
   }, [items, typeFilter]);
 
   const groups = useMemo(() => {
-    const weekLimit = new Date();
-    weekLimit.setDate(weekLimit.getDate() + 7);
-    const weekIso = weekLimit.toISOString().slice(0, 10);
+    const weekIso = addDaysIso(7);
     const thisWeek: UpcomingEntry[] = [];
     const later: UpcomingEntry[] = [];
     for (const entry of entries) {
@@ -105,7 +99,7 @@ export function UpcomingPage() {
   const renderEntry = (entry: UpcomingEntry) => (
     <button
       type="button"
-      className="result diary-row"
+      className="result"
       key={entry.key}
       onClick={() => setSelectedId(entry.item.localId)}
     >

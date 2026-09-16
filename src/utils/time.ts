@@ -70,3 +70,35 @@ export function formatReleaseLabel(
   if (mode === 'year') return releaseYear(iso);
   return formatDate(iso) === '—' ? releaseYear(iso) : formatDate(iso);
 }
+
+/** Local calendar day as YYYY-MM-DD (not UTC, so evening in the US does not skip ahead). */
+export function todayIsoDate(now = new Date()): string {
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+/** Compact month + day for episode chips, e.g. "Sep 3". */
+export function formatShortDate(iso: string | undefined): string {
+  if (!iso) return '';
+  const d = parseDisplayDate(iso);
+  if (!d) return iso;
+  return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+}
+
+/** True when YYYY-MM-DD is after the local calendar day. Missing/invalid dates are not future. */
+export function isFutureDate(iso: string | undefined, today = todayIsoDate()): boolean {
+  if (!iso) return false;
+  const dateOnly = iso.trim().slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateOnly)) return false;
+  return dateOnly > today;
+}
+
+/** Local calendar day plus an offset, as YYYY-MM-DD. */
+export function addDaysIso(days: number, from = todayIsoDate()): string {
+  const d = parseDisplayDate(from);
+  if (!d) return from;
+  d.setDate(d.getDate() + days);
+  return todayIsoDate(d);
+}

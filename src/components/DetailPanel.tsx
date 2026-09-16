@@ -36,7 +36,15 @@ import {
 import { deriveTvStatus } from '../domain/tvStatus';
 import { libraryPathFor } from '../domain/activity';
 import { canonicalizeWatchProvider } from '../domain/watchProviders';
-import { formatHours, formatPosition, formatReleaseLabel, parsePosition } from '../utils/time';
+import {
+  formatDate,
+  formatHours,
+  formatPosition,
+  formatReleaseLabel,
+  formatShortDate,
+  isFutureDate,
+  parsePosition,
+} from '../utils/time';
 
 interface Props {
   item: LibraryItem;
@@ -280,9 +288,18 @@ export function DetailPanel({
         .join(' · ')
     : undefined;
 
+  const currentEpisode =
+    episodes?.find(
+      (ep) =>
+        ep.seasonNumber === (item.progress?.seasonNumber ?? 1) &&
+        ep.episodeNumber === (item.progress?.episodeNumber ?? 1),
+    ) ?? undefined;
   const currentEpisodeTitle =
     item.progress?.episodeTitle ??
+    currentEpisode?.name ??
     episodeTitleFor(item.progress?.seasonNumber, item.progress?.episodeNumber);
+  const currentAirDate = currentEpisode?.airDate;
+  const currentUnreleased = isFutureDate(currentAirDate);
 
   const browseSeason = (n: number) => {
     setEpisodeSeason(n);
@@ -307,7 +324,7 @@ export function DetailPanel({
   const detailsBody = (
     <div className="panel-details">
       {metadata.overview ? (
-        <ExpandableText className="overview" text={metadata.overview} collapsedChars={220} />
+        <ExpandableText className="overview" text={metadata.overview} collapsedChars={520} />
       ) : null}
       <div className="metric-grid">
         <Metric label="Rating">
@@ -403,11 +420,26 @@ export function DetailPanel({
           {(item.metadata.developers?.length ||
             item.metadata.metacritic != null ||
             beatenShare !== undefined) && (
-            <p className="hint">
-              {item.metadata.developers?.length ? `${item.metadata.developers.join(', ')}. ` : ''}
-              {item.metadata.metacritic != null ? `Metacritic ${item.metadata.metacritic}. ` : ''}
-              {beatenShare !== undefined ? `${beatenShare}% beaten on RAWG.` : ''}
-            </p>
+            <div className="detail-grid game-facts">
+              {item.metadata.developers?.length ? (
+                <div className="kv">
+                  <div className="k">Studio</div>
+                  <div className="v">{item.metadata.developers.join(', ')}</div>
+                </div>
+              ) : null}
+              {item.metadata.metacritic != null ? (
+                <div className="kv">
+                  <div className="k">Metacritic</div>
+                  <div className="v">{item.metadata.metacritic}</div>
+                </div>
+              ) : null}
+              {beatenShare !== undefined ? (
+                <div className="kv">
+                  <div className="k">RAWG beaten</div>
+                  <div className="v">{beatenShare}%</div>
+                </div>
+              ) : null}
+            </div>
           )}
           {(item.metadata.websiteUrl || (item.metadata.storeLinks ?? []).some((l) => l.url)) && (
             <div className="now-actions">
@@ -580,6 +612,12 @@ export function DetailPanel({
                         S{currentSeason} · E{item.progress?.episodeNumber ?? 1}
                         {currentEpisodeTitle ? ` · ${currentEpisodeTitle}` : ''}
                       </div>
+                      {currentAirDate ? (
+                        <div className={`metric-hint ${currentUnreleased ? 'unreleased' : ''}`}>
+                          {currentUnreleased ? 'Airs ' : 'Aired '}
+                          {formatDate(currentAirDate)}
+                        </div>
+                      ) : null}
                     </div>
                     <div className="now-actions">
                       <button
@@ -640,17 +678,26 @@ export function DetailPanel({
                             const current =
                               item.progress?.seasonNumber === ep.seasonNumber &&
                               item.progress?.episodeNumber === ep.episodeNumber;
+                            const unreleased = isFutureDate(ep.airDate);
+                            const shortDate = formatShortDate(ep.airDate);
+                            const airLabel = ep.airDate
+                              ? `${unreleased ? 'airs' : 'aired'} ${formatDate(ep.airDate)}`
+                              : 'air date unknown';
                             return (
                               <button
                                 key={ep.episodeNumber}
                                 type="button"
                                 role="option"
                                 aria-selected={current}
-                                className={`episode-cell ${current ? 'current' : ''}`}
+                                className={`episode-cell ${current ? 'current' : ''} ${unreleased ? 'unreleased' : ''}`}
                                 onClick={() => setToEpisode(ep)}
-                                title={ep.name}
+                                title={`${ep.name} · ${airLabel}`}
+                                aria-label={`Episode ${ep.episodeNumber}${ep.name ? `, ${ep.name}` : ''}, ${airLabel}`}
                               >
-                                {ep.episodeNumber}
+                                <span className="episode-num">{ep.episodeNumber}</span>
+                                {shortDate ? (
+                                  <span className="episode-date">{shortDate}</span>
+                                ) : null}
                               </button>
                             );
                           })}
@@ -736,6 +783,13 @@ export function DetailPanel({
 
               {item.mediaType === 'game' && item.game ? (
                 <>
+                  {metadata.overview ? (
+                    <ExpandableText
+                      className="overview"
+                      text={metadata.overview}
+                      collapsedChars={360}
+                    />
+                  ) : null}
                   <div className="metric-grid">
                     <Select
                       id="ownership"

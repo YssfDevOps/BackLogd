@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { MediaCard } from '../components/MediaCard';
 import { DetailPanel } from '../components/DetailPanel';
-import { GridIcon, ListIcon } from '../components/icons';
+import { GridIcon, ListIcon, SearchIcon } from '../components/icons';
 import { Select } from '../components/Select';
 import { useItemsByType, useLibraryActions } from '../hooks/useLibrary';
 import { uniqueWatchProviders } from '../domain/activity';
@@ -304,13 +304,16 @@ export function LibraryPage({ mediaType }: { mediaType: MediaType }) {
       ) : null}
 
       <div className="toolbar">
-        <input
-          className="search"
-          placeholder={`Search your ${MEDIA_LABELS[mediaType].toLowerCase()}…`}
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          aria-label="Search library"
-        />
+        <div className="search-field">
+          <SearchIcon />
+          <input
+            className="search"
+            placeholder={`Search your ${MEDIA_LABELS[mediaType].toLowerCase()}…`}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            aria-label="Search library"
+          />
+        </div>
         {!(mediaType === 'game' && ownershipFilter === 'not-owned') && tvShelf === 'all' ? (
           <Select
             ariaLabel="Filter by status"

@@ -41,12 +41,15 @@ describe('AddPage manual add flow', () => {
     expect(await screen.findByText(/Added custom entry/i)).toBeInTheDocument();
   });
 
-  it('shows a validation error when the title is empty', async () => {
+  it('switches media type tiles without losing the manual form', async () => {
     const user = userEvent.setup();
     renderAdd();
 
-    await user.click(await screen.findByRole('button', { name: /add to library/i }));
-    expect(await screen.findByText('Title is required.')).toBeInTheDocument();
-    expect(await db.items.count()).toBe(0);
+    await user.click(await screen.findByRole('button', { name: 'TV Shows' }));
+    expect(screen.getByRole('heading', { name: /Add a custom show/i })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Games' }));
+    expect(screen.getByRole('heading', { name: /Add a custom game/i })).toBeInTheDocument();
+    expect(screen.getByLabelText('Title *')).toBeInTheDocument();
   });
 });
