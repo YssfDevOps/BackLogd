@@ -1,4 +1,11 @@
-import type { MediaType, ProviderMetadata } from '../domain/types';
+import { isAnimeMetadata } from '../domain/anime';
+import {
+  pickRelatedAnimeMovies,
+  relatedTitleFromCandidate,
+  type RelatedMovieCandidate,
+} from '../domain/animeMovies';
+import { slicesFromEpisodeGaps } from '../domain/animeSeasons';
+import type { MediaType, ProviderMetadata, RelatedTitle, SeasonSlice } from '../domain/types';
 import { pickWatchProviderNames, regionFromLocale } from '../domain/watchProviders';
 import {
   ProviderError,
@@ -203,8 +210,76 @@ export class TmdbProvider implements MetadataProvider {
           season: s.season_number,
           episodes: s.episode_count as number,
           name: s.name ?? undefined,
+          airDate: s.air_date ?? undefined,
         })),
     };
+  }
+
+  private toRelatedCandidate(item: TmdbSearchItem): RelatedMovieCandidate {
+    return {
+      id: item.id,
+      title: item.title ?? item.name,
+      originalTitle: item.original_title ?? item.original_name,
+      originalLanguage: item.original_language,
+      releaseDate: item.release_date,
+      posterUrl: item.poster_path ? `${IMAGE_BASE}/w342${item.poster_path}` : undefined,
+      genreIds: item.genre_ids,
+      genres: item.genres,
+    };
+  }
+
+  private async relatedAnimeMovies(
+    metadata: ProviderMetadata,
+    signal?: AbortSignal,
+  ): Promise<RelatedTitle[]> {
+    const queries = [metadata.originalTitle, metadata.title].filter(
+      (q, i, all): q is string => Boolean(q) && all.indexOf(q) === i,
+    );
+    const seen = new Set<number>();
+    const raw: RelatedMovieCandidate[] = [];
+    for (const query of queries) {
+      try {
+        const data = await this.request<{ results: TmdbSearchItem[] }>(
+          this.authenticatedUrl('/search/movie', {
+            query,
+            include_adult: 'false',
+            page: '1',
+          }),
+          signal,
+        );
+        for (const item of data.results ?? []) {
+          if (seen.has(item.id)) continue;
+          seen.add(item.id);
+          raw.push(this.toRelatedCandidate(item));
+        }
+      } catch {
+        // Related movies are optional.
+      }
+    }
+    return pickRelatedAnimeMovies(metadata, raw).map(relatedTitleFromCandidate);
+  }
+
+  private async animeSeasonSlices(
+    tvId: string,
+    metadata: ProviderMetadata,
+    signal?: AbortSignal,
+  ): Promise<SeasonSlice[] | undefined> {
+    const real = (metadata.seasonEpisodeCounts ?? []).filter((s) => s.season > 0);
+    const mega = real.filter((s) => s.episodes >= 24);
+    if (mega.length === 0) return undefined;
+    const onlyMega = real.length === 1;
+    const slices: SeasonSlice[] = [];
+    for (const season of mega) {
+      try {
+        const episodes = await this.getSeasonEpisodes(tvId, season.season, signal);
+        slices.push(
+          ...slicesFromEpisodeGaps(season.season, episodes, onlyMega ? 'renumber' : 'part'),
+        );
+      } catch {
+        // Keep the TMDB season list when the episode call fails.
+      }
+    }
+    return slices.length > 0 ? slices : undefined;
   }
 
   async search(
@@ -249,10 +324,18 @@ export class TmdbProvider implements MetadataProvider {
         // Watch order is optional — fall back to release date.
       }
     }
+    let seasonSlices = metadata.seasonSlices;
+    let relatedTitles = metadata.relatedTitles;
+    if (mediaType === 'tv' && isAnimeMetadata(metadata)) {
+      seasonSlices = (await this.animeSeasonSlices(providerId, metadata)) ?? seasonSlices;
+      relatedTitles = await this.relatedAnimeMovies(metadata);
+    }
     return {
       ...metadata,
       ...(watchProviders.length > 0 ? { watchProviders } : {}),
       ...(collectionIndex !== undefined ? { collectionIndex } : {}),
+      ...(seasonSlices?.length ? { seasonSlices } : {}),
+      ...(relatedTitles?.length ? { relatedTitles } : {}),
     };
   }
 

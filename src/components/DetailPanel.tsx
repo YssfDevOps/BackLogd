@@ -1,13 +1,21 @@
 import { useEffect, useRef, useState } from 'react';
-import type { GamePlayState, LibraryItem, PlayMode, TrackingState } from '../domain/types';
+import type {
+  GamePlayState,
+  LibraryItem,
+  PlayMode,
+  RelatedTitle,
+  TrackingState,
+} from '../domain/types';
 import { Link } from 'react-router-dom';
 import { useSettings } from '../context/SettingsContext';
+import { useAllItems } from '../hooks/useLibrary';
+import { libraryRepository } from '../db/repository';
 import { CloseIcon } from './icons';
 import { ExpandableText } from './ExpandableText';
 import { Metric } from './Metric';
 import { Select } from './Select';
 import type { EpisodeInfo } from '../providers/types';
-import { TRACKING_LABELS, TRACKING_STATES } from '../domain/media';
+import { buildLibraryItem, TRACKING_LABELS, TRACKING_STATES } from '../domain/media';
 import {
   GAME_PLAY_LABELS,
   OWNED_PLAY_STATES,
@@ -38,7 +46,15 @@ import { deriveTvStatus } from '../domain/tvStatus';
 import { libraryPathFor } from '../domain/activity';
 import { canonicalizeWatchProvider } from '../domain/watchProviders';
 import { displayPosterUrl } from '../domain/covers';
-import { groupAnimeCours, isAnime } from '../domain/anime';
+import { isAnime } from '../domain/anime';
+import { buildAnimeWatchOrder } from '../domain/animeMovies';
+import {
+  displayEpisodeNumber,
+  displaySeasonForProgress,
+  displaySeasonsFor,
+  episodeInDisplaySeason,
+  type DisplaySeason,
+} from '../domain/animeSeasons';
 import { downloadShareCard } from '../utils/shareCard';
 import { useI18n } from '../i18n/useI18n';
 import { EpisodePeek } from './EpisodePeek';
@@ -76,10 +92,13 @@ export function DetailPanel({
 }: Props) {
   const { registry, settings } = useSettings();
   const { t } = useI18n();
+  const libraryItems = useAllItems() ?? [];
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [trackTab, setTrackTab] = useState<TrackTab>('progress');
   const [sharing, setSharing] = useState(false);
   const [shareError, setShareError] = useState('');
+  const [relatedFlash, setRelatedFlash] = useState('');
+  const [addingRelatedId, setAddingRelatedId] = useState<string | null>(null);
   const [showSpecials, setShowSpecials] = useState(
     settings.hideSpecials === false || (item.progress?.seasonNumber ?? 1) === 0,
   );
@@ -87,6 +106,7 @@ export function DetailPanel({
     formatPosition(item.progress?.positionSeconds).replace('--:--', ''),
   );
   const [episodeSeason, setEpisodeSeason] = useState<number>(item.progress?.seasonNumber ?? 1);
+  const [browseId, setBrowseId] = useState('');
   const [episodeCache, setEpisodeCache] = useState<Record<number, EpisodeInfo[]>>({});
   const [episodesLoading, setEpisodesLoading] = useState(false);
 
@@ -134,8 +154,10 @@ export function DetailPanel({
   useEffect(() => {
     setTrackTab('progress');
     setEpisodeSeason(item.progress?.seasonNumber ?? 1);
+    setBrowseId('');
     setConfirmRemove(false);
     setShareError('');
+    setRelatedFlash('');
     setShowSpecials(settings.hideSpecials === false || (item.progress?.seasonNumber ?? 1) === 0);
   }, [item.localId, item.progress?.seasonNumber, settings.hideSpecials]);
 
@@ -227,6 +249,7 @@ export function DetailPanel({
       setEpisodeSeason(nextSeason);
     }
     const title = episodeTitleFor(nextSeason, changes.progress?.episodeNumber);
+    setBrowseId('');
     onChange({ ...changes, progress: { ...changes.progress, episodeTitle: title } });
   };
 
@@ -265,24 +288,38 @@ export function DetailPanel({
     maxSeasonNumber(item) ?? metadata.totalSeasons ?? item.progress?.seasonNumber ?? 1,
   );
   const hasSpecials = (item.metadata.seasonEpisodeCounts ?? []).some((s) => s.season === 0);
-  const courGroups = isAnime(item) ? groupAnimeCours(item.metadata.seasonEpisodeCounts ?? []) : [];
-  const seasonOptions = [
-    ...(hasSpecials && showSpecials ? [0] : []),
-    ...(courGroups.length > 0
-      ? courGroups.flatMap((g) => g.seasons)
-      : Array.from({ length: seasonCount }, (_, i) => i + 1)),
-  ];
-  const courFor = (n: number) => courGroups.find((g) => g.seasons.includes(n));
-  const seasonPillLabel = (n: number) => {
-    if (n === 0) return 'Sp';
-    const cour = courFor(n);
-    if (cour) return cour.label.replace(/^Cour\s+/i, 'C');
-    return String(n);
+  const liveBySeason = Object.fromEntries(
+    Object.entries(episodeCache).map(([key, list]) => [Number(key), list]),
+  );
+  const displays = displaySeasonsFor({
+    seasons: item.metadata.seasonEpisodeCounts ?? [],
+    slices: item.metadata.seasonSlices,
+    liveBySeason,
+    anime: isAnime(item),
+    showSpecials,
+    fallbackSeasonCount: seasonCount,
+  });
+  const progressDisplay = displaySeasonForProgress(
+    displays,
+    item.progress?.seasonNumber ?? 1,
+    item.progress?.episodeNumber ?? 1,
+  );
+  const activeDisplay =
+    displays.find((d) => d.id === browseId) ??
+    progressDisplay ??
+    displays.find((d) => d.tmdbSeason === episodeSeason) ??
+    displays[0];
+  const visibleEpisodes = (episodes ?? []).filter((ep) =>
+    activeDisplay ? episodeInDisplaySeason(ep.episodeNumber, activeDisplay) : true,
+  );
+  const realDisplays = displays.filter((d) => d.tmdbSeason > 0);
+  const seasonPillLabel = (display: DisplaySeason) => {
+    if (display.tmdbSeason === 0) return 'Sp';
+    const idx = realDisplays.findIndex((d) => d.id === display.id);
+    return String(idx >= 0 ? idx + 1 : display.tmdbSeason);
   };
-  const seasonFullLabel = (n: number) => {
-    if (n === 0) return 'Specials';
-    return courFor(n)?.label ?? `Season ${n}`;
-  };
+  const seasonFullLabel = (display: DisplaySeason | undefined) =>
+    display?.label ?? (display?.tmdbSeason === 0 ? 'Specials' : `Season ${episodeSeason}`);
   const currentSeason = item.progress?.seasonNumber ?? 1;
   const liveEpisodeMax = liveMaxFor(currentSeason);
   const maxEpisodeThisSeason = liveEpisodeMax ?? episodeCountForSeason(item, currentSeason);
@@ -352,9 +389,71 @@ export function DetailPanel({
   const currentAirDate = currentEpisode?.airDate;
   const currentUnreleased = isFutureDate(currentAirDate);
 
-  const browseSeason = (n: number) => {
-    setEpisodeSeason(n);
+  const browseSeason = (display: DisplaySeason) => {
+    setBrowseId(display.id);
+    setEpisodeSeason(display.tmdbSeason);
   };
+
+  const movieInLibrary = (providerId: string) =>
+    libraryItems.some(
+      (entry) =>
+        entry.mediaType === 'movie' && entry.provider === 'tmdb' && entry.providerId === providerId,
+    );
+
+  const addRelatedMovie = async (related: RelatedTitle) => {
+    if (movieInLibrary(related.providerId) || addingRelatedId) return;
+    setAddingRelatedId(related.providerId);
+    setRelatedFlash('');
+    try {
+      const existing = await libraryRepository.findByProvider('tmdb', related.providerId, 'movie');
+      if (existing) {
+        setRelatedFlash(t('alreadyInLibrary'));
+        return;
+      }
+      let relatedMeta = {
+        title: related.title,
+        originalTitle: related.originalTitle,
+        posterUrl: related.posterUrl,
+        genres: ['Animation'] as string[],
+        releaseDate: related.releaseDate,
+        releaseState: related.releaseDate
+          ? new Date(related.releaseDate).getTime() <= Date.now()
+            ? ('released' as const)
+            : ('upcoming' as const)
+          : ('unknown' as const),
+      };
+      try {
+        const full = await registry.tmdb.getDetails(related.providerId, 'movie');
+        relatedMeta = {
+          ...relatedMeta,
+          ...full,
+          genres: full.genres.length ? full.genres : relatedMeta.genres,
+          posterUrl: full.posterUrl ?? relatedMeta.posterUrl,
+        };
+      } catch {
+        // Search metadata is enough to add.
+      }
+      await libraryRepository.add(
+        buildLibraryItem({
+          mediaType: 'movie',
+          provider: 'tmdb',
+          providerId: related.providerId,
+          metadata: relatedMeta,
+          trackingState: 'planned',
+        }),
+      );
+      setRelatedFlash(t('relatedAdded', { title: related.title }));
+    } catch (err) {
+      setRelatedFlash(err instanceof Error ? err.message : t('searchFailed'));
+    } finally {
+      setAddingRelatedId(null);
+    }
+  };
+
+  const watchOrder =
+    isAnime(item) && item.mediaType === 'tv'
+      ? buildAnimeWatchOrder(realDisplays, metadata.relatedTitles ?? [])
+      : [];
 
   const positionField = (
     <Metric label="Position">
@@ -680,7 +779,8 @@ export function DetailPanel({
                     <div>
                       <div className="metric-label">{t('now')}</div>
                       <div className="metric-value">
-                        S{currentSeason} · E{item.progress?.episodeNumber ?? 1}
+                        {progressDisplay?.label ?? `Season ${currentSeason}`} · E
+                        {displayEpisodeNumber(item.progress?.episodeNumber ?? 1, progressDisplay)}
                         {currentEpisodeTitle ? ` · ${currentEpisodeTitle}` : ''}
                       </div>
                       {currentAirDate ? (
@@ -706,29 +806,38 @@ export function DetailPanel({
                     </div>
                   </div>
 
-                  {seasonOptions.length <= 12 ? (
+                  {relatedFlash ? (
+                    <div className="notice success" role="status">
+                      {relatedFlash}
+                    </div>
+                  ) : null}
+
+                  {displays.length <= 12 ? (
                     <div className="season-pills" role="listbox" aria-label="Season">
-                      {seasonOptions.map((n) => (
+                      {displays.map((display) => (
                         <button
-                          key={n}
+                          key={display.id}
                           type="button"
                           role="option"
-                          aria-selected={episodeSeason === n}
-                          className={`season-pill ${episodeSeason === n ? 'active' : ''}`}
-                          onClick={() => browseSeason(n)}
+                          aria-selected={activeDisplay?.id === display.id}
+                          className={`season-pill ${activeDisplay?.id === display.id ? 'active' : ''}`}
+                          onClick={() => browseSeason(display)}
                         >
-                          {seasonPillLabel(n)}
+                          {seasonPillLabel(display)}
                         </button>
                       ))}
                     </div>
                   ) : (
                     <Select
                       ariaLabel="Season"
-                      value={String(episodeSeason)}
-                      onChange={(value) => browseSeason(Number(value))}
-                      options={seasonOptions.map((n) => ({
-                        value: String(n),
-                        label: seasonFullLabel(n),
+                      value={activeDisplay?.id ?? ''}
+                      onChange={(value) => {
+                        const next = displays.find((d) => d.id === value);
+                        if (next) browseSeason(next);
+                      }}
+                      options={displays.map((display) => ({
+                        value: display.id,
+                        label: seasonFullLabel(display),
                       }))}
                     />
                   )}
@@ -737,8 +846,8 @@ export function DetailPanel({
                     <div className="episode-block">
                       <div className="episode-tools">
                         <span className="metric-label">
-                          {seasonFullLabel(episodeSeason)}
-                          {episodes?.length ? ` · ${episodes.length}` : ''}
+                          {seasonFullLabel(activeDisplay)}
+                          {visibleEpisodes.length ? ` · ${visibleEpisodes.length}` : ''}
                         </span>
                         {hasSpecials ? (
                           <button
@@ -747,7 +856,9 @@ export function DetailPanel({
                             onClick={() => {
                               const next = !showSpecials;
                               setShowSpecials(next);
-                              if (!next && episodeSeason === 0) browseSeason(1);
+                              if (!next && episodeSeason === 0 && realDisplays[0]) {
+                                browseSeason(realDisplays[0]);
+                              }
                             }}
                           >
                             {showSpecials ? t('hideSpecialsAction') : t('showSpecials')}
@@ -756,9 +867,13 @@ export function DetailPanel({
                       </div>
                       {episodesLoading ? (
                         <div className="skeleton" style={{ height: 72 }} />
-                      ) : episodes && episodes.length > 0 ? (
-                        <div className="episode-grid" role="listbox" aria-label="Episodes">
-                          {episodes.map((ep) => {
+                      ) : visibleEpisodes.length > 0 ? (
+                        <div
+                          className={`episode-grid${visibleEpisodes.length > 24 ? ' dense' : ''}`}
+                          role="listbox"
+                          aria-label="Episodes"
+                        >
+                          {visibleEpisodes.map((ep) => {
                             const current =
                               item.progress?.seasonNumber === ep.seasonNumber &&
                               item.progress?.episodeNumber === ep.episodeNumber;
@@ -777,6 +892,10 @@ export function DetailPanel({
                                 ep={ep}
                                 current={current}
                                 watched={watched}
+                                displayNumber={displayEpisodeNumber(
+                                  ep.episodeNumber,
+                                  activeDisplay,
+                                )}
                                 unreleased={unreleased}
                                 shortDate={shortDate}
                                 airLabel={airLabel}
@@ -827,6 +946,51 @@ export function DetailPanel({
                       {positionField}
                     </div>
                   )}
+
+                  {watchOrder.length > 1 ? (
+                    <div className="watch-order">
+                      <span className="metric-label">{t('watchOrderTitle')}</span>
+                      <p className="watch-order-lede">{t('watchOrderLede')}</p>
+                      {watchOrder.map((entry, index) => (
+                        <div key={entry.key} className="watch-order-row">
+                          <span className="watch-order-n">{index + 1}</span>
+                          {entry.kind === 'movie' && entry.related.posterUrl ? (
+                            <img
+                              className="watch-order-poster"
+                              src={entry.related.posterUrl}
+                              alt=""
+                              referrerPolicy="no-referrer"
+                            />
+                          ) : null}
+                          <div className="watch-order-copy">
+                            <strong>{entry.label}</strong>
+                            <span>
+                              {entry.kind === 'season'
+                                ? t('thisShow')
+                                : formatReleaseLabel(entry.date, 'year') || t('upcomingBadge')}
+                              {entry.date && entry.kind === 'season'
+                                ? ` · ${formatReleaseLabel(entry.date, 'year')}`
+                                : ''}
+                            </span>
+                          </div>
+                          {entry.kind === 'movie' ? (
+                            movieInLibrary(entry.related.providerId) ? (
+                              <span className="chip">{t('inLibrary')}</span>
+                            ) : (
+                              <button
+                                type="button"
+                                className="btn sm"
+                                disabled={addingRelatedId === entry.related.providerId}
+                                onClick={() => void addRelatedMovie(entry.related)}
+                              >
+                                {t('addMovie')}
+                              </button>
+                            )
+                          ) : null}
+                        </div>
+                      ))}
+                    </div>
+                  ) : null}
 
                   {item.trackingState === 'completed' ? (
                     <div className="now-actions">

@@ -1,4 +1,4 @@
-import type { LibraryItem } from './types';
+import type { LibraryItem, ProviderMetadata } from './types';
 
 export interface CourGroup {
   id: string;
@@ -9,10 +9,17 @@ export interface CourGroup {
 const ANIME_GENRES = new Set(['animation', 'anime']);
 
 /** True when a title is likely anime (genre and/or Japanese original language). */
-export function isAnime(item: Pick<LibraryItem, 'metadata'>): boolean {
-  const lang = item.metadata.originalLanguage?.toLowerCase();
+export function isAnimeMetadata(
+  metadata: Pick<ProviderMetadata, 'originalLanguage' | 'genres'>,
+): boolean {
+  const lang = metadata.originalLanguage?.toLowerCase();
   if (lang === 'ja') return true;
-  return (item.metadata.genres ?? []).some((g) => ANIME_GENRES.has(g.toLowerCase()));
+  return (metadata.genres ?? []).some((g) => ANIME_GENRES.has(g.toLowerCase()));
+}
+
+/** True when a library item is likely anime. */
+export function isAnime(item: Pick<LibraryItem, 'metadata'>): boolean {
+  return isAnimeMetadata(item.metadata);
 }
 
 function courLabelFromName(name: string | undefined): string | undefined {

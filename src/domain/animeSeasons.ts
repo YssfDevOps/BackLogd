@@ -1,0 +1,215 @@
+import type { SeasonSlice } from './types';
+import { groupAnimeCours } from './anime';
+
+const SEASON_BREAK_DAYS = 60;
+
+export interface EpisodeAir {
+  episodeNumber: number;
+  airDate?: string;
+}
+
+export interface DisplaySeason {
+  id: string;
+  label: string;
+  tmdbSeason: number;
+  startEpisode?: number;
+  endEpisode?: number;
+  airDate?: string;
+}
+
+function daysBetween(a: string, b: string): number | undefined {
+  const start = Date.parse(`${a}T00:00:00Z`);
+  const end = Date.parse(`${b}T00:00:00Z`);
+  if (Number.isNaN(start) || Number.isNaN(end)) return undefined;
+  return Math.round((end - start) / 86_400_000);
+}
+
+/**
+ * Splits a TMDB mega-season (Jujutsu Kaisen’s 59-episode dump) on long air-date
+ * gaps. Cour breaks of a few weeks stay in the same display season.
+ */
+export function splitEpisodesByAirGaps(
+  episodes: EpisodeAir[],
+  minGapDays = SEASON_BREAK_DAYS,
+): { startEpisode: number; endEpisode: number; airDate?: string }[] {
+  const ordered = [...episodes]
+    .filter((ep) => ep.episodeNumber > 0)
+    .sort((a, b) => a.episodeNumber - b.episodeNumber);
+  if (ordered.length === 0) return [];
+
+  const groups: { startEpisode: number; endEpisode: number; airDate?: string }[] = [];
+  let start = ordered[0].episodeNumber;
+  let airDate = ordered[0].airDate;
+
+  for (let i = 1; i < ordered.length; i++) {
+    const prev = ordered[i - 1];
+    const ep = ordered[i];
+    const consecutive = ep.episodeNumber === prev.episodeNumber + 1;
+    const gap =
+      consecutive && ep.airDate && prev.airDate ? daysBetween(prev.airDate, ep.airDate) : undefined;
+    if (gap !== undefined && gap >= minGapDays) {
+      groups.push({
+        startEpisode: start,
+        endEpisode: prev.episodeNumber,
+        airDate,
+      });
+      start = ep.episodeNumber;
+      airDate = ep.airDate;
+    }
+  }
+  groups.push({
+    startEpisode: start,
+    endEpisode: ordered[ordered.length - 1].episodeNumber,
+    airDate,
+  });
+  return groups;
+}
+
+export function slicesFromEpisodeGaps(
+  tmdbSeason: number,
+  episodes: EpisodeAir[],
+  labelMode: 'renumber' | 'part',
+): SeasonSlice[] {
+  const groups = splitEpisodesByAirGaps(episodes);
+  if (groups.length < 2) return [];
+  return groups.map((group, i) => ({
+    tmdbSeason,
+    startEpisode: group.startEpisode,
+    endEpisode: group.endEpisode,
+    label: labelMode === 'renumber' ? `Season ${i + 1}` : `Season ${tmdbSeason} · ${i + 1}`,
+    airDate: group.airDate,
+  }));
+}
+
+function sliceId(slice: Pick<SeasonSlice, 'tmdbSeason' | 'startEpisode' | 'endEpisode'>): string {
+  return `s${slice.tmdbSeason}:${slice.startEpisode}-${slice.endEpisode}`;
+}
+
+function wholeSeasonId(season: number): string {
+  return `s${season}`;
+}
+
+/** Maps stored TMDB S/E progress onto the display season the user is browsing. */
+export function displaySeasonForProgress(
+  displays: DisplaySeason[],
+  season: number,
+  episode: number,
+): DisplaySeason | undefined {
+  const real = displays.filter((d) => d.tmdbSeason > 0);
+  return (
+    real.find(
+      (d) =>
+        d.tmdbSeason === season &&
+        (d.startEpisode === undefined ||
+          (episode >= d.startEpisode && episode <= (d.endEpisode ?? episode))),
+    ) ??
+    real.find((d) => d.tmdbSeason === season) ??
+    displays.find((d) => d.tmdbSeason === season)
+  );
+}
+
+/** 1-based episode number inside a display slice (Season 2 · E6, not E30). */
+export function displayEpisodeNumber(
+  episode: number,
+  display: Pick<DisplaySeason, 'startEpisode'> | undefined,
+): number {
+  if (!display?.startEpisode) return episode;
+  return episode - display.startEpisode + 1;
+}
+
+export function episodeInDisplaySeason(
+  episode: number,
+  display: Pick<DisplaySeason, 'startEpisode' | 'endEpisode'>,
+): boolean {
+  if (display.startEpisode === undefined || display.endEpisode === undefined) return true;
+  return episode >= display.startEpisode && episode <= display.endEpisode;
+}
+
+/**
+ * Season pills for the title card. Prefers stored mega-season slices, then live
+ * air-date splits, then anime cours, then TMDB season numbers.
+ */
+export function displaySeasonsFor(input: {
+  seasons: { season: number; episodes: number; name?: string; airDate?: string }[];
+  slices?: SeasonSlice[];
+  liveBySeason?: Record<number, EpisodeAir[]>;
+  anime: boolean;
+  showSpecials: boolean;
+  fallbackSeasonCount: number;
+}): DisplaySeason[] {
+  const real = [...input.seasons].filter((s) => s.season > 0).sort((a, b) => a.season - b.season);
+  const specials = input.showSpecials
+    ? input.seasons
+        .filter((s) => s.season === 0)
+        .map((s) => ({
+          id: wholeSeasonId(0),
+          label: s.name?.trim() || 'Specials',
+          tmdbSeason: 0,
+          airDate: s.airDate,
+        }))
+    : [];
+
+  const slices = input.slices?.length
+    ? input.slices
+    : real.flatMap((season) => {
+        const live = input.liveBySeason?.[season.season];
+        if (!input.anime || !live || live.length < 24) return [];
+        const onlyMega = real.length === 1;
+        return slicesFromEpisodeGaps(season.season, live, onlyMega ? 'renumber' : 'part');
+      });
+
+  const slicedSeasons = new Set(slices.map((s) => s.tmdbSeason));
+  let body: DisplaySeason[];
+
+  if (slices.length > 0) {
+    const fromSlices: DisplaySeason[] = slices.map((slice) => ({
+      id: sliceId(slice),
+      label: slice.label,
+      tmdbSeason: slice.tmdbSeason,
+      startEpisode: slice.startEpisode,
+      endEpisode: slice.endEpisode,
+      airDate: slice.airDate,
+    }));
+    const unsliced: DisplaySeason[] = real
+      .filter((s) => !slicedSeasons.has(s.season))
+      .map((s) => ({
+        id: wholeSeasonId(s.season),
+        label:
+          s.name && !/^season\s+\d+$/i.test(s.name.trim()) ? s.name.trim() : `Season ${s.season}`,
+        tmdbSeason: s.season,
+        airDate: s.airDate,
+      }));
+    body = [...fromSlices, ...unsliced].sort((a, b) => {
+      if (a.tmdbSeason !== b.tmdbSeason) return a.tmdbSeason - b.tmdbSeason;
+      return (a.startEpisode ?? 0) - (b.startEpisode ?? 0);
+    });
+  } else if (input.anime && real.length > 0) {
+    const cours = groupAnimeCours(real);
+    body = (cours.length > 0 ? cours : []).map((group) => {
+      const season = real.find((s) => s.season === group.seasons[0]);
+      return {
+        id: wholeSeasonId(group.seasons[0]),
+        label: group.label,
+        tmdbSeason: group.seasons[0],
+        airDate: season?.airDate,
+      };
+    });
+  } else if (real.length > 0) {
+    body = real.map((s) => ({
+      id: wholeSeasonId(s.season),
+      label:
+        s.name && !/^season\s+\d+$/i.test(s.name.trim()) ? s.name.trim() : `Season ${s.season}`,
+      tmdbSeason: s.season,
+      airDate: s.airDate,
+    }));
+  } else {
+    const count = Math.max(1, input.fallbackSeasonCount);
+    body = Array.from({ length: count }, (_, i) => ({
+      id: wholeSeasonId(i + 1),
+      label: `Season ${i + 1}`,
+      tmdbSeason: i + 1,
+    }));
+  }
+
+  return [...specials, ...body];
+}

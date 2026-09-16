@@ -304,6 +304,14 @@ const EN = {
   now: 'Now',
   airs: 'Airs',
   aired: 'Aired',
+  watchOrderTitle: 'Watch order',
+  watchOrderLede:
+    'Seasons and theatrical movies in release order. Add a film to track it — nothing is added automatically.',
+  inLibrary: 'In library',
+  relatedAdded: 'Added “{title}” to Movies.',
+  relatedMoviesHint:
+    'Added “{title}”. {n} related movie(s) are listed on the title card — add the ones you want.',
+  thisShow: 'This show',
 } as const;
 
 const ES: Record<MessageKey, string> = {
@@ -610,6 +618,14 @@ const ES: Record<MessageKey, string> = {
   now: 'Ahora',
   airs: 'Se estrena',
   aired: 'Se estrenó',
+  watchOrderTitle: 'Orden para ver',
+  watchOrderLede:
+    'Temporadas y películas de cine por fecha. Añade el filme si quieres seguirlo — no se añade solo.',
+  inLibrary: 'En la biblioteca',
+  relatedAdded: 'Se añadió “{title}” a Películas.',
+  relatedMoviesHint:
+    'Se añadió “{title}”. Hay {n} película(s) relacionadas en la ficha — añade las que quieras.',
+  thisShow: 'Esta serie',
 };
 
 const TABLES: Record<'en' | 'es', Record<MessageKey, string>> = { en: EN, es: ES };
