@@ -463,6 +463,10 @@ textarea {
   resize: vertical;
   min-height: 84px;
 }
+input[type='checkbox'],
+input[type='radio'] {
+  width: auto;
+}
 .field-error {
   color: var(--danger);
   font-size: 12.5px;
@@ -2492,6 +2496,10 @@ kbd {
   align-items: flex-start;
   margin-top: 16px;
   font-size: 14px;
+  max-width: 560px;
+}
+.check-row input {
+  margin-top: 3px;
 }
 .dup-group {
   display: flex;

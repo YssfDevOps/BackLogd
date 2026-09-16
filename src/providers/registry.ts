@@ -47,11 +47,20 @@ export class ProviderRegistry {
       tasks.push(this.rawg.search(query, 'game', signal));
     }
     const settled = await Promise.allSettled(tasks);
-    const rows: ProviderSearchResult[] = [];
-    for (const result of settled) {
-      if (result.status === 'fulfilled') rows.push(...result.value);
+    const lists = settled
+      .filter(
+        (result): result is PromiseFulfilledResult<ProviderSearchResult[]> =>
+          result.status === 'fulfilled',
+      )
+      .map((result) => result.value);
+    const mixed: ProviderSearchResult[] = [];
+    const longest = Math.max(0, ...lists.map((list) => list.length));
+    for (let i = 0; i < longest; i++) {
+      for (const list of lists) {
+        if (list[i]) mixed.push(list[i]);
+      }
     }
-    return rows;
+    return mixed;
   }
 
   isAnySearchConfigured(): boolean {

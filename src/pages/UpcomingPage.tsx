@@ -152,34 +152,37 @@ export function UpcomingPage() {
 
       {items === undefined ? (
         <div className="skeleton" style={{ height: 200 }} />
-      ) : entries.length === 0 ? (
-        <div className="empty">
-          <div className="emoji">📅</div>
-          <h3>Nothing upcoming</h3>
-          <p>
-            Add unreleased movies, shows, or games — or catch up on a returning show — to see dates
-            here. Shows without an announced date appear in “Waiting for next season” on Home.
-          </p>
-        </div>
       ) : view === 'list' ? (
-        <div>
-          {groups.thisWeek.length > 0 ? (
-            <div className="section">
-              <div className="section-head">
-                <h2>This week</h2>
+        entries.length === 0 ? (
+          <div className="empty">
+            <div className="emoji">📅</div>
+            <h3>Nothing upcoming</h3>
+            <p>
+              Add unreleased movies, shows, or games — or catch up on a returning show — to see
+              dates here. Shows without an announced date appear in “Waiting for next season” on
+              Home.
+            </p>
+          </div>
+        ) : (
+          <div>
+            {groups.thisWeek.length > 0 ? (
+              <div className="section">
+                <div className="section-head">
+                  <h2>This week</h2>
+                </div>
+                {groups.thisWeek.map(renderEntry)}
               </div>
-              {groups.thisWeek.map(renderEntry)}
-            </div>
-          ) : null}
-          {groups.later.length > 0 ? (
-            <div className="section">
-              <div className="section-head">
-                <h2>Later</h2>
+            ) : null}
+            {groups.later.length > 0 ? (
+              <div className="section">
+                <div className="section-head">
+                  <h2>Later</h2>
+                </div>
+                {groups.later.map(renderEntry)}
               </div>
-              {groups.later.map(renderEntry)}
-            </div>
-          ) : null}
-        </div>
+            ) : null}
+          </div>
+        )
       ) : (
         <div className="section cal-wrap">
           <div className="section-head">
