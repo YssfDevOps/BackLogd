@@ -140,7 +140,12 @@ export function AddPage() {
       playState: result.mediaType === 'game' ? (playState ?? 'backlog') : undefined,
     });
     await libraryRepository.add(item);
-    setFlash(t('addedTo', { title: metadata.title, type: typeName(result.mediaType) }));
+    const relatedCount = metadata.relatedTitles?.length ?? 0;
+    setFlash(
+      relatedCount > 0
+        ? t('relatedMoviesHint', { title: metadata.title, n: relatedCount })
+        : t('addedTo', { title: metadata.title, type: typeName(result.mediaType) }),
+    );
   };
 
   const typeName = (key: MediaType) =>

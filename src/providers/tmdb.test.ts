@@ -143,10 +143,10 @@ describe('TmdbProvider genre resolution', () => {
 
     expect(details.totalSeasons).toBe(5);
     expect(details.seasonEpisodeCounts).toEqual([
-      { season: 0, episodes: 7, name: undefined },
-      { season: 1, episodes: 7, name: undefined },
-      { season: 2, episodes: 13, name: undefined },
-      { season: 5, episodes: 16, name: undefined },
+      { season: 0, episodes: 7, name: undefined, airDate: undefined },
+      { season: 1, episodes: 7, name: undefined, airDate: undefined },
+      { season: 2, episodes: 13, name: undefined, airDate: undefined },
+      { season: 5, episodes: 16, name: undefined, airDate: undefined },
     ]);
   });
 
@@ -186,6 +186,101 @@ describe('TmdbProvider genre resolution', () => {
       stillUrl: expect.stringContaining('/w300/still.jpg'),
     });
     expect(episodes[1].name).toBe('Goodbye, Mrs. Selvig');
+  });
+
+  it('splits an anime mega-season and attaches theatrical related movies', async () => {
+    stubFetch([
+      [
+        '/tv/95479/season/1',
+        {
+          episodes: [
+            { season_number: 1, episode_number: 1, name: 'A', air_date: '2020-10-03' },
+            { season_number: 1, episode_number: 24, name: 'B', air_date: '2021-03-27' },
+            { season_number: 1, episode_number: 25, name: 'C', air_date: '2023-07-06' },
+            { season_number: 1, episode_number: 47, name: 'D', air_date: '2023-12-28' },
+            { season_number: 1, episode_number: 48, name: 'E', air_date: '2026-01-09' },
+            { season_number: 1, episode_number: 59, name: 'F', air_date: '2026-03-27' },
+          ],
+        },
+      ],
+      [
+        '/tv/95479',
+        {
+          id: 95479,
+          name: 'JUJUTSU KAISEN',
+          original_name: '呪術廻戦',
+          original_language: 'ja',
+          number_of_seasons: 1,
+          number_of_episodes: 59,
+          genres: [{ id: 16, name: 'Animation' }],
+          first_air_date: '2020-10-03',
+          seasons: [
+            { season_number: 0, name: 'Specials', episode_count: 10, air_date: '2021-01-08' },
+            { season_number: 1, name: 'Season 1', episode_count: 59, air_date: '2020-10-03' },
+          ],
+        },
+      ],
+      [
+        '/search/movie',
+        {
+          results: [
+            {
+              id: 810693,
+              title: 'Jujutsu Kaisen 0',
+              original_title: '劇場版 呪術廻戦 0',
+              original_language: 'ja',
+              release_date: '2021-12-24',
+              genre_ids: [16, 28, 14],
+              poster_path: '/zero.jpg',
+            },
+            {
+              id: 1014802,
+              title: 'Jujutsu Kaisen: The Stage',
+              original_title: '舞台「呪術廻戦」',
+              original_language: 'ja',
+              genre_ids: [28, 10402],
+            },
+          ],
+        },
+      ],
+    ]);
+
+    const provider = new TmdbProvider('test-key');
+    const details = await provider.getDetails('95479', 'tv');
+
+    expect(details.seasonSlices).toEqual([
+      {
+        tmdbSeason: 1,
+        startEpisode: 1,
+        endEpisode: 24,
+        label: 'Season 1',
+        airDate: '2020-10-03',
+      },
+      {
+        tmdbSeason: 1,
+        startEpisode: 25,
+        endEpisode: 47,
+        label: 'Season 2',
+        airDate: '2023-07-06',
+      },
+      {
+        tmdbSeason: 1,
+        startEpisode: 48,
+        endEpisode: 59,
+        label: 'Season 3',
+        airDate: '2026-01-09',
+      },
+    ]);
+    expect(details.relatedTitles).toEqual([
+      {
+        providerId: '810693',
+        mediaType: 'movie',
+        title: 'Jujutsu Kaisen 0',
+        originalTitle: '劇場版 呪術廻戦 0',
+        releaseDate: '2021-12-24',
+        posterUrl: expect.stringContaining('/w342/zero.jpg'),
+      },
+    ]);
   });
 
   it('does not fail the search when the genre list request errors', async () => {

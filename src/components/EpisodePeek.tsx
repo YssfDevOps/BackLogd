@@ -10,6 +10,7 @@ interface Props {
   ep: EpisodeInfo;
   current: boolean;
   watched: boolean;
+  displayNumber?: number;
   unreleased: boolean;
   shortDate?: string;
   airLabel: string;
@@ -23,6 +24,7 @@ export function EpisodePeek({
   ep,
   current,
   watched,
+  displayNumber,
   unreleased,
   shortDate,
   airLabel,
@@ -110,9 +112,9 @@ export function EpisodePeek({
         aria-selected={current}
         className={`episode-cell ${current ? 'current' : ''} ${watched ? 'watched' : ''} ${unreleased ? 'unreleased' : ''}`}
         onClick={onSelect}
-        aria-label={`Episode ${ep.episodeNumber}${ep.name ? `, ${ep.name}` : ''}, ${airLabel}`}
+        aria-label={`Episode ${displayNumber ?? ep.episodeNumber}${ep.name ? `, ${ep.name}` : ''}, ${airLabel}`}
       >
-        <span className="episode-num">{ep.episodeNumber}</span>
+        <span className="episode-num">{displayNumber ?? ep.episodeNumber}</span>
         {shortDate ? <span className="episode-date">{shortDate}</span> : null}
       </button>
       {pop}

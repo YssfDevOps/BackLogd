@@ -73,7 +73,14 @@ export interface ProviderMetadata {
   watchProviders?: string[];
 
   /** TV: episode counts per season (season 0 = specials). */
-  seasonEpisodeCounts?: { season: number; episodes: number; name?: string }[];
+  seasonEpisodeCounts?: { season: number; episodes: number; name?: string; airDate?: string }[];
+  /**
+   * Anime: windows into a TMDB mega-season (e.g. Jujutsu Kaisen’s 59 episodes
+   * dumped as Season 1). Progress still uses TMDB season/episode numbers.
+   */
+  seasonSlices?: SeasonSlice[];
+  /** Anime: theatrical movies that belong with this TV title. */
+  relatedTitles?: RelatedTitle[];
   /** ISO 639-1 from TMDB (used to detect anime cours). */
   originalLanguage?: string;
   /** Franchise / collection id, e.g. tmdb-col:10 or rawg-series:28. */
@@ -207,6 +214,25 @@ export interface AppSettings {
   /** Hide TV season 0 (specials) in the episode grid unless toggled. */
   hideSpecials?: boolean;
   density?: 'comfortable' | 'compact';
+}
+
+/** A TMDB movie (or extra TV title) that belongs in an anime watch order. */
+export interface RelatedTitle {
+  providerId: string;
+  mediaType: 'movie';
+  title: string;
+  originalTitle?: string;
+  releaseDate?: string;
+  posterUrl?: string;
+}
+
+/** One display season carved out of a TMDB season by air-date gaps. */
+export interface SeasonSlice {
+  tmdbSeason: number;
+  startEpisode: number;
+  endEpisode: number;
+  label: string;
+  airDate?: string;
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {

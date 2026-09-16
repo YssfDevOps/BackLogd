@@ -542,6 +542,7 @@ input[type='date'] {
   background-position: center 16%;
 }
 .card-shot .poster {
+  aspect-ratio: 16 / 9;
   background-position: center 20%;
 }
 .card .poster .fallback {
@@ -759,6 +760,11 @@ input[type='date'] {
   aspect-ratio: 2 / 3;
   border-radius: 0;
   box-shadow: none;
+}
+.card.list.card-shot .poster {
+  width: 128px;
+  flex: 0 0 128px;
+  aspect-ratio: 16 / 9;
 }
 .card.list .card-body {
   display: flex;
@@ -1331,8 +1337,11 @@ button.type-tile {
 }
 .season-pills {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  padding-bottom: 2px;
 }
 .season-pill {
   min-width: 36px;
@@ -1344,6 +1353,7 @@ button.type-tile {
   color: var(--text-1);
   font-weight: 700;
   font-size: 13px;
+  flex: 0 0 auto;
   transition:
     transform 0.12s ease,
     background 0.15s ease,
@@ -1498,6 +1508,7 @@ html[data-theme='light'] .overlay {
   position: relative;
   width: min(1120px, 96vw);
   height: min(620px, 88vh);
+  max-height: min(620px, 88vh);
   background: var(--bg-1);
   border: 1px solid var(--border);
   border-radius: 22px;
@@ -1506,6 +1517,7 @@ html[data-theme='light'] .overlay {
   grid-template-columns: 1.15fr 0.95fr;
   box-shadow: var(--shadow);
   animation: popin 0.24s ease;
+  min-height: 0;
 }
 @keyframes popin {
   from {
@@ -1530,7 +1542,9 @@ html[data-theme='light'] .overlay {
 .panel-cinema {
   position: relative;
   min-width: 0;
+  min-height: 0;
   height: 100%;
+  overflow: hidden;
 }
 .panel .backdrop {
   height: 100%;
@@ -1593,16 +1607,9 @@ html[data-theme='light'] .overlay {
   position: absolute;
   inset: 0;
 }
-.cover-art-blur {
-  object-fit: cover;
-  filter: blur(18px) saturate(1.12);
-  transform: scale(1.22);
-  z-index: 0;
-}
 .cover-art-shot {
-  object-fit: contain;
-  object-position: center;
-  z-index: 1;
+  object-fit: cover;
+  object-position: center 20%;
 }
 .panel-hero-copy {
   min-width: 0;
@@ -1643,6 +1650,7 @@ html[data-theme='light'] .overlay {
   flex-direction: column;
   gap: 12px;
   min-width: 0;
+  min-height: 0;
   position: relative;
   z-index: 2;
 }
@@ -2089,12 +2097,27 @@ html[data-theme='light'] .overlay {
   display: flex;
   flex-direction: column;
   gap: 8px;
+  flex: 1;
+  min-height: 0;
 }
 .episode-grid {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  overflow: visible;
+  overflow-x: hidden;
+  overflow-y: auto;
+  min-height: 0;
+  align-content: flex-start;
+  padding: 2px 2px 8px;
+}
+.episode-grid.dense {
+  gap: 5px;
+}
+.episode-grid.dense .episode-cell {
+  width: 42px;
+  min-height: 38px;
+  flex-basis: 42px;
+  padding: 4px 2px 5px;
 }
 .episode-cell {
   width: 54px;
@@ -2157,6 +2180,57 @@ html[data-theme='light'] .overlay {
   color: var(--ink);
 }
 
+.watch-order {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.watch-order-lede {
+  font-size: 12px;
+  color: var(--text-3);
+  margin: 0;
+  line-height: 1.4;
+}
+.watch-order-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg-1);
+  min-width: 0;
+}
+.watch-order-row .watch-order-n {
+  font-weight: 800;
+  color: var(--text-3);
+  width: 1.5em;
+  flex: 0 0 auto;
+  font-size: 12px;
+}
+.watch-order-poster {
+  width: 28px;
+  height: 42px;
+  border-radius: 4px;
+  object-fit: cover;
+  flex: 0 0 auto;
+  background: var(--bg-3);
+}
+.watch-order-copy {
+  flex: 1;
+  min-width: 0;
+}
+.watch-order-copy strong {
+  display: block;
+  font-size: 13px;
+  line-height: 1.3;
+}
+.watch-order-copy span {
+  font-size: 11px;
+  color: var(--text-3);
+}
+
 /* ---------- Search results ---------- */
 .result {
   display: flex;
@@ -2188,7 +2262,9 @@ html[data-theme='light'] .overlay {
   overflow: hidden;
 }
 .result-game .thumb {
-  background-position: center 16%;
+  width: 148px;
+  height: 84px;
+  background-position: center 20%;
 }
 .result .info {
   flex: 1;
@@ -2964,6 +3040,10 @@ html[data-density='compact'] .result {
 html[data-density='compact'] .result .thumb {
   width: 64px;
   height: 96px;
+}
+html[data-density='compact'] .result-game .thumb {
+  width: 128px;
+  height: 72px;
 }
 html[data-density='compact'] .toolbar {
   gap: 8px;
