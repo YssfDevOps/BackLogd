@@ -4,6 +4,7 @@ import type { EpisodeInfo } from '../providers/types';
 
 const POP_W = 240;
 const POP_H = 210;
+const POP_H_COMPACT = 88;
 
 interface Props {
   ep: EpisodeInfo;
@@ -33,6 +34,9 @@ export function EpisodePeek({
   const [open, setOpen] = useState(false);
   const [box, setBox] = useState({ top: 0, left: 0 });
   const closeTimer = useRef<number | undefined>(undefined);
+  const compact = unreleased || !ep.stillUrl;
+  const popH = compact ? POP_H_COMPACT : POP_H;
+  const popW = compact ? 200 : POP_W;
 
   const show = () => {
     window.clearTimeout(closeTimer.current);
@@ -40,11 +44,11 @@ export function EpisodePeek({
     if (!el) return;
     const r = el.getBoundingClientRect();
     const pad = 12;
-    let left = r.left + r.width / 2 - POP_W / 2;
-    left = Math.min(Math.max(pad, left), window.innerWidth - POP_W - pad);
-    const above = r.top >= POP_H + 16;
-    const unclamped = above ? r.top - POP_H - 8 : r.bottom + 8;
-    const top = Math.min(Math.max(pad, unclamped), window.innerHeight - POP_H - pad);
+    let left = r.left + r.width / 2 - popW / 2;
+    left = Math.min(Math.max(pad, left), window.innerWidth - popW - pad);
+    const above = r.top >= popH + 16;
+    const unclamped = above ? r.top - popH - 8 : r.bottom + 8;
+    const top = Math.min(Math.max(pad, unclamped), window.innerHeight - popH - pad);
     setBox({ top, left });
     setOpen(true);
   };
@@ -59,28 +63,30 @@ export function EpisodePeek({
   const pop: ReactNode = open
     ? createPortal(
         <div
-          className="episode-pop episode-pop-fixed"
+          className={`episode-pop episode-pop-fixed ${compact ? 'compact' : ''}`}
           role="tooltip"
-          style={{ top: box.top, left: box.left, width: POP_W }}
+          style={{ top: box.top, left: box.left, width: popW }}
           onMouseEnter={show}
           onMouseLeave={hide}
         >
-          {ep.stillUrl ? (
+          {ep.stillUrl && !unreleased ? (
             <div className="episode-still" style={{ backgroundImage: `url(${ep.stillUrl})` }} />
           ) : null}
           <div className="episode-pop-copy">
-            <strong>{ep.name}</strong>
+            <strong>{ep.name || `Episode ${ep.episodeNumber}`}</strong>
             <span>{airLabel}</span>
-            <button
-              type="button"
-              className="btn sm"
-              onClick={(e) => {
-                e.stopPropagation();
-                onWatchUpTo();
-              }}
-            >
-              {watchLabel}
-            </button>
+            {!unreleased ? (
+              <button
+                type="button"
+                className="btn sm"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onWatchUpTo();
+                }}
+              >
+                {watchLabel}
+              </button>
+            ) : null}
           </div>
         </div>,
         document.body,

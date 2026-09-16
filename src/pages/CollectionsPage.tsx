@@ -7,13 +7,23 @@ import { TagIcon, TvIcon } from '../components/icons';
 import { libraryPathFor, uniqueTags, uniqueWatchProviders } from '../domain/activity';
 import { itemHasWatchProvider } from '../domain/watchProviders';
 import { franchiseSets } from '../domain/franchise';
+import { smartShelves, type SmartShelfId } from '../domain/smartShelves';
 import { displayPosterUrl } from '../domain/covers';
 import type { LibraryItem } from '../domain/types';
 import { useI18n } from '../i18n/useI18n';
+import type { MessageKey } from '../i18n/messages';
 
 function titleCount(n: number): string {
-  return n === 1 ? '1 title' : `${n} titles`;
+  return String(n);
 }
+
+const SMART_LABEL: Record<SmartShelfId, MessageKey> = {
+  unreleased: 'smartUnreleased',
+  anime: 'smartAnime',
+  'dropped-year': 'smartDroppedYear',
+  'completed-year': 'smartCompletedYear',
+  waiting: 'smartWaiting',
+};
 
 export function CollectionsPage() {
   const items = useAllItems();
@@ -39,6 +49,12 @@ export function CollectionsPage() {
   const tags = useMemo(() => uniqueTags(items ?? []), [items]);
   const providers = useMemo(() => uniqueWatchProviders(items ?? []), [items]);
   const sets = useMemo(() => franchiseSets(items ?? []), [items]);
+  const smart = useMemo(() => smartShelves(items ?? []), [items]);
+  const [smartId, setSmartId] = useState<SmartShelfId | null>(null);
+  const smartItems = useMemo(
+    () => smart.find((row) => row.id === smartId)?.items ?? [],
+    [smart, smartId],
+  );
   const tagged = useMemo(
     () => (tag ? (items ?? []).filter((i) => i.tags.includes(tag)) : []),
     [items, tag],
@@ -54,11 +70,8 @@ export function CollectionsPage() {
     <div>
       <div className="page-header">
         <div>
-          <div className="page-title">Shelves</div>
-          <div className="page-subtitle">
-            Your library, sliced two ways: tags you add, and where a title streams. This is not a
-            second catalog — it is a faster way to find something you already own.
-          </div>
+          <div className="page-title">{t('shelvesTitle')}</div>
+          <div className="page-subtitle">{t('shelvesSubtitle')}</div>
         </div>
       </div>
 
@@ -66,6 +79,48 @@ export function CollectionsPage() {
         <div className="skeleton" style={{ height: 180 }} />
       ) : (
         <div className="collection-board">
+          {smart.length > 0 ? (
+            <section className="collection-panel" aria-labelledby="smart-heading">
+              <div className="collection-kicker">{t('smartShelves')}</div>
+              <h2 id="smart-heading">{t('smartShelves')}</h2>
+              <p className="collection-lede">{t('smartShelvesLede')}</p>
+              <div className="tag-shelf-grid">
+                {smart.map((row) => (
+                  <button
+                    type="button"
+                    key={row.id}
+                    className={`tag-shelf ${smartId === row.id ? 'active' : ''}`}
+                    aria-pressed={smartId === row.id}
+                    onClick={() => setSmartId(smartId === row.id ? null : row.id)}
+                  >
+                    <span className="tag-name">{t(SMART_LABEL[row.id])}</span>
+                    <span className="tag-meta">{titleCount(row.items.length)}</span>
+                  </button>
+                ))}
+              </div>
+              {smartId ? (
+                <div className="collection-results">
+                  <div className="section-head">
+                    <h3>
+                      {t(SMART_LABEL[smartId])}
+                      <span className="collection-result-count">
+                        {titleCount(smartItems.length)}
+                      </span>
+                    </h3>
+                    <button type="button" className="btn ghost sm" onClick={() => setSmartId(null)}>
+                      {t('clear')}
+                    </button>
+                  </div>
+                  <div className="shelf-grid">
+                    {smartItems.map((item) => (
+                      <MediaCard key={item.localId} item={item} onOpen={setSelected} />
+                    ))}
+                  </div>
+                </div>
+              ) : null}
+            </section>
+          ) : null}
+
           <section className="collection-panel" aria-labelledby="sets-heading">
             <div className="collection-kicker">{t('sets')}</div>
             <h2 id="sets-heading">{t('sets')}</h2>
@@ -106,12 +161,16 @@ export function CollectionsPage() {
                     <span className="collection-result-count">{titleCount(setItems.length)}</span>
                   </h3>
                   <button type="button" className="btn ghost sm" onClick={() => setSet(null)}>
-                    Clear
+                    {t('clear')}
                   </button>
                 </div>
-                <div className="shelf-grid">
-                  {setItems.map((item) => (
-                    <MediaCard key={item.localId} item={item} onOpen={setSelected} />
+                <p className="hint watch-order-hint">{t('watchInOrder')}</p>
+                <div className="shelf-grid watch-order-grid">
+                  {setItems.map((item, index) => (
+                    <div key={item.localId} className="watch-order-item">
+                      <span className="watch-order-n">{index + 1}</span>
+                      <MediaCard item={item} onOpen={setSelected} />
+                    </div>
                   ))}
                 </div>
               </div>
@@ -122,17 +181,12 @@ export function CollectionsPage() {
             <section className="collection-panel" aria-labelledby="tags-heading">
               <div className="collection-kicker">
                 <TagIcon />
-                Your tags
+                {t('yourTags')}
               </div>
-              <h2 id="tags-heading">Personal shelves</h2>
-              <p className="collection-lede">
-                Tag a title “comfort” or “with friends” from its detail card. Those labels become
-                shelves here.
-              </p>
+              <h2 id="tags-heading">{t('personalShelves')}</h2>
+              <p className="collection-lede">{t('personalShelvesLede')}</p>
               {tags.length === 0 ? (
-                <div className="notice">
-                  No tags yet. Open any title and type a few labels — they show up immediately.
-                </div>
+                <div className="notice">{t('emptyNoTags')}</div>
               ) : (
                 <div className="tag-shelf-grid">
                   {tags.map((row) => (
@@ -158,11 +212,11 @@ export function CollectionsPage() {
                       <span className="collection-result-count">{titleCount(tagged.length)}</span>
                     </h3>
                     <button type="button" className="btn ghost sm" onClick={() => setTag(null)}>
-                      Clear
+                      {t('clear')}
                     </button>
                   </div>
                   {tagged.length === 0 ? (
-                    <div className="notice">No titles with that tag.</div>
+                    <div className="notice">{t('noTitlesWithTag')}</div>
                   ) : (
                     <div className="shelf-grid">
                       {tagged.map((item) => (
@@ -180,17 +234,12 @@ export function CollectionsPage() {
             >
               <div className="collection-kicker">
                 <TvIcon />
-                Streaming
+                {t('onStreaming')}
               </div>
-              <h2 id="watch-heading">On streaming</h2>
-              <p className="collection-lede">
-                Services are grouped — Apple TV, Prime Video, and Max each appear once, even when
-                TMDB lists channel variants.
-              </p>
+              <h2 id="watch-heading">{t('onStreaming')}</h2>
+              <p className="collection-lede">{t('streamingLede')}</p>
               {providers.length === 0 ? (
-                <div className="notice">
-                  Refresh a movie or show after setting a TMDB key to pull services for your region.
-                </div>
+                <div className="notice">{t('emptyNoServices')}</div>
               ) : (
                 <div className="service-list">
                   {providers.map((name) => {
@@ -208,7 +257,7 @@ export function CollectionsPage() {
                           {name}
                           <span className="service-count">{titleCount(matches.length)}</span>
                         </span>
-                        <span className="service-go">Open</span>
+                        <span className="service-go">{t('openSet')}</span>
                       </Link>
                     );
                   })}

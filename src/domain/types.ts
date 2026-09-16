@@ -80,6 +80,8 @@ export interface ProviderMetadata {
   collectionId?: string;
   collectionName?: string;
   collectionPosterUrl?: string;
+  /** Index in the TMDB collection `parts` list — watch order, not a scramble by year. */
+  collectionIndex?: number;
   /** Portrait box art when it differs from a landscape screenshot (games). */
   coverUrl?: string;
 
@@ -198,8 +200,13 @@ export interface AppSettings {
   watchProviderRegion?: string;
   locale?: LocaleId;
   accent?: AccentId;
+  /** Accent used in dark theme. Falls back to `accent`. */
+  accentDark?: AccentId;
+  /** Accent used in light theme — kept independent of dark. */
+  accentLight?: AccentId;
   /** Hide TV season 0 (specials) in the episode grid unless toggled. */
   hideSpecials?: boolean;
+  density?: 'comfortable' | 'compact';
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -208,7 +215,10 @@ export const DEFAULT_SETTINGS: AppSettings = {
   refreshTtlHours: 24,
   locale: 'system',
   accent: 'sky',
+  accentDark: 'sky',
+  accentLight: 'sky',
   hideSpecials: true,
+  density: 'comfortable',
   // Same-origin local proxy provided by the dev/preview server (see vite.config).
   gameLengthProxyUrl: '/api/igdb/time-to-beat',
 };

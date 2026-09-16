@@ -5,17 +5,18 @@ import { ActivityHeatmap } from '../components/ActivityHeatmap';
 import { TypeLaunch } from '../components/TypeLaunch';
 import { computeStats } from '../domain/stats';
 import { libraryPathFor } from '../domain/activity';
-import { MEDIA_LABELS } from '../domain/media';
+import { useI18n } from '../i18n/useI18n';
 
 export function StatsPage() {
   const items = useAllItems();
+  const { t } = useI18n();
   const stats = useMemo(() => computeStats(items ?? []), [items]);
 
   if (items === undefined) {
     return (
       <div>
         <div className="page-header">
-          <div className="page-title">Statistics</div>
+          <div className="page-title">{t('navStats')}</div>
         </div>
         <div className="skeleton" style={{ height: 220 }} />
       </div>
@@ -27,18 +28,16 @@ export function StatsPage() {
       <div>
         <div className="page-header">
           <div>
-            <div className="page-title">Statistics</div>
-            <div className="page-subtitle">
-              A quiet read of how you spend time with your library.
-            </div>
+            <div className="page-title">{t('navStats')}</div>
+            <div className="page-subtitle">{t('statsSubtitleEmpty')}</div>
           </div>
         </div>
         <div className="empty">
           <div className="emoji">📊</div>
-          <h3>No data yet</h3>
-          <p>Add and track some titles, then come back to see your stats.</p>
+          <h3>{t('emptyStats')}</h3>
+          <p>{t('emptyStatsHint')}</p>
           <Link to="/add" className="btn primary" style={{ marginTop: 14 }}>
-            Add something
+            {t('addSomething')}
           </Link>
         </div>
       </div>
@@ -58,8 +57,8 @@ export function StatsPage() {
     <div>
       <div className="page-header">
         <div>
-          <div className="page-title">Statistics</div>
-          <div className="page-subtitle">How the library breaks down — not a spreadsheet.</div>
+          <div className="page-title">{t('navStats')}</div>
+          <div className="page-subtitle">{t('statsSubtitle')}</div>
         </div>
       </div>
 
@@ -67,44 +66,46 @@ export function StatsPage() {
 
       <div className="insight-board">
         <section className="insight-card">
-          <h2>Progress</h2>
+          <h2>{t('progress')}</h2>
           <div className="insight-metrics">
-            <InsightStat value={stats.completed} label="Finished" />
-            <InsightStat value={stats.byTracking.active} label="In progress" />
-            <InsightStat value={stats.backlog} label="Backlog" />
-            <InsightStat value={stats.rewatchTotal} label="Rewatches" />
+            <InsightStat value={stats.completed} label={t('finished')} />
+            <InsightStat value={stats.byTracking.active} label={t('inProgress')} />
+            <InsightStat value={stats.backlog} label={t('backlog')} />
+            <InsightStat value={stats.rewatchTotal} label={t('rewatches')} />
           </div>
         </section>
 
         <section className="insight-card">
-          <h2>Time</h2>
+          <h2>{t('time')}</h2>
           <div className="insight-metrics insight-metrics-3">
             <InsightStat
               value={
                 stats.hoursInvested < 10 ? stats.hoursInvested : Math.round(stats.hoursInvested)
               }
-              label="Hours in"
+              label={t('hoursIn')}
             />
             <InsightStat
               value={stats.backlogHours < 10 ? stats.backlogHours : Math.round(stats.backlogHours)}
-              label="Hours left"
+              label={t('hoursLeft')}
             />
             <InsightStat
               value={stats.averageRating ? stats.averageRating.toFixed(1) : '—'}
-              label="Avg rating"
+              label={t('avgRating')}
             />
           </div>
           <div className="type-bars">
-            {(['tv', 'movie', 'game'] as const).map((t) => (
-              <div className="type-bar" key={t}>
-                <span>{MEDIA_LABELS[t]}</span>
+            {(['tv', 'movie', 'game'] as const).map((kind) => (
+              <div className="type-bar" key={kind}>
+                <span>
+                  {kind === 'tv' ? t('navTv') : kind === 'movie' ? t('navMovies') : t('navGames')}
+                </span>
                 <div className="type-bar-track">
                   <div
                     className="type-bar-fill"
-                    style={{ width: `${(stats.hoursByType[t] / maxHours) * 100}%` }}
+                    style={{ width: `${(stats.hoursByType[kind] / maxHours) * 100}%` }}
                   />
                 </div>
-                <strong>{stats.hoursByType[t]}h</strong>
+                <strong>{stats.hoursByType[kind]}h</strong>
               </div>
             ))}
           </div>
@@ -114,18 +115,18 @@ export function StatsPage() {
           <div className="insight-pair">
             {hasGames ? (
               <section className="insight-card">
-                <h2>Games</h2>
+                <h2>{t('navGames')}</h2>
                 <div className="insight-metrics">
-                  <InsightStat value={stats.gamesOwned} label="Owned" />
-                  <InsightStat value={stats.gamesWanted} label="Want" />
-                  <InsightStat value={stats.byGamePlay.playing} label="Playing" />
-                  <InsightStat value={stats.gamesBeaten} label="Beaten" />
+                  <InsightStat value={stats.gamesOwned} label={t('owned')} />
+                  <InsightStat value={stats.gamesWanted} label={t('want')} />
+                  <InsightStat value={stats.byGamePlay.playing} label={t('playing')} />
+                  <InsightStat value={stats.gamesBeaten} label={t('beaten')} />
                 </div>
               </section>
             ) : null}
             {hasRatings ? (
               <section className="insight-card">
-                <h2>Ratings</h2>
+                <h2>{t('ratings')}</h2>
                 <div className="bars">
                   {stats.ratingBuckets.map((b) => (
                     <div className="bar-col" key={b.score}>
@@ -150,7 +151,7 @@ export function StatsPage() {
 
         <div className="insight-pair">
           <section className="insight-card">
-            <h2>Last 6 months</h2>
+            <h2>{t('last6Months')}</h2>
             <div className="bars">
               {stats.completionsByMonth.map((m) => (
                 <div className="bar-col" key={m.month}>
@@ -169,15 +170,15 @@ export function StatsPage() {
           </section>
 
           <section className="insight-card">
-            <h2>Finish calendar</h2>
+            <h2>{t('finishCalendar')}</h2>
             <ActivityHeatmap days={stats.heatmap} />
           </section>
         </div>
 
         <section className="insight-card insight-wide">
-          <h2>Top genres</h2>
+          <h2>{t('topGenres')}</h2>
           {stats.topGenres.length === 0 ? (
-            <div className="notice">Add titles from a provider to populate genres.</div>
+            <div className="notice">{t('addGenresHint')}</div>
           ) : (
             stats.topGenres.slice(0, 6).map((g) => (
               <Link

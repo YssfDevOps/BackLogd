@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import { useSettings } from '../context/SettingsContext';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { libraryRepository } from '../db/repository';
@@ -88,12 +88,12 @@ export function AddPage() {
             ? err.message
             : err instanceof Error
               ? err.message
-              : 'Search failed.',
+              : t('searchFailed'),
         );
       }
     }, 400);
     return () => clearTimeout(handle);
-  }, [query, scope, configured, registry]);
+  }, [query, scope, configured, registry, t]);
 
   const addFromResult = async (
     result: ProviderSearchResult,
@@ -140,7 +140,7 @@ export function AddPage() {
       playState: result.mediaType === 'game' ? (playState ?? 'backlog') : undefined,
     });
     await libraryRepository.add(item);
-    setFlash(`Added “${metadata.title}” to ${MEDIA_LABELS[result.mediaType]}.`);
+    setFlash(t('addedTo', { title: metadata.title, type: MEDIA_LABELS[result.mediaType] }));
   };
 
   const tileLabel = (key: SearchScope) => (key === 'all' ? t('searchAll') : MEDIA_LABELS[key]);
@@ -154,7 +154,7 @@ export function AddPage() {
         </div>
       </div>
 
-      <div className="type-launch add-types" role="tablist" aria-label="Media type">
+      <div className="type-launch add-types" role="tablist" aria-label={t('mediaTypeAria')}>
         {TYPE_TILES.map(({ key, Icon, hintKey }) => (
           <button
             key={key}
@@ -183,19 +183,12 @@ export function AddPage() {
 
       {!configured && (
         <div className="notice warn">
-          No {providerName} API key configured, so provider search is disabled. Add your key in{' '}
-          <Link to="/settings" style={{ color: 'var(--accent)' }}>
-            Settings
-          </Link>{' '}
-          — or add a custom entry below (no key required).
+          {t('noApiKey', { provider: providerName, settings: t('navSettings') })}
         </div>
       )}
 
       {configured && !online && (
-        <div className="notice warn">
-          You're offline — {providerName} search is unavailable. You can still add a custom entry
-          below.
-        </div>
+        <div className="notice warn">{t('offlineSearch', { provider: providerName })}</div>
       )}
 
       {configured && online && (
@@ -206,17 +199,22 @@ export function AddPage() {
               placeholder={
                 scope === 'all'
                   ? t('searchEverywhere')
-                  : `Search ${providerName} for ${MEDIA_LABELS[scope].toLowerCase()}…`
+                  : t('searchProviderFor', {
+                      provider: providerName,
+                      type: tileLabel(scope).toLowerCase(),
+                    })
               }
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              aria-label="Provider search"
+              aria-label={t('providerSearch')}
             />
           </div>
           <div className="search-results">
             {searchState === 'idle' && !query.trim() ? (
               <p className="search-idle">
-                {scope === 'all' ? t('searchIdleAll') : `Start typing to search ${providerName}.`}
+                {scope === 'all'
+                  ? t('searchIdleAll')
+                  : t('startTypingProvider', { provider: providerName })}
               </p>
             ) : null}
             {searchState === 'loading' && (
@@ -228,7 +226,7 @@ export function AddPage() {
             )}
             {searchState === 'error' && <div className="notice error">{searchMessage}</div>}
             {searchState === 'done' && results.length === 0 && (
-              <div className="notice">No results for “{query}”.</div>
+              <div className="notice">{t('noResultsFor', { q: query })}</div>
             )}
             {results.map((r) => (
               <SearchResultRow
@@ -261,6 +259,7 @@ function SearchResultRow({
   showType: boolean;
   onAdd: (r: ProviderSearchResult, s: TrackingState, playState?: GamePlayState) => void;
 }) {
+  const { t } = useI18n();
   const [status, setStatus] = useState<TrackingState>('planned');
   const [playState, setPlayState] = useState<GamePlayState>('backlog');
   const dateLabel = formatReleaseLabel(
@@ -285,7 +284,11 @@ function SearchResultRow({
   return (
     <div className={`result result-${result.mediaType}`}>
       <div className="thumb">
-        <CoverArt metadata={result.metadata} mediaType={result.mediaType} />
+        <CoverArt
+          metadata={result.metadata}
+          mediaType={result.mediaType}
+          preview={result.mediaType === 'game'}
+        />
       </div>
       <div className="info">
         <h4>{result.metadata.title}</h4>
@@ -302,7 +305,7 @@ function SearchResultRow({
               <span key={bit}>{bit}</span>
             ))}
             {result.metadata.releaseState === 'upcoming' ? (
-              <span className="badge upcoming">Upcoming</span>
+              <span className="badge upcoming">{t('upcomingBadge')}</span>
             ) : null}
             {playHint ? <span>{playHint}</span> : null}
           </div>
@@ -314,20 +317,20 @@ function SearchResultRow({
             collapsedChars={280}
           />
         ) : metaBits.length === 0 && !showType ? (
-          <p className="result-empty">No description available.</p>
+          <p className="result-empty">{t('noDescription')}</p>
         ) : null}
       </div>
       <div className="result-actions">
         {result.mediaType === 'game' ? (
           <Select
-            ariaLabel="Add as"
+            ariaLabel={t('addAs')}
             value={playState}
             onChange={(value) => setPlayState(value as GamePlayState)}
             options={GAME_ADD_STATES.map((s) => ({ value: s, label: GAME_ADD_LABELS[s] }))}
           />
         ) : (
           <Select
-            ariaLabel="Add as"
+            ariaLabel={t('addAs')}
             value={status}
             onChange={(value) => setStatus(value as TrackingState)}
             options={TRACKING_STATES.map((s) => ({ value: s, label: TRACKING_LABELS[s] }))}
@@ -337,7 +340,7 @@ function SearchResultRow({
           className="btn primary sm"
           onClick={() => onAdd(result, status, result.mediaType === 'game' ? playState : undefined)}
         >
-          Add
+          {t('add')}
         </button>
       </div>
     </div>
@@ -365,6 +368,7 @@ function ManualAddForm({
   onTypeChange: (type: MediaType) => void;
   onAdded: (msg: string) => void;
 }) {
+  const { t } = useI18n();
   const [form, setForm] = useState<ManualForm>({
     title: '',
     releaseDate: '',
@@ -386,7 +390,7 @@ function ManualAddForm({
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.title.trim()) {
-      setError('Title is required.');
+      setError(t('titleRequired'));
       return;
     }
     setError('');
@@ -409,7 +413,7 @@ function ManualAddForm({
       },
     });
     await libraryRepository.add(item);
-    onAdded(`Added custom entry “${item.metadata.title}”.`);
+    onAdded(t('addedCustom', { title: item.metadata.title }));
     setForm({
       title: '',
       releaseDate: '',
@@ -421,22 +425,25 @@ function ManualAddForm({
     });
   };
 
-  const noun = mediaType === 'game' ? 'game' : mediaType === 'tv' ? 'show' : 'movie';
-
   return (
     <section className="collection-panel add-manual" aria-labelledby="manual-add-heading">
-      <div className="collection-kicker">No match?</div>
-      <h2 id="manual-add-heading">Add a custom {noun}</h2>
+      <div className="collection-kicker">{t('noMatch')}</div>
+      <h2 id="manual-add-heading">
+        {mediaType === 'game'
+          ? t('addCustomGame')
+          : mediaType === 'tv'
+            ? t('addCustomShow')
+            : t('addCustomMovie')}
+      </h2>
       <p className="collection-lede">
-        Use this when the title is missing from {mediaType === 'game' ? 'RAWG' : 'TMDB'}, or you
-        want a private entry with your own poster and notes.
+        {mediaType === 'game' ? t('manualLedeRawg') : t('manualLedeTmdb')}
       </p>
       <form onSubmit={submit}>
         {allowTypePick ? (
           <div className="field">
             <Select
               id="m-type"
-              label="Type"
+              label={t('typeLabel')}
               value={mediaType}
               onChange={(value) => onTypeChange(value as MediaType)}
               options={TYPES.map((type) => ({ value: type, label: MEDIA_LABELS[type] }))}
@@ -444,7 +451,7 @@ function ManualAddForm({
           </div>
         ) : null}
         <div className="field">
-          <label htmlFor="m-title">Title *</label>
+          <label htmlFor="m-title">{t('titleStar')}</label>
           <input
             id="m-title"
             value={form.title}
@@ -455,7 +462,7 @@ function ManualAddForm({
         </div>
         <div className="detail-grid">
           <div className="field" style={{ margin: 0 }}>
-            <label htmlFor="m-date">Release date</label>
+            <label htmlFor="m-date">{t('releaseDate')}</label>
             <input
               id="m-date"
               type="date"
@@ -468,7 +475,7 @@ function ManualAddForm({
           </div>
           <div className="field" style={{ margin: 0 }}>
             <label htmlFor="m-status">
-              {mediaType === 'game' ? 'Owned or want to buy' : 'Initial status'}
+              {mediaType === 'game' ? t('ownedOrWant') : t('initialStatus')}
             </label>
             {mediaType === 'game' ? (
               <Select
@@ -488,20 +495,17 @@ function ManualAddForm({
           </div>
         </div>
         <div className="field">
-          <label htmlFor="m-genres">Genres (optional)</label>
+          <label htmlFor="m-genres">{t('genresOptional')}</label>
           <input
             id="m-genres"
             value={form.genres}
             onChange={(e) => setForm({ ...form, genres: e.target.value })}
             placeholder="Drama, Comedy"
           />
-          <span className="hint">
-            Only needed for custom entries. Titles added from a provider search fill genres in
-            automatically.
-          </span>
+          <span className="hint">{t('genresHint')}</span>
         </div>
         <div className="field">
-          <label htmlFor="m-poster">Poster image URL (optional)</label>
+          <label htmlFor="m-poster">{t('posterUrlOptional')}</label>
           <input
             id="m-poster"
             value={form.posterUrl}
@@ -510,7 +514,7 @@ function ManualAddForm({
           />
         </div>
         <div className="field">
-          <label htmlFor="m-overview">Overview</label>
+          <label htmlFor="m-overview">{t('overview')}</label>
           <textarea
             id="m-overview"
             value={form.overview}
@@ -518,7 +522,7 @@ function ManualAddForm({
           />
         </div>
         <button className="btn primary" type="submit">
-          Add to library
+          {t('addToLibrary')}
         </button>
       </form>
     </section>

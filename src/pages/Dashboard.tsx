@@ -24,6 +24,7 @@ function Shelf({
   onOpen: (i: LibraryItem) => void;
   href?: string;
 }) {
+  const { t } = useI18n();
   if (items.length === 0) return null;
   return (
     <div className="section">
@@ -31,7 +32,7 @@ function Shelf({
         <h2>{title}</h2>
         {href ? (
           <Link to={href} className="section-more">
-            View all
+            {t('viewAll')}
           </Link>
         ) : null}
       </div>
@@ -44,15 +45,15 @@ function Shelf({
   );
 }
 
-function waitingShort(item: LibraryItem): string {
+function waitingShort(item: LibraryItem, t: ReturnType<typeof useI18n>['t']): string {
   const status = deriveTvStatus(item);
-  if (status.kind === 'waiting-episode') return 'Next episode';
+  if (status.kind === 'waiting-episode') return t('nextEpisode');
   const season =
     item.metadata.nextSeasonNumber ??
     item.metadata.nextEpisodeSeason ??
     (item.progress?.seasonNumber ? item.progress.seasonNumber + 1 : undefined);
-  if (season) return `Season ${season}`;
-  return 'Next season';
+  if (season) return t('seasonN', { n: season });
+  return t('nextSeason');
 }
 
 function WaitingShelf({
@@ -62,13 +63,14 @@ function WaitingShelf({
   items: LibraryItem[];
   onOpen: (i: LibraryItem) => void;
 }) {
+  const { t } = useI18n();
   if (items.length === 0) return null;
   return (
     <div className="section">
       <div className="section-head">
-        <h2>Waiting</h2>
+        <h2>{t('waiting')}</h2>
         <Link to="/tv?shelf=waiting" className="section-more">
-          View all
+          {t('viewAll')}
         </Link>
       </div>
       <div className="waiting-list">
@@ -90,7 +92,7 @@ function WaitingShelf({
             />
             <span className="waiting-copy">
               <span className="waiting-title">{item.metadata.title}</span>
-              <span className="waiting-meta">{waitingShort(item)}</span>
+              <span className="waiting-meta">{waitingShort(item, t)}</span>
             </span>
           </button>
         ))}
@@ -171,11 +173,11 @@ export function Dashboard() {
     <div>
       <div className="page-header">
         <div>
-          <div className="page-title">Home</div>
-          <div className="page-subtitle">Jump into what you are watching or playing.</div>
+          <div className="page-title">{t('navHome')}</div>
+          <div className="page-subtitle">{t('homeSubtitle')}</div>
         </div>
         <Link to="/add" className="btn primary">
-          Add something
+          {t('addSomething')}
         </Link>
       </div>
 
@@ -200,10 +202,10 @@ export function Dashboard() {
       ) : isEmpty ? (
         <div className="empty">
           <div className="emoji">🍿</div>
-          <h3>Your library is empty</h3>
-          <p>Add a TV show, movie, or game to start tracking your progress.</p>
+          <h3>{t('emptyLibrary')}</h3>
+          <p>{t('emptyLibraryHint')}</p>
           <Link to="/add" className="btn primary" style={{ marginTop: 14 }}>
-            Add your first title
+            {t('addFirstTitle')}
           </Link>
         </div>
       ) : (
@@ -213,19 +215,19 @@ export function Dashboard() {
           {query.trim() ? (
             searchHits.length > 0 ? (
               <Shelf
-                title={`${searchHits.length} titles`}
+                title={t('titlesCount', { n: searchHits.length })}
                 items={searchHits}
                 onOpen={setSelected}
               />
             ) : (
-              <div className="notice">No titles match “{query}”.</div>
+              <div className="notice">{t('noTitlesMatch', { q: query })}</div>
             )
           ) : (
             <>
               {visibleUpdates.length > 0 && (
                 <div className="section">
                   <div className="section-head">
-                    <h2>What's new</h2>
+                    <h2>{t('whatsNew')}</h2>
                     <button
                       type="button"
                       className="btn ghost sm"
@@ -234,7 +236,7 @@ export function Dashboard() {
                         void clearUpdates();
                       }}
                     >
-                      Got it
+                      {t('gotIt')}
                     </button>
                   </div>
                   {visibleUpdates.map((u) => (
@@ -248,7 +250,7 @@ export function Dashboard() {
               )}
 
               <Shelf
-                title="Continue watching"
+                title={t('continueWatching')}
                 items={data.continueWatching}
                 onOpen={setSelected}
                 href={
@@ -258,23 +260,21 @@ export function Dashboard() {
                 }
               />
               <Shelf
-                title="Continue playing"
+                title={t('continuePlaying')}
                 items={data.continuePlaying}
                 onOpen={setSelected}
                 href="/games?shelf=owned"
               />
               <Shelf
-                title="Want to buy"
+                title={t('wantToBuy')}
                 items={data.wantToBuy}
                 onOpen={setSelected}
                 href="/games?shelf=want"
               />
               <WaitingShelf items={data.waitingForNext} onOpen={setSelected} />
-              <Shelf title="Recent" items={data.recent} onOpen={setSelected} />
+              <Shelf title={t('recent')} items={data.recent} onOpen={setSelected} />
 
-              {!hasShelves ? (
-                <div className="notice">Mark a title In progress to fill this home screen.</div>
-              ) : null}
+              {!hasShelves ? <div className="notice">{t('homeFillHint')}</div> : null}
             </>
           )}
         </>
