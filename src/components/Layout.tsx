@@ -5,6 +5,7 @@ import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { useSettings } from '../context/SettingsContext';
 import { useI18n } from '../i18n/useI18n';
 import type { MessageKey } from '../i18n/messages';
+import { InstallBanner } from './InstallBanner';
 import { CommandPalette } from './CommandPalette';
 import { LogoMark } from './LogoMark';
 import {
@@ -168,6 +169,7 @@ export function Layout() {
             {t('offline')}
           </div>
         )}
+        <InstallBanner />
         <Outlet />
       </main>
     </div>

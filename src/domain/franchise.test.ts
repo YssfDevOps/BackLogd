@@ -42,4 +42,43 @@ describe('franchiseSets', () => {
     expect(sets[0].items.map((i) => i.metadata.title)).toEqual(['Dune', 'Dune: Part Two']);
     expect(sets[1].name).toBe('John Wick Collection');
   });
+
+  it('orders a set by collection index, then release date, with missing dates last', () => {
+    const two = buildLibraryItem({
+      mediaType: 'movie',
+      metadata: {
+        title: 'Dune: Part Two',
+        genres: [],
+        releaseState: 'released',
+        releaseDate: '2024-03-01',
+        collectionId: 'tmdb-col:10',
+        collectionIndex: 1,
+      },
+    });
+    const one = buildLibraryItem({
+      mediaType: 'movie',
+      metadata: {
+        title: 'Dune',
+        genres: [],
+        releaseState: 'released',
+        collectionId: 'tmdb-col:10',
+        collectionIndex: 0,
+      },
+    });
+    const tba = buildLibraryItem({
+      mediaType: 'movie',
+      metadata: {
+        title: 'Dune Messiah',
+        genres: [],
+        releaseState: 'upcoming',
+        collectionId: 'tmdb-col:10',
+      },
+    });
+    const sets = franchiseSets([two, tba, one]);
+    expect(sets[0].items.map((i) => i.metadata.title)).toEqual([
+      'Dune',
+      'Dune: Part Two',
+      'Dune Messiah',
+    ]);
+  });
 });

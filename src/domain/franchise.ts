@@ -8,6 +8,19 @@ export interface FranchiseSet {
   items: LibraryItem[];
 }
 
+/** TMDB collection part order, then release date (missing dates last), then title. */
+export function watchOrderCompare(a: LibraryItem, b: LibraryItem): number {
+  const ia = a.metadata.collectionIndex;
+  const ib = b.metadata.collectionIndex;
+  if (ia !== undefined && ib !== undefined && ia !== ib) return ia - ib;
+  if (ia !== undefined && ib === undefined) return -1;
+  if (ia === undefined && ib !== undefined) return 1;
+  const da = a.metadata.releaseDate || '9999-99-99';
+  const db = b.metadata.releaseDate || '9999-99-99';
+  if (da !== db) return da.localeCompare(db);
+  return a.metadata.title.localeCompare(b.metadata.title);
+}
+
 /** Groups library items that share a TMDB collection or RAWG series id. */
 export function franchiseSets(items: LibraryItem[]): FranchiseSet[] {
   const buckets = new Map<string, LibraryItem[]>();
@@ -28,9 +41,7 @@ export function franchiseSets(items: LibraryItem[]): FranchiseSet[] {
         id,
         name: named ?? group[0].metadata.title,
         posterUrl: poster,
-        items: group.sort((a, b) =>
-          (a.metadata.releaseDate ?? '').localeCompare(b.metadata.releaseDate ?? ''),
-        ),
+        items: group.sort(watchOrderCompare),
       };
     })
     .sort((a, b) => a.name.localeCompare(b.name));

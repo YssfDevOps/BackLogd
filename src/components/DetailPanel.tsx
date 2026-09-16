@@ -465,7 +465,7 @@ export function DetailPanel({
           </div>
           {lengthLine ? <p className="hint">{lengthLine}</p> : null}
           <button className="btn sm" onClick={fetchLength} disabled={fetchingLength}>
-            {fetchingLength ? 'Fetching…' : 'Fetch time to beat'}
+            {fetchingLength ? t('fetchingLength') : t('fetchLength')}
           </button>
           {lengthError ? <div className="notice">{lengthError}</div> : null}
           {(item.metadata.developers?.length ||
@@ -501,7 +501,7 @@ export function DetailPanel({
                   target="_blank"
                   rel="noreferrer"
                 >
-                  Official site
+                  {t('officialSite')}
                 </a>
               ) : null}
               {(item.metadata.storeLinks ?? [])
@@ -524,7 +524,7 @@ export function DetailPanel({
       ) : null}
 
       <div className="field" style={{ margin: 0 }}>
-        <label htmlFor="notes">Notes</label>
+        <label htmlFor="notes">{t('notes')}</label>
         <textarea
           id="notes"
           value={item.notes ?? ''}
@@ -549,20 +549,20 @@ export function DetailPanel({
         </button>
         {onRefresh && item.provider !== 'manual' ? (
           <button className="btn sm" onClick={onRefresh} disabled={refreshing}>
-            {refreshing ? 'Refreshing…' : 'Refresh'}
+            {refreshing ? t('refreshing') : t('refresh')}
           </button>
         ) : null}
         {!confirmRemove ? (
           <button className="btn sm danger" onClick={() => setConfirmRemove(true)}>
-            Remove
+            {t('remove')}
           </button>
         ) : (
           <>
             <button className="btn sm danger" onClick={onRemove}>
-              Confirm
+              {t('confirm')}
             </button>
             <button className="btn sm ghost" onClick={() => setConfirmRemove(false)}>
-              Cancel
+              {t('cancel')}
             </button>
           </>
         )}
@@ -678,14 +678,14 @@ export function DetailPanel({
                 <>
                   <div className="now-strip">
                     <div>
-                      <div className="metric-label">Now</div>
+                      <div className="metric-label">{t('now')}</div>
                       <div className="metric-value">
                         S{currentSeason} · E{item.progress?.episodeNumber ?? 1}
                         {currentEpisodeTitle ? ` · ${currentEpisodeTitle}` : ''}
                       </div>
                       {currentAirDate ? (
                         <div className={`metric-hint ${currentUnreleased ? 'unreleased' : ''}`}>
-                          {currentUnreleased ? 'Airs ' : 'Aired '}
+                          {currentUnreleased ? `${t('airs')} ` : `${t('aired')} `}
                           {formatDate(currentAirDate)}
                         </div>
                       ) : null}
@@ -696,11 +696,11 @@ export function DetailPanel({
                         onClick={handleNextEpisode}
                         disabled={atLastKnownEpisode}
                       >
-                        Next
+                        {t('nextEpisodeBtn')}
                       </button>
                       {item.metadata.lastAiredSeason !== undefined ? (
                         <button className="btn sm" onClick={() => onChange(catchUpToLatest(item))}>
-                          Catch up
+                          {t('catchUp')}
                         </button>
                       ) : null}
                     </div>
@@ -797,7 +797,7 @@ export function DetailPanel({
                           })}
                         </div>
                       ) : (
-                        <div className="notice">No episode data for this season.</div>
+                        <div className="notice">{t('noEpisodeData')}</div>
                       )}
                     </div>
                   ) : (
@@ -834,10 +834,10 @@ export function DetailPanel({
                         className="btn sm primary"
                         onClick={() => onChange(logWatchToday(item))}
                       >
-                        Log rewatch
+                        {t('logRewatch')}
                       </button>
                       <button className="btn sm ghost" onClick={() => onChange(startRewatch(item))}>
-                        Start over
+                        {t('startOver')}
                       </button>
                     </div>
                   ) : null}
@@ -865,10 +865,10 @@ export function DetailPanel({
                         className="btn sm primary"
                         onClick={() => onChange(logWatchToday(item))}
                       >
-                        Log rewatch
+                        {t('logRewatch')}
                       </button>
                       <button className="btn sm ghost" onClick={() => onChange(startRewatch(item))}>
-                        Start over
+                        {t('startOver')}
                       </button>
                     </div>
                   ) : null}

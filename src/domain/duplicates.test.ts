@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { buildLibraryItem } from './media';
 import {
   duplicateKey,
+  findCrossTypeDuplicateGroups,
   findDuplicateGroups,
   mergeLibraryItems,
   normalizeTitle,
@@ -67,5 +68,29 @@ describe('duplicates', () => {
     expect(merged.personalRating).toBe(9);
     expect(merged.provider).toBe('tmdb');
     expect(merged.metadata.genres).toEqual(expect.arrayContaining(['Drama', 'Sci-Fi']));
+  });
+
+  it('detects a TV show and movie that share a folded title', () => {
+    const show = buildLibraryItem({
+      mediaType: 'tv',
+      metadata: {
+        title: 'The Last of Us',
+        genres: [],
+        releaseState: 'released',
+        releaseDate: '2023-01-15',
+      },
+    });
+    const film = buildLibraryItem({
+      mediaType: 'movie',
+      metadata: {
+        title: 'Last of Us',
+        genres: [],
+        releaseState: 'released',
+        releaseDate: '2023-03-01',
+      },
+    });
+    const groups = findCrossTypeDuplicateGroups([show, film]);
+    expect(groups).toHaveLength(1);
+    expect(groups[0].items.map((i) => i.mediaType).sort()).toEqual(['movie', 'tv']);
   });
 });

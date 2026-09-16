@@ -45,11 +45,16 @@ export function UpcomingPage() {
   const today = todayIsoDate();
   const year = cursor.getFullYear();
   const monthIndex = cursor.getMonth();
+  const now = new Date();
   const weekFrom = `${year}-${String(monthIndex + 1).padStart(2, '0')}-${String(cursor.getDate()).padStart(2, '0')}`;
   const cells = useMemo(
     () => (view === 'week' ? weekGrid(weekFrom, entries) : monthGrid(year, monthIndex, entries)),
     [view, weekFrom, year, monthIndex, entries],
   );
+  const todayDim =
+    view === 'week'
+      ? !cells.some((c) => c.iso === today)
+      : year !== now.getFullYear() || monthIndex !== now.getMonth();
   const weekdays = useMemo(() => weekdayLabels(lang), [lang]);
 
   const groups = useMemo(() => {
@@ -106,11 +111,11 @@ export function UpcomingPage() {
       <div className="page-header">
         <div>
           <div className="page-title">{t('navUpcoming')}</div>
-          <div className="page-subtitle">Releases and TV air dates across your whole library.</div>
+          <div className="page-subtitle">{t('upcomingSubtitle')}</div>
         </div>
         <Select
           className="select-compact"
-          ariaLabel="Filter by type"
+          ariaLabel={t('filterByType')}
           value={typeFilter}
           onChange={(value) => setTypeFilter(value as MediaType | 'all')}
           options={[
@@ -125,7 +130,7 @@ export function UpcomingPage() {
       <div
         className="segmented"
         role="tablist"
-        aria-label="Calendar view"
+        aria-label={t('calendarView')}
         style={{ marginBottom: 16 }}
       >
         {(['month', 'week', 'list'] as const).map((key) => (
@@ -151,19 +156,15 @@ export function UpcomingPage() {
         entries.length === 0 ? (
           <div className="empty">
             <div className="emoji">📅</div>
-            <h3>Nothing upcoming</h3>
-            <p>
-              Add unreleased movies, shows, or games — or catch up on a returning show — to see
-              dates here. Shows without an announced date appear in “Waiting for next season” on
-              Home.
-            </p>
+            <h3>{t('emptyUpcoming')}</h3>
+            <p>{t('emptyUpcomingHint')}</p>
           </div>
         ) : (
           <div>
             {groups.thisWeek.length > 0 ? (
               <div className="section">
                 <div className="section-head">
-                  <h2>This week</h2>
+                  <h2>{t('thisWeek')}</h2>
                 </div>
                 {groups.thisWeek.map(renderEntry)}
               </div>
@@ -171,7 +172,7 @@ export function UpcomingPage() {
             {groups.later.length > 0 ? (
               <div className="section">
                 <div className="section-head">
-                  <h2>Later</h2>
+                  <h2>{t('later')}</h2>
                 </div>
                 {groups.later.map(renderEntry)}
               </div>
@@ -195,7 +196,11 @@ export function UpcomingPage() {
               >
                 ‹
               </button>
-              <button type="button" className="cal-today" onClick={() => setCursor(new Date())}>
+              <button
+                type="button"
+                className={`cal-today${todayDim ? ' dim' : ''}`}
+                onClick={() => setCursor(new Date())}
+              >
                 {t('calendarToday')}
               </button>
               <button

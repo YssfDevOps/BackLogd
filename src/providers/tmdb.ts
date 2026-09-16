@@ -237,7 +237,23 @@ export class TmdbProvider implements MetadataProvider {
       this.region?.trim().toUpperCase() ||
       (typeof navigator !== 'undefined' ? regionFromLocale(navigator.language) : 'US');
     const watchProviders = pickWatchProviderNames(item['watch/providers'], region);
-    return watchProviders.length > 0 ? { ...metadata, watchProviders } : metadata;
+    let collectionIndex = metadata.collectionIndex;
+    if (mediaType === 'movie' && item.belongs_to_collection?.id) {
+      try {
+        const col = await this.request<{ parts?: { id: number }[] }>(
+          this.authenticatedUrl(`/collection/${item.belongs_to_collection.id}`, {}),
+        );
+        const idx = col.parts?.findIndex((part) => part.id === item.id);
+        if (idx !== undefined && idx >= 0) collectionIndex = idx;
+      } catch {
+        // Watch order is optional — fall back to release date.
+      }
+    }
+    return {
+      ...metadata,
+      ...(watchProviders.length > 0 ? { watchProviders } : {}),
+      ...(collectionIndex !== undefined ? { collectionIndex } : {}),
+    };
   }
 
   /** Fetches the episode list (numbers, titles, air dates) for one TV season. */

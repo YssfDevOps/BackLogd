@@ -5,11 +5,25 @@ import { useManualRefresh } from '../hooks/useRefresh';
 import { libraryRepository } from '../db/repository';
 import { SCHEMA_VERSION } from '../db/database';
 import { applyImport, buildBackup, parseBackup, type ImportMode } from '../utils/backup';
-import { ACCENT_OPTIONS } from '../domain/accent';
-import { findDuplicateGroups, preferKeep } from '../domain/duplicates';
+import { ACCENT_OPTIONS, accentForTheme } from '../domain/accent';
+import {
+  findCrossTypeDuplicateGroups,
+  findDuplicateGroups,
+  preferKeep,
+} from '../domain/duplicates';
 import { displayPosterUrl } from '../domain/covers';
 import type { AccentId, LocaleId } from '../domain/types';
+import { MEDIA_LABELS } from '../domain/media';
+import type { MessageKey } from '../i18n/messages';
 import { useI18n } from '../i18n/useI18n';
+
+const ACCENT_LABEL: Record<AccentId, MessageKey> = {
+  sky: 'accentSky',
+  teal: 'accentTeal',
+  indigo: 'accentIndigo',
+  violet: 'accentViolet',
+  cyan: 'accentCyan',
+};
 
 export function SettingsPage() {
   const { settings, updateSettings } = useSettings();
@@ -18,6 +32,7 @@ export function SettingsPage() {
   const { mergeDuplicates } = useLibraryActions();
   const { run: runRefresh, running: refreshing, result: refreshResult } = useManualRefresh();
   const duplicateGroups = findDuplicateGroups(items ?? []);
+  const crossTypeGroups = findCrossTypeDuplicateGroups(items ?? []);
   const [tmdb, setTmdb] = useState(settings.tmdbApiKey ?? '');
   const [rawg, setRawg] = useState(settings.rawgApiKey ?? '');
   const [proxy, setProxy] = useState(settings.gameLengthProxyUrl ?? '');
@@ -36,7 +51,7 @@ export function SettingsPage() {
       refreshTtlHours: Number(ttl) || 24,
       watchProviderRegion: region.trim().toUpperCase() || undefined,
     });
-    setSavedFlash('Settings saved locally.');
+    setSavedFlash(t('savedLocally'));
     setTimeout(() => setSavedFlash(''), 2500);
   };
 
@@ -56,7 +71,7 @@ export function SettingsPage() {
     const text = await file.text();
     const result = parseBackup(text);
     if (!result.ok || !result.data) {
-      setImportFlash({ kind: 'error', msg: result.error ?? 'Invalid backup file.' });
+      setImportFlash({ kind: 'error', msg: result.error ?? t('invalidBackup') });
       return;
     }
     const existing = await libraryRepository.all();
@@ -65,7 +80,11 @@ export function SettingsPage() {
     for (const item of merged) await libraryRepository.add(item);
     setImportFlash({
       kind: 'success',
-      msg: `Imported ${result.data.items.length} items (${mode}). Library now has ${merged.length}.`,
+      msg: t('importedItems', {
+        n: result.data.items.length,
+        mode: mode === 'merge' ? t('importMerge') : t('importReplace'),
+        total: merged.length,
+      }),
     });
   };
 
@@ -83,17 +102,18 @@ export function SettingsPage() {
   const clearData = async () => {
     await libraryRepository.clearAll();
     setConfirmClear(false);
-    setImportFlash({ kind: 'success', msg: 'All local library data cleared.' });
+    setImportFlash({ kind: 'success', msg: t('clearedAll') });
   };
+
+  const theme = settings.theme === 'light' ? 'light' : 'dark';
+  const activeAccent = accentForTheme(theme, settings);
 
   return (
     <div style={{ maxWidth: 720 }}>
       <div className="page-header">
         <div>
-          <div className="page-title">Settings</div>
-          <div className="page-subtitle">
-            Everything here stays on this device — nothing is sent to a server.
-          </div>
+          <div className="page-title">{t('settingsTitle')}</div>
+          <div className="page-subtitle">{t('settingsSubtitle')}</div>
         </div>
       </div>
 
@@ -104,8 +124,7 @@ export function SettingsPage() {
           <h2>{t('appearance')}</h2>
         </div>
         <p className="hint" style={{ marginTop: 0 }}>
-          Dark and light are designed as two palettes — not an invert. Your choice is saved on this
-          device.
+          {t('appearanceHint')}
         </p>
         <div className="theme-toggle" role="group" aria-label={t('themeGroup')}>
           <button
@@ -151,7 +170,7 @@ export function SettingsPage() {
           <span className="metric-label">{t('accent')}</span>
           <div className="accent-swatches" role="radiogroup" aria-label={t('accent')}>
             {ACCENT_OPTIONS.map((option) => {
-              const active = (settings.accent ?? 'sky') === option.id;
+              const active = activeAccent === option.id;
               return (
                 <button
                   key={option.id}
@@ -159,14 +178,42 @@ export function SettingsPage() {
                   role="radio"
                   aria-checked={active}
                   className={`accent-chip accent-${option.id} ${active ? 'active' : ''}`}
-                  onClick={() => void updateSettings({ accent: option.id as AccentId })}
+                  onClick={() =>
+                    void updateSettings(
+                      theme === 'light'
+                        ? { accent: option.id as AccentId, accentLight: option.id as AccentId }
+                        : { accent: option.id as AccentId, accentDark: option.id as AccentId },
+                    )
+                  }
                 >
                   <span className="accent-chip-dot" aria-hidden />
-                  <span>{option.label}</span>
+                  <span>{t(ACCENT_LABEL[option.id])}</span>
                 </button>
               );
             })}
           </div>
+        </div>
+        <div className="field">
+          <span className="metric-label">{t('density')}</span>
+          <div className="theme-toggle locale-toggle" role="group" aria-label={t('density')}>
+            <button
+              type="button"
+              className={(settings.density ?? 'comfortable') !== 'compact' ? 'active' : ''}
+              aria-pressed={(settings.density ?? 'comfortable') !== 'compact'}
+              onClick={() => void updateSettings({ density: 'comfortable' })}
+            >
+              {t('densityComfortable')}
+            </button>
+            <button
+              type="button"
+              className={settings.density === 'compact' ? 'active' : ''}
+              aria-pressed={settings.density === 'compact'}
+              onClick={() => void updateSettings({ density: 'compact' })}
+            >
+              {t('densityCompact')}
+            </button>
+          </div>
+          <span className="hint">{t('densityHint')}</span>
         </div>
         <button
           type="button"
@@ -187,54 +234,45 @@ export function SettingsPage() {
 
       <div className="section">
         <div className="section-head">
-          <h2>Provider API keys</h2>
+          <h2>{t('providerKeys')}</h2>
         </div>
-        <div className="notice">
-          Keys are stored only in this browser and are never uploaded. TMDB and RAWG are enough for
-          search and add. IGDB time-to-beat is optional — skip it and type “My expected hours” on a
-          game if you want.
-        </div>
+        <div className="notice">{t('providerKeysHint')}</div>
         <div className="field">
-          <label htmlFor="tmdb">TMDB API key / token (movies & TV)</label>
+          <label htmlFor="tmdb">{t('tmdbKey')}</label>
           <input
             id="tmdb"
             type="password"
             value={tmdb}
             onChange={(e) => setTmdb(e.target.value)}
-            placeholder="Paste your TMDB key"
+            placeholder={t('pasteTmdb')}
             autoComplete="off"
           />
-          <span className="hint">Get one at themoviedb.org → Settings → API.</span>
+          <span className="hint">{t('getTmdbKey')}</span>
         </div>
         <div className="field">
-          <label htmlFor="rawg">RAWG API key (games)</label>
+          <label htmlFor="rawg">{t('rawgKey')}</label>
           <input
             id="rawg"
             type="password"
             value={rawg}
             onChange={(e) => setRawg(e.target.value)}
-            placeholder="Paste your RAWG key"
+            placeholder={t('pasteRawg')}
             autoComplete="off"
           />
-          <span className="hint">Get one at rawg.io/apidocs.</span>
+          <span className="hint">{t('getRawgKey')}</span>
         </div>
         <div className="field">
-          <label htmlFor="proxy">Game-length proxy URL (IGDB time-to-beat)</label>
+          <label htmlFor="proxy">{t('proxyUrl')}</label>
           <input
             id="proxy"
             value={proxy}
             onChange={(e) => setProxy(e.target.value)}
             placeholder="/api/igdb/time-to-beat"
           />
-          <span className="hint">
-            Optional. The app works without this. Time-to-beat needs a server-side Twitch/IGDB
-            secret (browsers are not allowed to hold it), so it only works with{' '}
-            <code>npm start</code> on your PC, or your own tiny proxy. Default:{' '}
-            <code>/api/igdb/time-to-beat</code>.
-          </span>
+          <span className="hint">{t('proxyHint')}</span>
         </div>
         <div className="field">
-          <label htmlFor="region">Watch-provider region</label>
+          <label htmlFor="region">{t('watchRegion')}</label>
           <input
             id="region"
             value={region}
@@ -242,13 +280,10 @@ export function SettingsPage() {
             placeholder="US"
             maxLength={2}
           />
-          <span className="hint">
-            Two-letter country code for TMDB “Where to watch” (US, ES, GB…). Leave blank to use this
-            browser’s locale. Apple TV, Prime Video, and Max variants are grouped automatically.
-          </span>
+          <span className="hint">{t('regionHint')}</span>
         </div>
         <div className="field">
-          <label htmlFor="ttl">Metadata refresh interval (hours)</label>
+          <label htmlFor="ttl">{t('refreshHours')}</label>
           <input
             id="ttl"
             type="number"
@@ -258,7 +293,7 @@ export function SettingsPage() {
           />
         </div>
         <button className="btn primary" onClick={saveKeys}>
-          Save settings
+          {t('saveSettings')}
         </button>
         {savedFlash && (
           <span style={{ marginLeft: 12, color: 'var(--success)', fontSize: 13 }}>
@@ -269,20 +304,22 @@ export function SettingsPage() {
 
       <div className="section">
         <div className="section-head">
-          <h2>Metadata refresh</h2>
+          <h2>{t('refreshSection')}</h2>
         </div>
-        <div className="notice">
-          Provider-backed items refresh automatically on launch when their data is older than the
-          interval above. Refreshes preserve your progress, notes, ratings, and manual overrides.
-        </div>
+        <div className="notice">{t('refreshHint')}</div>
         <button className="btn" onClick={runRefresh} disabled={refreshing}>
-          {refreshing ? 'Refreshing…' : '↻ Refresh all metadata now'}
+          {refreshing ? t('refreshing') : t('refreshNow')}
         </button>
         {refreshResult && (
           <div className="notice success" style={{ marginTop: 12 }}>
-            Refreshed {refreshResult.refreshed} of {refreshResult.attempted} item(s).
-            {refreshResult.events.length > 0 && ` ${refreshResult.events.length} update(s) found.`}
-            {refreshResult.errors > 0 && ` ${refreshResult.errors} could not be reached.`}
+            {t('refreshedItems', {
+              refreshed: refreshResult.refreshed,
+              attempted: refreshResult.attempted,
+            })}
+            {refreshResult.events.length > 0
+              ? ` ${t('updatesFound', { n: refreshResult.events.length })}`
+              : ''}
+            {refreshResult.errors > 0 ? ` ${t('couldNotReach', { n: refreshResult.errors })}` : ''}
           </div>
         )}
       </div>
@@ -326,7 +363,7 @@ export function SettingsPage() {
                         {t('merge')}
                       </button>
                     ) : (
-                      <span className="chip">Keep</span>
+                      <span className="chip">{t('keep')}</span>
                     )}
                   </div>
                 ))}
@@ -338,35 +375,68 @@ export function SettingsPage() {
 
       <div className="section">
         <div className="section-head">
-          <h2>Backup & data</h2>
+          <h2>{t('crossTypeDupes')}</h2>
+        </div>
+        <p className="hint" style={{ marginTop: 0 }}>
+          {t('crossTypeDupesHint')}
+        </p>
+        {crossTypeGroups.length === 0 ? (
+          <div className="notice">{t('noCrossTypeDupes')}</div>
+        ) : (
+          crossTypeGroups.map((group) => (
+            <div key={group.key} className="dup-group">
+              {group.items.map((item) => (
+                <div key={item.localId} className="dup-row">
+                  <div
+                    className="thumb"
+                    style={
+                      displayPosterUrl(item.metadata)
+                        ? { backgroundImage: `url(${displayPosterUrl(item.metadata)})` }
+                        : undefined
+                    }
+                  />
+                  <div>
+                    <strong>{item.metadata.title}</strong>
+                    <div className="hint">
+                      {MEDIA_LABELS[item.mediaType]} · {item.trackingState}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          ))
+        )}
+      </div>
+
+      <div className="section">
+        <div className="section-head">
+          <h2>{t('backup')}</h2>
         </div>
         {importFlash && <div className={`notice ${importFlash.kind}`}>{importFlash.msg}</div>}
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
           <button className="btn" onClick={exportData}>
-            ⭳ Export library (JSON)
+            {t('exportLibrary')}
           </button>
           <button className="btn" onClick={() => onFile('merge')}>
-            ⭱ Import (merge)
+            ⭱ {t('importMerge')}
           </button>
           <button className="btn" onClick={() => onFile('replace')}>
-            ⭱ Import (replace)
+            ⭱ {t('importReplace')}
           </button>
         </div>
         <div className="divider" />
         {!confirmClear ? (
           <button className="btn danger" onClick={() => setConfirmClear(true)}>
-            Clear all local data
+            {t('clearData')}
           </button>
         ) : (
           <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-            <span style={{ color: 'var(--text-2)', fontSize: 13 }}>
-              This permanently deletes your entire local library. Continue?
-            </span>
+            <span style={{ color: 'var(--text-2)', fontSize: 13 }}>{t('clearConfirm')}</span>
             <button className="btn danger" onClick={clearData}>
-              Yes, delete everything
+              {t('clearYes')}
             </button>
             <button className="btn ghost" onClick={() => setConfirmClear(false)}>
-              Cancel
+              {t('cancel')}
             </button>
           </div>
         )}
@@ -374,21 +444,12 @@ export function SettingsPage() {
 
       <div className="section">
         <div className="section-head">
-          <h2>About & credits</h2>
+          <h2>{t('about')}</h2>
         </div>
         <div className="notice">
-          <p style={{ marginTop: 0 }}>
-            <strong>BackLogd</strong> — a local-first entertainment tracker. Schema version{' '}
-            {SCHEMA_VERSION}.
-          </p>
-          <p>
-            This product uses the TMDB API but is not endorsed or certified by TMDB. Game metadata
-            is provided by RAWG. Completion-time estimates, when configured, come from IGDB. All
-            trademarks belong to their respective owners.
-          </p>
-          <p style={{ marginBottom: 0 }}>
-            Your library never leaves this device unless you export it yourself.
-          </p>
+          <p style={{ marginTop: 0 }}>{t('aboutBody', { n: SCHEMA_VERSION })}</p>
+          <p>{t('aboutCredits')}</p>
+          <p style={{ marginBottom: 0 }}>{t('aboutPrivacy')}</p>
         </div>
       </div>
     </div>

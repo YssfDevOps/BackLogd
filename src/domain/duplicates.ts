@@ -46,6 +46,34 @@ export function findDuplicateGroups(items: LibraryItem[]): DuplicateGroup[] {
     .map(([key, groupItems]) => ({ key, items: groupItems }));
 }
 
+function crossTypeKey(item: Pick<LibraryItem, 'metadata'>): string {
+  const year = releaseYearKey(item.metadata.releaseDate);
+  return `${year}|${normalizeTitle(item.metadata.title)}`;
+}
+
+/**
+ * TV show and movie that share a folded title (and year when both have one).
+ * These are not mergeable — they are two formats of the same name.
+ */
+export function findCrossTypeDuplicateGroups(items: LibraryItem[]): DuplicateGroup[] {
+  const buckets = new Map<string, LibraryItem[]>();
+  for (const item of items) {
+    if (item.mediaType !== 'tv' && item.mediaType !== 'movie') continue;
+    const key = crossTypeKey(item);
+    if (key.endsWith('|')) continue;
+    const list = buckets.get(key) ?? [];
+    list.push(item);
+    buckets.set(key, list);
+  }
+  return [...buckets.entries()]
+    .map(([key, groupItems]) => ({ key, items: groupItems }))
+    .filter(
+      (group) =>
+        group.items.some((i) => i.mediaType === 'tv') &&
+        group.items.some((i) => i.mediaType === 'movie'),
+    );
+}
+
 const TRACKING_RANK: Record<TrackingState, number> = {
   planned: 0,
   dropped: 1,
@@ -126,6 +154,7 @@ export function mergeLibraryItems(keep: LibraryItem, drop: LibraryItem): Library
       collectionId: keepMeta.collectionId || dropMeta.collectionId,
       collectionName: keepMeta.collectionName || dropMeta.collectionName,
       collectionPosterUrl: keepMeta.collectionPosterUrl || dropMeta.collectionPosterUrl,
+      collectionIndex: keepMeta.collectionIndex ?? dropMeta.collectionIndex,
     },
   };
 

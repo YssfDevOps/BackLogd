@@ -98,6 +98,25 @@ describe('TmdbProvider genre resolution', () => {
     expect(details.originalLanguage).toBe('en');
   });
 
+  it('stores TMDB collection part order for watch-in-order sets', async () => {
+    stubFetch([
+      ['/collection/422837', { parts: [{ id: 78 }, { id: 335984 }, { id: 1 }] }],
+      [
+        '/movie/335984',
+        {
+          id: 335984,
+          title: 'Blade Runner 2049',
+          genres: [{ id: 878, name: 'Science Fiction' }],
+          belongs_to_collection: { id: 422837, name: 'Blade Runner Collection' },
+        },
+      ],
+    ]);
+
+    const provider = new TmdbProvider('test-key');
+    const details = await provider.getDetails('335984', 'movie');
+    expect(details.collectionIndex).toBe(1);
+  });
+
   it('maps season episode counts from a TV detail response', async () => {
     stubFetch([
       [

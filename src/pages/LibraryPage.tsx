@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { MediaCard } from '../components/MediaCard';
 import { DetailPanel } from '../components/DetailPanel';
@@ -14,12 +14,7 @@ import type {
   PlayMode,
   TrackingState,
 } from '../domain/types';
-import {
-  MEDIA_LABELS,
-  TRACKING_LABELS,
-  TRACKING_STATES,
-  matchesLibraryQuery,
-} from '../domain/media';
+import { TRACKING_LABELS, TRACKING_STATES, matchesLibraryQuery } from '../domain/media';
 import {
   DURATION_BUCKETS,
   compareByEstimatedHours,
@@ -34,21 +29,40 @@ import {
   deriveOwnership,
 } from '../domain/game';
 import { deriveTvStatus } from '../domain/tvStatus';
+import {
+  loadLibraryPrefs,
+  saveLibraryPrefs,
+  type LayoutMode,
+  type SortKey,
+  type TvShelf,
+} from '../domain/libraryPrefs';
+import { useI18n } from '../i18n/useI18n';
 
-type SortKey = 'added' | 'activity' | 'title' | 'rating' | 'release' | 'hours';
-type TvShelf = 'all' | 'watching' | 'waiting';
+function sortLabel(key: SortKey, t: ReturnType<typeof useI18n>['t']): string {
+  switch (key) {
+    case 'activity':
+      return t('sortLastActivity');
+    case 'title':
+      return t('sortTitle');
+    case 'rating':
+      return t('sortRating');
+    case 'release':
+      return t('sortRelease');
+    case 'hours':
+      return t('sortHours');
+    case 'added':
+    default:
+      return t('sortDateAdded');
+  }
+}
 
-const BASE_SORTS: { key: SortKey; label: string }[] = [
-  { key: 'added', label: 'Date added' },
-  { key: 'activity', label: 'Last activity' },
-  { key: 'title', label: 'Title (A–Z)' },
-  { key: 'rating', label: 'Rating' },
-  { key: 'release', label: 'Release date' },
-];
-
-function sortsFor(mediaType: MediaType): { key: SortKey; label: string }[] {
-  if (mediaType === 'tv') return BASE_SORTS;
-  return [...BASE_SORTS, { key: 'hours', label: 'Estimated hours' }];
+function sortsFor(
+  mediaType: MediaType,
+  t: ReturnType<typeof useI18n>['t'],
+): { key: SortKey; label: string }[] {
+  const base: SortKey[] = ['added', 'activity', 'title', 'rating', 'release'];
+  const keys = mediaType === 'tv' ? base : [...base, 'hours' as const];
+  return keys.map((key) => ({ key, label: sortLabel(key, t) }));
 }
 
 function sortItems(items: LibraryItem[], key: SortKey): LibraryItem[] {
@@ -74,6 +88,7 @@ function sortItems(items: LibraryItem[], key: SortKey): LibraryItem[] {
 
 export function LibraryPage({ mediaType }: { mediaType: MediaType }) {
   const items = useItemsByType(mediaType);
+  const { t } = useI18n();
   const { update, remove, refresh, refreshingId, refreshError } = useLibraryActions();
   const [params, setParams] = useSearchParams();
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -83,17 +98,55 @@ export function LibraryPage({ mediaType }: { mediaType: MediaType }) {
   const [ownershipFilter, setOwnershipFilter] = useState<'all' | 'owned' | 'not-owned'>('all');
   const [playModeFilter, setPlayModeFilter] = useState<PlayMode | 'all'>('all');
   const [releaseFilter, setReleaseFilter] = useState<'all' | 'released' | 'upcoming'>('all');
-  const [layout, setLayout] = useState<'grid' | 'list'>(() => {
-    try {
-      return localStorage.getItem('backlogd-library-layout') === 'list' ? 'list' : 'grid';
-    } catch {
-      return 'grid';
-    }
-  });
+  const [layout, setLayout] = useState<LayoutMode>('grid');
   const [duration, setDuration] = useState<DurationBucket>('all');
   const [sort, setSort] = useState<SortKey>('added');
   const hasDuration = mediaType === 'game' || mediaType === 'movie';
-  const sorts = sortsFor(mediaType);
+  const sorts = sortsFor(mediaType, t);
+  const typeLabel =
+    mediaType === 'tv' ? t('navTv') : mediaType === 'movie' ? t('navMovies') : t('navGames');
+
+  const skipSave = useRef(true);
+
+  useEffect(() => {
+    const prefs = loadLibraryPrefs(mediaType);
+    setLayout(prefs.layout);
+    setSort(prefs.sort);
+    setStatusFilter(prefs.statusFilter);
+    setTvShelf(prefs.tvShelf);
+    setOwnershipFilter(prefs.ownershipFilter);
+    setPlayModeFilter(prefs.playModeFilter);
+    setReleaseFilter(prefs.releaseFilter);
+    setDuration(prefs.duration);
+    skipSave.current = true;
+  }, [mediaType]);
+
+  useEffect(() => {
+    if (skipSave.current) {
+      skipSave.current = false;
+      return;
+    }
+    saveLibraryPrefs(mediaType, {
+      layout,
+      sort,
+      statusFilter,
+      tvShelf,
+      ownershipFilter,
+      playModeFilter,
+      releaseFilter,
+      duration,
+    });
+  }, [
+    mediaType,
+    layout,
+    sort,
+    statusFilter,
+    tvShelf,
+    ownershipFilter,
+    playModeFilter,
+    releaseFilter,
+    duration,
+  ]);
 
   // Command palette (and deep links) open a title via ?open=<localId>.
   useEffect(() => {
@@ -206,15 +259,21 @@ export function LibraryPage({ mediaType }: { mediaType: MediaType }) {
     <div>
       <div className="page-header">
         <div>
-          <div className="page-title">{MEDIA_LABELS[mediaType]}</div>
+          <div className="page-title">{typeLabel}</div>
           <div className="page-subtitle">
             {mediaType === 'game'
-              ? `${ownedCount} owned · ${wantedCount} to buy`
-              : `${total} ${total === 1 ? 'title' : 'titles'} in your library`}
+              ? t('ownedToBuy', { owned: ownedCount, wanted: wantedCount })
+              : total === 1
+                ? t('titleInLibrary', { n: total })
+                : t('titlesInLibrary', { n: total })}
           </div>
         </div>
         <Link to={`/add?type=${mediaType}`} className="btn primary">
-          ＋ Add {mediaType === 'game' ? 'game' : mediaType === 'tv' ? 'show' : 'movie'}
+          {mediaType === 'game'
+            ? t('addGameBtn')
+            : mediaType === 'tv'
+              ? t('addShow')
+              : t('addMovie')}
         </Link>
       </div>
 
@@ -223,7 +282,7 @@ export function LibraryPage({ mediaType }: { mediaType: MediaType }) {
           className="segmented"
           style={{ marginBottom: 14 }}
           role="tablist"
-          aria-label="Library shelf"
+          aria-label={t('libraryShelf')}
         >
           <button
             type="button"
@@ -231,7 +290,7 @@ export function LibraryPage({ mediaType }: { mediaType: MediaType }) {
             aria-pressed={tvShelf === 'all'}
             onClick={() => setTvShelf('all')}
           >
-            All
+            {t('all')}
           </button>
           <button
             type="button"
@@ -242,7 +301,7 @@ export function LibraryPage({ mediaType }: { mediaType: MediaType }) {
               setStatusFilter('all');
             }}
           >
-            Watching
+            {t('watching')}
           </button>
           {mediaType === 'tv' ? (
             <button
@@ -254,7 +313,7 @@ export function LibraryPage({ mediaType }: { mediaType: MediaType }) {
                 setStatusFilter('all');
               }}
             >
-              Waiting
+              {t('waiting')}
             </button>
           ) : null}
         </div>
@@ -265,7 +324,7 @@ export function LibraryPage({ mediaType }: { mediaType: MediaType }) {
           className="segmented"
           style={{ marginBottom: 14 }}
           role="tablist"
-          aria-label="Game shelf"
+          aria-label={t('gameShelf')}
         >
           <button
             type="button"
@@ -276,7 +335,7 @@ export function LibraryPage({ mediaType }: { mediaType: MediaType }) {
               setStatusFilter('all');
             }}
           >
-            All ({total})
+            {t('allCount', { n: total })}
           </button>
           <button
             type="button"
@@ -287,7 +346,7 @@ export function LibraryPage({ mediaType }: { mediaType: MediaType }) {
               setStatusFilter('all');
             }}
           >
-            Owned ({ownedCount})
+            {t('ownedCount', { n: ownedCount })}
           </button>
           <button
             type="button"
@@ -298,7 +357,7 @@ export function LibraryPage({ mediaType }: { mediaType: MediaType }) {
               setStatusFilter('all');
             }}
           >
-            Want to buy ({wantedCount})
+            {t('wantCount', { n: wantedCount })}
           </button>
         </div>
       ) : null}
@@ -308,19 +367,19 @@ export function LibraryPage({ mediaType }: { mediaType: MediaType }) {
           <SearchIcon />
           <input
             className="search"
-            placeholder={`Search your ${MEDIA_LABELS[mediaType].toLowerCase()}…`}
+            placeholder={t('searchYour', { type: typeLabel.toLowerCase() })}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            aria-label="Search library"
+            aria-label={t('librarySearchAria')}
           />
         </div>
         {!(mediaType === 'game' && ownershipFilter === 'not-owned') && tvShelf === 'all' ? (
           <Select
-            ariaLabel="Filter by status"
+            ariaLabel={t('filterByStatus')}
             value={statusFilter}
             onChange={(value) => setStatusFilter(value as TrackingState | GamePlayState | 'all')}
             options={[
-              { value: 'all', label: 'All statuses' },
+              { value: 'all', label: t('allStatuses') },
               ...(mediaType === 'game'
                 ? gameStatusOptions.map((s) => ({ value: s, label: GAME_PLAY_LABELS[s] }))
                 : TRACKING_STATES.map((s) => ({ value: s, label: TRACKING_LABELS[s] }))),
@@ -329,31 +388,31 @@ export function LibraryPage({ mediaType }: { mediaType: MediaType }) {
         ) : null}
         {mediaType === 'game' ? (
           <Select
-            ariaLabel="Filter by play mode"
+            ariaLabel={t('filterByPlayMode')}
             value={playModeFilter}
             onChange={(value) => setPlayModeFilter(value as PlayMode | 'all')}
             options={[
-              { value: 'all', label: 'Any play mode' },
+              { value: 'all', label: t('anyPlayMode') },
               ...(Object.keys(PLAY_MODE_LABELS) as PlayMode[])
                 .filter((m) => m !== 'unknown')
                 .map((m) => ({ value: m, label: PLAY_MODE_LABELS[m] })),
-              { value: 'unknown', label: 'Unknown play mode' },
+              { value: 'unknown', label: t('unknownPlayMode') },
             ]}
           />
         ) : null}
         <Select
-          ariaLabel="Filter by release"
+          ariaLabel={t('filterByRelease')}
           value={releaseFilter}
           onChange={(value) => setReleaseFilter(value as typeof releaseFilter)}
           options={[
-            { value: 'all', label: 'Released & upcoming' },
-            { value: 'released', label: 'Released' },
-            { value: 'upcoming', label: 'Upcoming' },
+            { value: 'all', label: t('releasedUpcoming') },
+            { value: 'released', label: t('released') },
+            { value: 'upcoming', label: t('navUpcoming') },
           ]}
         />
         {hasDuration ? (
           <Select
-            ariaLabel="Filter by estimated length"
+            ariaLabel={t('filterByLength')}
             value={duration}
             onChange={(value) => setDuration(value as DurationBucket)}
             options={DURATION_BUCKETS.map((b) => ({ value: b.key, label: b.label }))}
@@ -361,57 +420,50 @@ export function LibraryPage({ mediaType }: { mediaType: MediaType }) {
         ) : null}
         {genres.length > 0 ? (
           <Select
-            ariaLabel="Filter by genre"
+            ariaLabel={t('filterByGenre')}
             value={genreFilter}
             onChange={(value) => setParam('genre', value)}
             options={[
-              { value: '', label: 'All genres' },
+              { value: '', label: t('allGenres') },
               ...genres.map((g) => ({ value: g, label: g })),
             ]}
           />
         ) : null}
         {tags.length > 0 ? (
           <Select
-            ariaLabel="Filter by tag"
+            ariaLabel={t('filterByTag')}
             value={tagFilter}
             onChange={(value) => setParam('tag', value)}
             options={[
-              { value: '', label: 'All tags' },
+              { value: '', label: t('allTags') },
               ...tags.map((t) => ({ value: t, label: t })),
             ]}
           />
         ) : null}
         {providers.length > 0 ? (
           <Select
-            ariaLabel="Filter by streaming service"
+            ariaLabel={t('filterByService')}
             value={watchFilter}
             onChange={(value) => setParam('watch', value)}
             options={[
-              { value: '', label: 'Any service' },
+              { value: '', label: t('anyService') },
               ...providers.map((p) => ({ value: p, label: p })),
             ]}
           />
         ) : null}
         <Select
-          ariaLabel="Sort by"
+          ariaLabel={t('sortBy')}
           value={sort}
           onChange={(value) => setSort(value as SortKey)}
-          options={sorts.map((s) => ({ value: s.key, label: `Sort: ${s.label}` }))}
+          options={sorts.map((s) => ({ value: s.key, label: t('sortPrefix', { label: s.label }) }))}
         />
-        <div className="view-toggle" role="group" aria-label="Library layout">
+        <div className="view-toggle" role="group" aria-label={t('libraryLayout')}>
           <button
             type="button"
             className={layout === 'grid' ? 'active' : ''}
             aria-pressed={layout === 'grid'}
-            onClick={() => {
-              setLayout('grid');
-              try {
-                localStorage.setItem('backlogd-library-layout', 'grid');
-              } catch {
-                /* ignore */
-              }
-            }}
-            title="Grid view"
+            onClick={() => setLayout('grid')}
+            title={t('gridView')}
           >
             <GridIcon />
           </button>
@@ -419,15 +471,8 @@ export function LibraryPage({ mediaType }: { mediaType: MediaType }) {
             type="button"
             className={layout === 'list' ? 'active' : ''}
             aria-pressed={layout === 'list'}
-            onClick={() => {
-              setLayout('list');
-              try {
-                localStorage.setItem('backlogd-library-layout', 'list');
-              } catch {
-                /* ignore */
-              }
-            }}
-            title="List view"
+            onClick={() => setLayout('list')}
+            title={t('listView')}
           >
             <ListIcon />
           </button>
@@ -443,10 +488,10 @@ export function LibraryPage({ mediaType }: { mediaType: MediaType }) {
       ) : total === 0 ? (
         <div className="empty">
           <div className="emoji">🎞️</div>
-          <h3>No {MEDIA_LABELS[mediaType].toLowerCase()} yet</h3>
-          <p>Search a provider or add a custom entry to get started.</p>
+          <h3>{t('noTypeYet', { type: typeLabel.toLowerCase() })}</h3>
+          <p>{t('searchOrAddHint')}</p>
           <Link to={`/add?type=${mediaType}`} className="btn primary" style={{ marginTop: 14 }}>
-            Add {MEDIA_LABELS[mediaType].toLowerCase()}
+            {t('addType', { type: typeLabel.toLowerCase() })}
           </Link>
         </div>
       ) : filtered.length === 0 ? (
@@ -454,23 +499,23 @@ export function LibraryPage({ mediaType }: { mediaType: MediaType }) {
           <div className="emoji">🔍</div>
           <h3>
             {mediaType === 'game' && ownershipFilter === 'not-owned'
-              ? 'Nothing to buy yet'
+              ? t('nothingToBuy')
               : mediaType === 'game' && ownershipFilter === 'owned'
-                ? 'No owned games here'
+                ? t('noOwnedGames')
                 : tvShelf === 'waiting'
-                  ? 'Nothing waiting'
+                  ? t('nothingWaiting')
                   : tvShelf === 'watching'
-                    ? 'Nothing in progress'
-                    : 'No matches'}
+                    ? t('nothingWatching')
+                    : t('noMatches')}
           </h3>
           <p>
             {mediaType === 'game' && ownershipFilter !== 'all'
-              ? 'Add a game and mark it Owned or Want to buy.'
+              ? t('addGameWantHint')
               : tvShelf === 'waiting'
-                ? 'Shows appear here once you catch up and the next season has not aired yet.'
+                ? t('waitingShelfHint')
                 : tvShelf === 'watching'
-                  ? 'Mark a title In progress to see it here.'
-                  : 'Try clearing filters or searching a different term.'}
+                  ? t('watchingShelfHint')
+                  : t('tryClearFilters')}
           </p>
         </div>
       ) : (
