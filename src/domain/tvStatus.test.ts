@@ -106,3 +106,55 @@ describe('deriveTvStatus — other cases', () => {
     expect(deriveTvStatus(movie).kind).toBe('not-tv');
   });
 });
+
+describe('deriveTvStatus — split anime mega-seasons', () => {
+  it('names the next cour Season 4 after finishing Jujutsu Kaisen’s dumped Season 1', () => {
+    const item = buildLibraryItem({
+      mediaType: 'tv',
+      provider: 'tmdb',
+      providerId: '95479',
+      metadata: {
+        title: 'Jujutsu Kaisen',
+        genres: ['Animation'],
+        originalLanguage: 'ja',
+        releaseState: 'released',
+        showStatus: 'Returning Series',
+        totalSeasons: 1,
+        lastAiredSeason: 1,
+        lastAiredEpisode: 59,
+        nextSeasonNumber: 2,
+        seasonEpisodeCounts: [{ season: 1, episodes: 59, name: 'Season 1' }],
+        seasonSlices: [
+          {
+            tmdbSeason: 1,
+            startEpisode: 1,
+            endEpisode: 24,
+            label: 'Season 1',
+            airDate: '2020-10-03',
+          },
+          {
+            tmdbSeason: 1,
+            startEpisode: 25,
+            endEpisode: 47,
+            label: 'Season 2',
+            airDate: '2023-07-06',
+          },
+          {
+            tmdbSeason: 1,
+            startEpisode: 48,
+            endEpisode: 59,
+            label: 'Season 3',
+            airDate: '2026-01-09',
+          },
+        ],
+      },
+      trackingState: 'active',
+    });
+    item.progress = { seasonNumber: 1, episodeNumber: 59 };
+    const status = deriveTvStatus(item);
+    expect(status.waiting).toBe(true);
+    expect(status.kind).toBe('waiting-season');
+    expect(status.label).toMatch(/Waiting for Season 4/);
+    expect(status.label).not.toMatch(/Season 2/);
+  });
+});

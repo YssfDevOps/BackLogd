@@ -8,6 +8,7 @@ import { clearUpdates, useUnseenUpdates } from '../hooks/useRefresh';
 import type { LibraryItem } from '../domain/types';
 import { deriveGamePlayState, deriveOwnership } from '../domain/game';
 import { deriveTvStatus } from '../domain/tvStatus';
+import { nextWaitingSeasonNumber } from '../domain/animeSeasons';
 import { matchesLibraryQuery } from '../domain/media';
 import { formatRelative } from '../utils/relativeTime';
 import { SearchIcon } from '../components/icons';
@@ -48,12 +49,7 @@ function Shelf({
 function waitingShort(item: LibraryItem, t: ReturnType<typeof useI18n>['t']): string {
   const status = deriveTvStatus(item);
   if (status.kind === 'waiting-episode') return t('nextEpisode');
-  const season =
-    item.metadata.nextSeasonNumber ??
-    item.metadata.nextEpisodeSeason ??
-    (item.progress?.seasonNumber ? item.progress.seasonNumber + 1 : undefined);
-  if (season) return t('seasonN', { n: season });
-  return t('nextSeason');
+  return t('seasonN', { n: nextWaitingSeasonNumber(item) });
 }
 
 function WaitingShelf({
