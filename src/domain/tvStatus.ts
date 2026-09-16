@@ -1,5 +1,6 @@
 import type { LibraryItem } from './types';
 import { formatDate } from '../utils/time';
+import { nextWaitingSeasonNumber } from './animeSeasons';
 
 export type TvStatusKind =
   'not-tv' | 'planned' | 'watching' | 'waiting-episode' | 'waiting-season' | 'up-to-date';
@@ -58,7 +59,7 @@ export function deriveTvStatus(item: LibraryItem): TvStatus {
       return {
         kind: 'waiting-season',
         waiting: true,
-        label: `Waiting for Season ${md.nextEpisodeSeason} · ${when}`,
+        label: `Waiting for Season ${nextWaitingSeasonNumber(item)} · ${when}`,
       };
     }
     return { kind: 'waiting-episode', waiting: true, label: `Waiting for next episode · ${when}` };
@@ -77,11 +78,16 @@ export function deriveTvStatus(item: LibraryItem): TvStatus {
     return {
       kind: 'waiting-season',
       waiting: true,
-      label: `Waiting for Season ${futureSeason} · ${when}`,
+      label: `Waiting for Season ${nextWaitingSeasonNumber(item)} · ${when}`,
     };
   }
   if (returning) {
-    return { kind: 'waiting-season', waiting: true, label: 'Waiting for next season · date TBA' };
+    const next = nextWaitingSeasonNumber(item);
+    return {
+      kind: 'waiting-season',
+      waiting: true,
+      label: `Waiting for Season ${next} · date TBA`,
+    };
   }
 
   return { kind: 'up-to-date', waiting: false, label: 'Up to date' };

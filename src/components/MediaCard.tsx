@@ -10,6 +10,7 @@ import {
 import { estimatedHours } from '../domain/picker';
 import { cardProgressPercent } from '../domain/progress';
 import { deriveTvStatus } from '../domain/tvStatus';
+import { displayProgressCode } from '../domain/animeSeasons';
 import { formatHours, formatReleaseLabel } from '../utils/time';
 import { formatRelative } from '../utils/relativeTime';
 import { CoverArt } from './CoverArt';
@@ -37,7 +38,10 @@ function facts(item: LibraryItem): string[] {
   if (dateLabel) bits.push(dateLabel);
 
   if (item.mediaType === 'tv' && item.progress?.seasonNumber !== undefined) {
-    bits.push(`S${item.progress.seasonNumber}·E${item.progress.episodeNumber ?? 1}`);
+    bits.push(
+      displayProgressCode(item) ??
+        `S${item.progress.seasonNumber}·E${item.progress.episodeNumber ?? 1}`,
+    );
   }
   if (item.mediaType === 'movie' && metadata.runtimeMinutes) {
     bits.push(`${metadata.runtimeMinutes} min`);

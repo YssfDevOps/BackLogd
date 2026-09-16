@@ -1,5 +1,5 @@
-import type { SeasonSlice } from './types';
-import { groupAnimeCours } from './anime';
+import type { LibraryItem, SeasonSlice } from './types';
+import { groupAnimeCours, isAnime } from './anime';
 
 const SEASON_BREAK_DAYS = 60;
 
@@ -212,4 +212,56 @@ export function displaySeasonsFor(input: {
   }
 
   return [...specials, ...body];
+}
+
+/** Display seasons for a library title (specials hidden). */
+export function tvDisplaySeasons(
+  item: Pick<LibraryItem, 'metadata' | 'progress'>,
+): DisplaySeason[] {
+  return displaySeasonsFor({
+    seasons: item.metadata.seasonEpisodeCounts ?? [],
+    slices: item.metadata.seasonSlices,
+    anime: isAnime(item),
+    showSpecials: false,
+    fallbackSeasonCount: Math.max(
+      1,
+      item.metadata.totalSeasons ?? item.progress?.seasonNumber ?? 1,
+    ),
+  }).filter((d) => d.tmdbSeason > 0);
+}
+
+/** 1-based season the user sees (Season 3 of a TMDB mega-dump, not S1). */
+export function displaySeasonIndex(
+  item: Pick<LibraryItem, 'metadata' | 'progress'>,
+  season = item.progress?.seasonNumber ?? 1,
+  episode = item.progress?.episodeNumber ?? 1,
+): number {
+  const displays = tvDisplaySeasons(item);
+  const current = displaySeasonForProgress(displays, season, episode);
+  const idx = current ? displays.findIndex((d) => d.id === current.id) : -1;
+  return idx >= 0 ? idx + 1 : season;
+}
+
+/**
+ * Season the Waiting shelf / status banner should name. After Jujutsu Kaisen’s
+ * three split cours, that is Season 4 — not TMDB’s leftover Season 2.
+ */
+export function nextWaitingSeasonNumber(item: Pick<LibraryItem, 'metadata' | 'progress'>): number {
+  return displaySeasonIndex(item) + 1;
+}
+
+/** Compact S3·E12 line for cards, using display seasons. */
+export function displayProgressCode(
+  item: Pick<LibraryItem, 'mediaType' | 'metadata' | 'progress'>,
+): string | undefined {
+  if (item.mediaType !== 'tv' || item.progress?.seasonNumber === undefined) return undefined;
+  const displays = tvDisplaySeasons(item);
+  const current = displaySeasonForProgress(
+    displays,
+    item.progress.seasonNumber,
+    item.progress.episodeNumber ?? 1,
+  );
+  const season = displaySeasonIndex(item);
+  const episode = displayEpisodeNumber(item.progress.episodeNumber ?? 1, current);
+  return `S${season}·E${episode}`;
 }

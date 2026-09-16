@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   displayEpisodeNumber,
+  displayProgressCode,
   displaySeasonForProgress,
+  displaySeasonIndex,
   displaySeasonsFor,
+  nextWaitingSeasonNumber,
   splitEpisodesByAirGaps,
 } from './animeSeasons';
 
@@ -70,5 +73,32 @@ describe('anime mega-season splits', () => {
     const current = displaySeasonForProgress(displays, 1, 30);
     expect(current?.label).toBe('Season 2');
     expect(displayEpisodeNumber(30, current)).toBe(6);
+  });
+});
+
+const jjkSlices = [
+  { tmdbSeason: 1, startEpisode: 1, endEpisode: 24, label: 'Season 1', airDate: '2020-10-03' },
+  { tmdbSeason: 1, startEpisode: 25, endEpisode: 47, label: 'Season 2', airDate: '2023-07-06' },
+  { tmdbSeason: 1, startEpisode: 48, endEpisode: 59, label: 'Season 3', airDate: '2026-01-09' },
+];
+
+describe('display progress vs TMDB mega-seasons', () => {
+  it('treats the last Jujutsu Kaisen cour as Season 3, so waiting is Season 4', () => {
+    const item = {
+      mediaType: 'tv' as const,
+      metadata: {
+        title: 'Jujutsu Kaisen',
+        genres: ['Animation'],
+        originalLanguage: 'ja',
+        releaseState: 'released' as const,
+        seasonEpisodeCounts: [{ season: 1, episodes: 59, name: 'Season 1' }],
+        seasonSlices: jjkSlices,
+        totalSeasons: 1,
+      },
+      progress: { seasonNumber: 1, episodeNumber: 59 },
+    };
+    expect(displaySeasonIndex(item)).toBe(3);
+    expect(displayProgressCode(item)).toBe('S3·E12');
+    expect(nextWaitingSeasonNumber(item)).toBe(4);
   });
 });
