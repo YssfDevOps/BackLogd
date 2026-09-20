@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import type { EpisodeInfo } from '../providers/types';
+import { placeEpisodePop, pointNearRect } from '../domain/episodes';
 
 const POP_W = 240;
-const POP_H = 210;
-const POP_H_COMPACT = 88;
+const POP_H = 248;
+const POP_H_COMPACT = 96;
 
 interface Props {
   ep: EpisodeInfo;
@@ -33,46 +34,96 @@ export function EpisodePeek({
   onWatchUpTo,
 }: Props) {
   const wrapRef = useRef<HTMLDivElement>(null);
+  const popRef = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
   const [box, setBox] = useState({ top: 0, left: 0 });
+  const [stillReady, setStillReady] = useState(false);
   const closeTimer = useRef<number | undefined>(undefined);
+  const pointer = useRef({ x: 0, y: 0 });
   const compact = unreleased || !ep.stillUrl;
   const popH = compact ? POP_H_COMPACT : POP_H;
   const popW = compact ? 200 : POP_W;
+  const showStill = Boolean(ep.stillUrl) && !unreleased;
+
+  const placeFrom = (el: HTMLElement, width: number, height: number) => {
+    const r = el.getBoundingClientRect();
+    setBox(placeEpisodePop(r, width, height, window.innerWidth, window.innerHeight));
+  };
 
   const show = () => {
     window.clearTimeout(closeTimer.current);
     const el = wrapRef.current;
     if (!el) return;
-    const r = el.getBoundingClientRect();
-    const pad = 12;
-    let left = r.left + r.width / 2 - popW / 2;
-    left = Math.min(Math.max(pad, left), window.innerWidth - popW - pad);
-    const above = r.top >= popH + 16;
-    const unclamped = above ? r.top - popH - 8 : r.bottom + 8;
-    const top = Math.min(Math.max(pad, unclamped), window.innerHeight - popH - pad);
-    setBox({ top, left });
+    const measured = popRef.current;
+    placeFrom(el, measured?.offsetWidth || popW, measured?.offsetHeight || popH);
     setOpen(true);
+  };
+
+  const pointerOverPeek = () => {
+    const wrap = wrapRef.current?.getBoundingClientRect();
+    const pop = popRef.current?.getBoundingClientRect();
+    const { x, y } = pointer.current;
+    return pointNearRect(x, y, wrap, 12) || pointNearRect(x, y, pop, 12);
   };
 
   const hide = () => {
     window.clearTimeout(closeTimer.current);
-    closeTimer.current = window.setTimeout(() => setOpen(false), 80);
+    closeTimer.current = window.setTimeout(() => {
+      if (pointerOverPeek()) return;
+      setOpen(false);
+    }, 140);
   };
 
   useEffect(() => () => window.clearTimeout(closeTimer.current), []);
 
+  useEffect(() => {
+    if (!open) return undefined;
+    const onMove = (e: PointerEvent) => {
+      pointer.current = { x: e.clientX, y: e.clientY };
+    };
+    window.addEventListener('pointermove', onMove);
+    return () => window.removeEventListener('pointermove', onMove);
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    const wrap = wrapRef.current;
+    const pop = popRef.current;
+    if (!wrap) return;
+    placeFrom(wrap, pop?.offsetWidth || popW, pop?.offsetHeight || popH);
+  }, [open, compact, stillReady, popH, popW]);
+
+  useEffect(() => {
+    if (!showStill || !ep.stillUrl) {
+      setStillReady(false);
+      return undefined;
+    }
+    const img = new Image();
+    img.src = ep.stillUrl;
+    if (img.complete) {
+      setStillReady(true);
+      return undefined;
+    }
+    const onLoad = () => setStillReady(true);
+    img.addEventListener('load', onLoad);
+    return () => img.removeEventListener('load', onLoad);
+  }, [showStill, ep.stillUrl]);
+
   const pop: ReactNode = open
     ? createPortal(
         <div
+          ref={popRef}
           className={`episode-pop episode-pop-fixed ${compact ? 'compact' : ''}`}
           role="tooltip"
           style={{ top: box.top, left: box.left, width: popW }}
           onMouseEnter={show}
           onMouseLeave={hide}
         >
-          {ep.stillUrl && !unreleased ? (
-            <div className="episode-still" style={{ backgroundImage: `url(${ep.stillUrl})` }} />
+          {showStill ? (
+            <div
+              className={`episode-still ${stillReady ? 'ready' : ''}`}
+              style={stillReady ? { backgroundImage: `url(${ep.stillUrl})` } : undefined}
+            />
           ) : null}
           <div className="episode-pop-copy">
             <strong>{ep.name || `Episode ${ep.episodeNumber}`}</strong>
@@ -99,7 +150,10 @@ export function EpisodePeek({
     <div
       ref={wrapRef}
       className="episode-wrap"
-      onMouseEnter={show}
+      onMouseEnter={(e) => {
+        pointer.current = { x: e.clientX, y: e.clientY };
+        show();
+      }}
       onMouseLeave={hide}
       onFocus={show}
       onBlur={(e) => {

@@ -69,13 +69,18 @@ import {
   parsePosition,
 } from '../utils/time';
 import { formatNowEpisodeLine, truncateAtWord } from '../utils/text';
+import {
+  episodePageCount,
+  episodePageForNumber,
+  episodePageRange,
+  sliceEpisodePage,
+} from '../domain/episodes';
 import type { MessageKey, MessageVars } from '../i18n/messages';
 
 type Translate = (key: MessageKey, vars?: MessageVars) => string;
 
 function episodeGridClass(count: number): string {
-  if (count > 32) return 'episode-grid dense packed';
-  if (count > 16) return 'episode-grid dense';
+  if (count <= 28) return 'episode-grid roomy';
   return 'episode-grid';
 }
 
@@ -162,6 +167,7 @@ export function DetailPanel({
   );
   const [episodeSeason, setEpisodeSeason] = useState<number>(item.progress?.seasonNumber ?? 1);
   const [browseId, setBrowseId] = useState('');
+  const [episodePage, setEpisodePage] = useState(0);
   const [episodeCache, setEpisodeCache] = useState<Record<number, EpisodeInfo[]>>({});
   const [episodesLoading, setEpisodesLoading] = useState(false);
 
@@ -207,9 +213,44 @@ export function DetailPanel({
   }, [isTmdbTv, item.providerId, episodeSeason, registry]);
 
   useEffect(() => {
+    if (!isTmdbTv || !registry.tmdb.isConfigured() || !item.providerId) return;
+    const mega = new Set<number>();
+    for (const season of item.metadata.seasonEpisodeCounts ?? []) {
+      if (season.season > 0 && season.episodes >= 40) mega.add(season.season);
+    }
+    for (const slice of item.metadata.seasonSlices ?? []) {
+      mega.add(slice.tmdbSeason);
+    }
+    let cancelled = false;
+    for (const season of mega) {
+      if (season === episodeSeason) continue;
+      registry.tmdb
+        .getSeasonEpisodes(item.providerId, season)
+        .then((eps) => {
+          if (cancelled) return;
+          setEpisodeCache((prev) => (prev[season] ? prev : { ...prev, [season]: eps }));
+        })
+        .catch(() => {
+          /* keep whatever is already cached */
+        });
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    isTmdbTv,
+    item.providerId,
+    item.metadata.seasonEpisodeCounts,
+    item.metadata.seasonSlices,
+    episodeSeason,
+    registry,
+  ]);
+
+  useEffect(() => {
     setTrackTab('progress');
     setEpisodeSeason(item.progress?.seasonNumber ?? 1);
     setBrowseId('');
+    setEpisodePage(0);
     setConfirmRemove(false);
     setShareError('');
     setRelatedFlash('');
@@ -367,6 +408,29 @@ export function DetailPanel({
   const visibleEpisodes = (episodes ?? []).filter((ep) =>
     activeDisplay ? episodeInDisplaySeason(ep.episodeNumber, activeDisplay) : true,
   );
+  const pageCount = episodePageCount(visibleEpisodes.length);
+  const safePage = Math.min(episodePage, pageCount - 1);
+  const pagedEpisodes = sliceEpisodePage(visibleEpisodes, safePage);
+
+  useEffect(() => {
+    if (
+      progressDisplay &&
+      activeDisplay &&
+      progressDisplay.id === activeDisplay.id &&
+      visibleEpisodes.length > 0
+    ) {
+      setEpisodePage(
+        episodePageForNumber(
+          displayEpisodeNumber(item.progress?.episodeNumber ?? 1, activeDisplay),
+        ),
+      );
+    } else {
+      setEpisodePage(0);
+    }
+    // Keep the user's page while they click chips on the same season.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeDisplay?.id, visibleEpisodes.length, item.localId]);
+
   const realDisplays = displays.filter((d) => d.tmdbSeason > 0);
   const seasonPillLabel = (display: DisplaySeason) => {
     if (display.tmdbSeason === 0) return 'Sp';
@@ -447,6 +511,7 @@ export function DetailPanel({
   const browseSeason = (display: DisplaySeason) => {
     setBrowseId(display.id);
     setEpisodeSeason(display.tmdbSeason);
+    setEpisodePage(0);
   };
 
   const movieInLibrary = (providerId: string) =>
@@ -919,6 +984,23 @@ export function DetailPanel({
                           {seasonFullLabel(activeDisplay)}
                           {visibleEpisodes.length ? ` · ${visibleEpisodes.length}` : ''}
                         </span>
+                        {pageCount > 1
+                          ? Array.from({ length: pageCount }, (_, i) => {
+                              const range = episodePageRange(i, visibleEpisodes.length);
+                              return (
+                                <button
+                                  key={i}
+                                  type="button"
+                                  className={`episode-page ${i === safePage ? 'active' : ''}`}
+                                  aria-current={i === safePage ? 'page' : undefined}
+                                  aria-label={`Episodes ${range.start} to ${range.end}`}
+                                  onClick={() => setEpisodePage(i)}
+                                >
+                                  {range.start}–{range.end}
+                                </button>
+                              );
+                            })
+                          : null}
                         {hasSpecials ? (
                           <button
                             type="button"
@@ -939,11 +1021,11 @@ export function DetailPanel({
                         <div className="skeleton" style={{ height: 72 }} />
                       ) : visibleEpisodes.length > 0 ? (
                         <div
-                          className={episodeGridClass(visibleEpisodes.length)}
+                          className={episodeGridClass(pagedEpisodes.length)}
                           role="listbox"
                           aria-label="Episodes"
                         >
-                          {visibleEpisodes.map((ep) => {
+                          {pagedEpisodes.map((ep) => {
                             const current =
                               item.progress?.seasonNumber === ep.seasonNumber &&
                               item.progress?.episodeNumber === ep.episodeNumber;

@@ -70,7 +70,7 @@ export function slicesFromEpisodeGaps(
   episodes: EpisodeAir[],
   labelMode: 'renumber' | 'part',
 ): SeasonSlice[] {
-  const groups = splitEpisodesByAirGaps(episodes);
+  const groups = splitLongSeason(episodes);
   if (groups.length < 2) return [];
   return groups.map((group, i) => ({
     tmdbSeason,
@@ -79,6 +79,38 @@ export function slicesFromEpisodeGaps(
     label: labelMode === 'renumber' ? `Season ${i + 1}` : `Season ${tmdbSeason} · ${i + 1}`,
     airDate: group.airDate,
   }));
+}
+
+/** Typical broadcast-year length. Long shonen dumps (Black Clover) chunk here. */
+const COUR_CHUNK = 51;
+
+/**
+ * Air-date gaps first (Jujutsu Kaisen). If a season is still a 100+ episode
+ * weekly dump with no long break, split it into ~51-episode cours.
+ */
+export function splitLongSeason(
+  episodes: EpisodeAir[],
+  minGapDays = SEASON_BREAK_DAYS,
+): { startEpisode: number; endEpisode: number; airDate?: string }[] {
+  const gapGroups = splitEpisodesByAirGaps(episodes, minGapDays);
+  const out: { startEpisode: number; endEpisode: number; airDate?: string }[] = [];
+  for (const group of gapGroups) {
+    const span = group.endEpisode - group.startEpisode + 1;
+    if (span <= COUR_CHUNK) {
+      out.push(group);
+      continue;
+    }
+    for (let start = group.startEpisode; start <= group.endEpisode; start += COUR_CHUNK) {
+      const end = Math.min(start + COUR_CHUNK - 1, group.endEpisode);
+      const first = episodes.find((ep) => ep.episodeNumber === start);
+      out.push({
+        startEpisode: start,
+        endEpisode: end,
+        airDate: first?.airDate ?? group.airDate,
+      });
+    }
+  }
+  return out;
 }
 
 function sliceId(slice: Pick<SeasonSlice, 'tmdbSeason' | 'startEpisode' | 'endEpisode'>): string {
@@ -183,6 +215,7 @@ export function displaySeasonsFor(input: {
       if (a.tmdbSeason !== b.tmdbSeason) return a.tmdbSeason - b.tmdbSeason;
       return (a.startEpisode ?? 0) - (b.startEpisode ?? 0);
     });
+    body = sequentialSeasonLabels(body);
   } else if (input.anime && real.length > 0) {
     const cours = groupAnimeCours(real);
     body = (cours.length > 0 ? cours : []).map((group) => {
@@ -212,6 +245,17 @@ export function displaySeasonsFor(input: {
   }
 
   return [...specials, ...body];
+}
+
+function looksLikeSeasonLabel(label: string): boolean {
+  return /^season\s+\d+/i.test(label.trim());
+}
+
+/** Season 1 dump + leftover TMDB Season 2 becomes Season 1…4, matching the card. */
+function sequentialSeasonLabels(body: DisplaySeason[]): DisplaySeason[] {
+  if (body.length <= 1) return body;
+  if (!body.every((d) => looksLikeSeasonLabel(d.label))) return body;
+  return body.map((d, i) => ({ ...d, label: `Season ${i + 1}` }));
 }
 
 /** Display seasons for a library title (specials hidden). */

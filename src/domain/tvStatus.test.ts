@@ -33,7 +33,8 @@ describe('deriveTvStatus — Severance-style "waiting for next season"', () => {
     expect(status.waiting).toBe(true);
     expect(status.kind).toBe('waiting-season');
     expect(status.label).toMatch(/Waiting for Season 3/);
-    expect(status.label).toMatch(/TBA/);
+    expect(status.shortLabel).toBe('Season 3');
+    expect(status.label).not.toMatch(/TBA/);
   });
 
   it('does not report waiting while the user is still mid-way through aired episodes', () => {
@@ -155,6 +156,7 @@ describe('deriveTvStatus — split anime mega-seasons', () => {
     expect(status.waiting).toBe(true);
     expect(status.kind).toBe('waiting-season');
     expect(status.label).toMatch(/Waiting for Season 4/);
+    expect(status.shortLabel).toBe('Season 4');
     expect(status.label).not.toMatch(/Season 2/);
   });
 });

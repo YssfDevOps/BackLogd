@@ -7,6 +7,7 @@ import {
   displaySeasonsFor,
   nextWaitingSeasonNumber,
   splitEpisodesByAirGaps,
+  splitLongSeason,
 } from './animeSeasons';
 
 describe('anime mega-season splits', () => {
@@ -19,6 +20,19 @@ describe('anime mega-season splits', () => {
     ]);
     expect(groups).toHaveLength(1);
     expect(groups[0]).toMatchObject({ startEpisode: 1, endEpisode: 24 });
+  });
+
+  it('chunks a weekly 132-episode dump into 51-episode cours', () => {
+    const episodes = Array.from({ length: 132 }, (_, i) => ({
+      episodeNumber: i + 1,
+      airDate: new Date(Date.UTC(2017, 9, 3 + i * 7)).toISOString().slice(0, 10),
+    }));
+    const groups = splitLongSeason(episodes);
+    expect(groups).toEqual([
+      { startEpisode: 1, endEpisode: 51, airDate: '2017-10-03' },
+      { startEpisode: 52, endEpisode: 102, airDate: episodes[51].airDate },
+      { startEpisode: 103, endEpisode: 132, airDate: episodes[102].airDate },
+    ]);
   });
 
   it('splits Jujutsu Kaisen’s TMDB dump into three seasons on year-long gaps', () => {
@@ -73,6 +87,26 @@ describe('anime mega-season splits', () => {
     const current = displaySeasonForProgress(displays, 1, 30);
     expect(current?.label).toBe('Season 2');
     expect(displayEpisodeNumber(30, current)).toBe(6);
+  });
+
+  it('chunks a 132-episode dump plus leftover TMDB Season 2 into Seasons 1–4', () => {
+    const live = Array.from({ length: 132 }, (_, i) => ({
+      episodeNumber: i + 1,
+      airDate: new Date(Date.UTC(2017, 9, 3 + i * 7)).toISOString().slice(0, 10),
+    }));
+    const displays = displaySeasonsFor({
+      seasons: [
+        { season: 1, episodes: 132, name: 'Season 1' },
+        { season: 2, episodes: 38, name: 'Season 2' },
+      ],
+      liveBySeason: { 1: live },
+      anime: true,
+      showSpecials: false,
+      fallbackSeasonCount: 2,
+    });
+    expect(displays.map((d) => d.label)).toEqual(['Season 1', 'Season 2', 'Season 3', 'Season 4']);
+    expect(displays[0]).toMatchObject({ startEpisode: 1, endEpisode: 51, tmdbSeason: 1 });
+    expect(displays[3]).toMatchObject({ tmdbSeason: 2 });
   });
 });
 
