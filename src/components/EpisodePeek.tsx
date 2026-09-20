@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import type { EpisodeInfo } from '../providers/types';
 import { placeEpisodePop, pointNearRect } from '../domain/episodes';
@@ -6,6 +6,7 @@ import { placeEpisodePop, pointNearRect } from '../domain/episodes';
 const POP_W = 240;
 const POP_H = 248;
 const POP_H_COMPACT = 96;
+const PEEK_EVENT = 'backlogd-episode-peek';
 
 interface Props {
   ep: EpisodeInfo;
@@ -33,6 +34,7 @@ export function EpisodePeek({
   onSelect,
   onWatchUpTo,
 }: Props) {
+  const peekId = useId();
   const wrapRef = useRef<HTMLDivElement>(null);
   const popRef = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
@@ -50,10 +52,16 @@ export function EpisodePeek({
     setBox(placeEpisodePop(r, width, height, window.innerWidth, window.innerHeight));
   };
 
+  const hideNow = () => {
+    window.clearTimeout(closeTimer.current);
+    setOpen(false);
+  };
+
   const show = () => {
     window.clearTimeout(closeTimer.current);
     const el = wrapRef.current;
     if (!el) return;
+    window.dispatchEvent(new CustomEvent(PEEK_EVENT, { detail: peekId }));
     const measured = popRef.current;
     placeFrom(el, measured?.offsetWidth || popW, measured?.offsetHeight || popH);
     setOpen(true);
@@ -70,11 +78,20 @@ export function EpisodePeek({
     window.clearTimeout(closeTimer.current);
     closeTimer.current = window.setTimeout(() => {
       if (pointerOverPeek()) return;
-      setOpen(false);
+      hideNow();
     }, 140);
   };
 
   useEffect(() => () => window.clearTimeout(closeTimer.current), []);
+
+  useEffect(() => {
+    const onPeek = (event: Event) => {
+      const id = (event as CustomEvent<string>).detail;
+      if (id !== peekId) hideNow();
+    };
+    window.addEventListener(PEEK_EVENT, onPeek);
+    return () => window.removeEventListener(PEEK_EVENT, onPeek);
+  }, [peekId]);
 
   useEffect(() => {
     if (!open) return undefined;
