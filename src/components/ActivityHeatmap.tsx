@@ -1,15 +1,12 @@
 import type { HeatDay } from '../domain/activity';
 import { formatDate } from '../utils/time';
+import { useI18n } from '../i18n/useI18n';
 
 const WEEKDAYS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 
-function heatTitle(day: HeatDay): string {
-  const when = formatDate(day.date);
-  if (day.count === 0) return `${when}: no finishes`;
-  return `${when}: ${day.count} finish${day.count === 1 ? '' : 'es'} or rewatch${day.count === 1 ? '' : 'es'}`;
-}
-
+/** Finishes heatmap for the Statistics page. */
 export function ActivityHeatmap({ days }: { days: HeatDay[] }) {
+  const { t } = useI18n();
   const weeks: HeatDay[][] = [];
   for (let i = 0; i < days.length; i += 7) weeks.push(days.slice(i, i + 7));
 
@@ -25,12 +22,7 @@ export function ActivityHeatmap({ days }: { days: HeatDay[] }) {
   const max = days.reduce((n, d) => Math.max(n, d.count), 0);
 
   if (max === 0) {
-    return (
-      <div className="notice">
-        No finishes or rewatches in the last {weeks.length} weeks — mark a title complete to light
-        this up.
-      </div>
-    );
+    return <div className="notice">{t('heatEmpty', { n: weeks.length })}</div>;
   }
 
   return (
@@ -54,14 +46,23 @@ export function ActivityHeatmap({ days }: { days: HeatDay[] }) {
             </span>
           ))}
         </div>
-        <div className="heat-grid" role="img" aria-label="Finishes and rewatches over recent weeks">
-          {days.map((day) => (
-            <span
-              key={day.date}
-              className={`heat-cell heat-${Math.min(4, day.count)}`}
-              title={heatTitle(day)}
-            />
-          ))}
+        <div className="heat-grid" role="img" aria-label={t('finishHeatmap')}>
+          {days.map((day) => {
+            const when = formatDate(day.date);
+            const title =
+              day.count === 0
+                ? t('heatNone', { when })
+                : day.count === 1
+                  ? t('heatCount', { when, n: day.count })
+                  : t('heatCountPlural', { when, n: day.count });
+            return (
+              <span
+                key={day.date}
+                className={`heat-cell heat-${Math.min(4, day.count)}`}
+                title={title}
+              />
+            );
+          })}
         </div>
       </div>
     </div>

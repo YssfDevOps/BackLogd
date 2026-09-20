@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { normalizeWhitespace, truncateAtWord } from '../utils/text';
+import { useI18n } from '../i18n/useI18n';
 
 interface Props {
   text: string;
@@ -11,6 +12,7 @@ interface Props {
 /** Shows long text collapsed with a "See more / See less" toggle. */
 export function ExpandableText({ text, collapsedChars = 280, className }: Props) {
   const [expanded, setExpanded] = useState(false);
+  const { t } = useI18n();
   const clean = normalizeWhitespace(text);
   const needsToggle = clean.length > collapsedChars;
   const shown = expanded || !needsToggle ? clean : truncateAtWord(clean, collapsedChars);
@@ -25,7 +27,7 @@ export function ExpandableText({ text, collapsedChars = 280, className }: Props)
           aria-expanded={expanded}
           onClick={() => setExpanded((v) => !v)}
         >
-          {expanded ? 'See less' : 'See more'}
+          {expanded ? t('seeLess') : t('seeMore')}
         </button>
       )}
     </div>

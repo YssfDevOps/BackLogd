@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
 
 export interface SelectOption<T extends string> {
@@ -16,6 +16,11 @@ interface Props<T extends string> {
   ariaLabel?: string;
 }
 
+function indexOfValue<T extends string>(options: SelectOption<T>[], value: T): number {
+  const idx = options.findIndex((option) => option.value === value);
+  return idx < 0 ? 0 : idx;
+}
+
 /** Custom listbox. The menu is portaled so Add-page rows never clip or overlap it. */
 export function Select<T extends string>({
   value,
@@ -29,6 +34,7 @@ export function Select<T extends string>({
   const autoId = useId();
   const selectId = id ?? autoId;
   const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(() => indexOfValue(options, value));
   const [box, setBox] = useState({ top: 0, left: 0, width: 0, maxHeight: 240 });
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -56,6 +62,16 @@ export function Select<T extends string>({
     });
   };
 
+  const close = () => {
+    setOpen(false);
+    triggerRef.current?.focus();
+  };
+
+  const commit = (next: T) => {
+    onChange(next);
+    close();
+  };
+
   useEffect(() => {
     if (!open) return undefined;
     place();
@@ -66,23 +82,58 @@ export function Select<T extends string>({
         setOpen(false);
       }
     };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false);
-    };
     const onMove = () => place();
     document.addEventListener('pointerdown', onDoc);
-    window.addEventListener('keydown', onKey);
     window.addEventListener('resize', onMove);
     window.addEventListener('scroll', onMove, true);
     return () => {
       document.removeEventListener('pointerdown', onDoc);
-      window.removeEventListener('keydown', onKey);
       window.removeEventListener('resize', onMove);
       window.removeEventListener('scroll', onMove, true);
     };
     // place is stable enough for this open session.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, selectId, options.length]);
+
+  useEffect(() => {
+    if (!open) return;
+    document
+      .getElementById(`${selectId}-opt-${options[active]?.value}`)
+      ?.scrollIntoView?.({ block: 'nearest' });
+  }, [active, open, options, selectId]);
+
+  const onTriggerKeyDown = (e: KeyboardEvent<HTMLButtonElement>) => {
+    const last = Math.max(0, options.length - 1);
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Home' || e.key === 'End') {
+      e.preventDefault();
+      if (!open) {
+        setActive(indexOfValue(options, value));
+        setOpen(true);
+        return;
+      }
+      if (e.key === 'Home') setActive(0);
+      else if (e.key === 'End') setActive(last);
+      else if (e.key === 'ArrowDown') setActive((a) => Math.min(last, a + 1));
+      else setActive((a) => Math.max(0, a - 1));
+    } else if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      if (!open) {
+        setActive(indexOfValue(options, value));
+        setOpen(true);
+        return;
+      }
+      const option = options[active];
+      if (option) commit(option.value);
+    } else if (e.key === 'Escape' && open) {
+      e.preventDefault();
+      e.stopPropagation();
+      close();
+    } else if (e.key === 'Tab' && open) {
+      setOpen(false);
+    }
+  };
+
+  const activeId = open && options[active] ? `${selectId}-opt-${options[active].value}` : undefined;
 
   return (
     <div className={`select ${className ?? ''} ${open ? 'open' : ''}`} ref={rootRef}>
@@ -99,8 +150,15 @@ export function Select<T extends string>({
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={open ? `${selectId}-menu` : undefined}
+        aria-activedescendant={activeId}
         aria-label={ariaLabel ?? label}
-        onClick={() => setOpen((v) => !v)}
+        onClick={() => {
+          setOpen((v) => {
+            if (!v) setActive(indexOfValue(options, value));
+            return !v;
+          });
+        }}
+        onKeyDown={onTriggerKeyDown}
       >
         <span>{current}</span>
         <span className="select-caret" aria-hidden>
@@ -121,17 +179,17 @@ export function Select<T extends string>({
                 maxHeight: box.maxHeight,
               }}
             >
-              {options.map((option) => (
+              {options.map((option, index) => (
                 <li key={option.value} role="none">
                   <button
+                    id={`${selectId}-opt-${option.value}`}
                     type="button"
                     role="option"
+                    tabIndex={-1}
                     aria-selected={option.value === value}
-                    className={`select-option ${option.value === value ? 'selected' : ''}`}
-                    onClick={() => {
-                      onChange(option.value);
-                      setOpen(false);
-                    }}
+                    className={`select-option ${option.value === value ? 'selected' : ''} ${index === active ? 'highlighted' : ''}`}
+                    onMouseEnter={() => setActive(index)}
+                    onClick={() => commit(option.value)}
                   >
                     {option.label}
                   </button>

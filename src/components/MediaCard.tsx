@@ -1,18 +1,13 @@
 import type { LibraryItem } from '../domain/types';
-import { TRACKING_LABELS } from '../domain/media';
-import {
-  GAME_PLAY_LABELS,
-  OWNERSHIP_LABELS,
-  deriveGamePlayState,
-  deriveOwnership,
-  gamePlayStateTone,
-} from '../domain/game';
+import { deriveGamePlayState, deriveOwnership, gamePlayStateTone } from '../domain/game';
 import { estimatedHours } from '../domain/picker';
 import { cardProgressPercent } from '../domain/progress';
 import { deriveTvStatus } from '../domain/tvStatus';
 import { displayProgressCode } from '../domain/animeSeasons';
 import { formatHours, formatReleaseLabel } from '../utils/time';
 import { formatRelative } from '../utils/relativeTime';
+import { GAME_PLAY_MESSAGE, OWNERSHIP_MESSAGE, TRACKING_MESSAGE } from '../i18n/messages';
+import { useI18n } from '../i18n/useI18n';
 import { CoverArt } from './CoverArt';
 import { FilmIcon, GameIcon, TvIcon } from './icons';
 
@@ -57,6 +52,7 @@ function facts(item: LibraryItem): string[] {
 }
 
 export function MediaCard({ item, onOpen, layout = 'grid' }: Props) {
+  const { t } = useI18n();
   const { metadata } = item;
   const tvStatus = deriveTvStatus(item);
   const gameState = item.mediaType === 'game' ? deriveGamePlayState(item) : undefined;
@@ -68,13 +64,13 @@ export function MediaCard({ item, onOpen, layout = 'grid' }: Props) {
     <span className="status-pill paused">{tvStatus.shortLabel}</span>
   ) : gameState && ownership === 'owned' ? (
     <span className={`status-pill ${gamePlayStateTone(gameState)}`}>
-      {GAME_PLAY_LABELS[gameState]}
+      {t(GAME_PLAY_MESSAGE[gameState])}
     </span>
   ) : ownership === 'not-owned' ? (
-    <span className="status-pill paused">{OWNERSHIP_LABELS['not-owned']}</span>
+    <span className="status-pill paused">{t(OWNERSHIP_MESSAGE['not-owned'])}</span>
   ) : (
     <span className={`status-pill ${item.trackingState}`}>
-      {TRACKING_LABELS[item.trackingState]}
+      {t(TRACKING_MESSAGE[item.trackingState])}
     </span>
   );
 
@@ -83,7 +79,7 @@ export function MediaCard({ item, onOpen, layout = 'grid' }: Props) {
       className={`card ${layout === 'list' ? 'list' : ''} card-${item.mediaType}`}
       role="button"
       tabIndex={0}
-      aria-label={`Open ${metadata.title}`}
+      aria-label={t('openTitle', { title: metadata.title })}
       onClick={() => onOpen(item)}
       onKeyDown={(e) => {
         if (e.key === 'Enter' || e.key === ' ') {
@@ -99,8 +95,10 @@ export function MediaCard({ item, onOpen, layout = 'grid' }: Props) {
             <TypeMark type={item.mediaType} />
           </span>
         )}
-        {metadata.releaseState === 'upcoming' && <span className="badge upcoming">Upcoming</span>}
-        {ownership === 'not-owned' && <span className="badge want">Want to buy</span>}
+        {metadata.releaseState === 'upcoming' && (
+          <span className="badge upcoming">{t('upcomingBadge')}</span>
+        )}
+        {ownership === 'not-owned' && <span className="badge want">{t('wantToBuy')}</span>}
         {progress !== undefined && (
           <div
             className="card-progress"
@@ -108,7 +106,7 @@ export function MediaCard({ item, onOpen, layout = 'grid' }: Props) {
             aria-valuenow={progress}
             aria-valuemin={0}
             aria-valuemax={100}
-            aria-label={`${progress}% complete`}
+            aria-label={t('percentComplete', { n: progress })}
           >
             <span style={{ width: `${progress}%` }} />
           </div>

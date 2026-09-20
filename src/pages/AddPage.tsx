@@ -3,8 +3,8 @@ import { useSearchParams } from 'react-router-dom';
 import { useSettings } from '../context/SettingsContext';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { libraryRepository } from '../db/repository';
-import { buildLibraryItem, TRACKING_LABELS, TRACKING_STATES } from '../domain/media';
-import { GAME_ADD_LABELS, GAME_ADD_STATES } from '../domain/game';
+import { buildLibraryItem, TRACKING_STATES } from '../domain/media';
+import { GAME_ADD_STATES } from '../domain/game';
 import { findExistingDuplicate } from '../domain/duplicates';
 import { CoverArt } from '../components/CoverArt';
 import type { GamePlayState, MediaType, TrackingState } from '../domain/types';
@@ -14,6 +14,7 @@ import { Select } from '../components/Select';
 import { ExpandableText } from '../components/ExpandableText';
 import { FilmIcon, GameIcon, LayersIcon, SearchIcon, TvIcon } from '../components/icons';
 import { useI18n } from '../i18n/useI18n';
+import { GAME_ADD_MESSAGE, TRACKING_MESSAGE } from '../i18n/messages';
 
 const TYPES: MediaType[] = ['tv', 'movie', 'game'];
 type SearchScope = MediaType | 'all';
@@ -339,17 +340,18 @@ function SearchResultRow({
             ariaLabel={t('addAs')}
             value={playState}
             onChange={(value) => setPlayState(value as GamePlayState)}
-            options={GAME_ADD_STATES.map((s) => ({ value: s, label: GAME_ADD_LABELS[s] }))}
+            options={GAME_ADD_STATES.map((s) => ({ value: s, label: t(GAME_ADD_MESSAGE[s]) }))}
           />
         ) : (
           <Select
             ariaLabel={t('addAs')}
             value={status}
             onChange={(value) => setStatus(value as TrackingState)}
-            options={TRACKING_STATES.map((s) => ({ value: s, label: TRACKING_LABELS[s] }))}
+            options={TRACKING_STATES.map((s) => ({ value: s, label: t(TRACKING_MESSAGE[s]) }))}
           />
         )}
         <button
+          type="button"
           className="btn primary sm"
           onClick={() => onAdd(result, status, result.mediaType === 'game' ? playState : undefined)}
         >
@@ -499,14 +501,20 @@ function ManualAddForm({
                 id="m-status"
                 value={form.playState}
                 onChange={(value) => setForm({ ...form, playState: value as GamePlayState })}
-                options={GAME_ADD_STATES.map((s) => ({ value: s, label: GAME_ADD_LABELS[s] }))}
+                options={GAME_ADD_STATES.map((s) => ({
+                  value: s,
+                  label: t(GAME_ADD_MESSAGE[s]),
+                }))}
               />
             ) : (
               <Select
                 id="m-status"
                 value={form.trackingState}
                 onChange={(value) => setForm({ ...form, trackingState: value as TrackingState })}
-                options={TRACKING_STATES.map((s) => ({ value: s, label: TRACKING_LABELS[s] }))}
+                options={TRACKING_STATES.map((s) => ({
+                  value: s,
+                  label: t(TRACKING_MESSAGE[s]),
+                }))}
               />
             )}
           </div>

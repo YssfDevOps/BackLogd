@@ -64,4 +64,17 @@ describe('commandsForLibraryItems', () => {
     expect(cmd.to).toBe(`/tv?open=${item.localId}`);
     expect(filterCommands([cmd], '呪術').map((c) => c.id)).toEqual([cmd.id]);
   });
+
+  it('accepts localized type labels', () => {
+    const item = buildLibraryItem({
+      mediaType: 'movie',
+      metadata: { title: 'Dune', genres: [], releaseState: 'released' },
+    });
+    const [cmd] = commandsForLibraryItems([item], {
+      tv: 'Series',
+      movie: 'Películas',
+      game: 'Juegos',
+    });
+    expect(cmd.hint).toBe('Películas');
+  });
 });

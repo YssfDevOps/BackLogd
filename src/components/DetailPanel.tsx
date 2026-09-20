@@ -15,12 +15,9 @@ import { ExpandableText } from './ExpandableText';
 import { Metric } from './Metric';
 import { Select } from './Select';
 import type { EpisodeInfo } from '../providers/types';
-import { buildLibraryItem, TRACKING_LABELS, TRACKING_STATES } from '../domain/media';
+import { buildLibraryItem, TRACKING_STATES } from '../domain/media';
 import {
-  GAME_PLAY_LABELS,
   OWNED_PLAY_STATES,
-  OWNERSHIP_LABELS,
-  PLAY_MODE_LABELS,
   applyGamePlayState,
   applyOwnership,
   communityBeatenPercent,
@@ -57,6 +54,12 @@ import {
 } from '../domain/animeSeasons';
 import { downloadShareCard } from '../utils/shareCard';
 import { useI18n } from '../i18n/useI18n';
+import {
+  GAME_PLAY_MESSAGE,
+  OWNERSHIP_MESSAGE,
+  PLAY_MODE_MESSAGE,
+  TRACKING_MESSAGE,
+} from '../i18n/messages';
 import { EpisodePeek } from './EpisodePeek';
 import { CoverArt } from './CoverArt';
 import {
@@ -571,7 +574,7 @@ export function DetailPanel({
       : [];
 
   const positionField = (
-    <Metric label="Position">
+    <Metric label={t('positionLabel')}>
       <input
         id="position"
         placeholder="MM:SS"
@@ -600,10 +603,10 @@ export function DetailPanel({
   const ratingTags = (
     <>
       <div className="metric-grid">
-        <Metric label="Rating">
+        <Metric label={t('ratingLabel')}>
           <input
             id="rating"
-            aria-label="Rating"
+            aria-label={t('ratingLabel')}
             type="number"
             min={0}
             max={10}
@@ -616,7 +619,7 @@ export function DetailPanel({
             }
           />
         </Metric>
-        <Metric label="Tags">
+        <Metric label={t('tagsLabel')}>
           <input
             id="tags"
             value={item.tags.join(', ')}
@@ -628,7 +631,7 @@ export function DetailPanel({
                   .filter(Boolean),
               })
             }
-            placeholder="comfort, friends"
+            placeholder={t('tagsPlaceholder')}
           />
         </Metric>
       </div>
@@ -654,6 +657,7 @@ export function DetailPanel({
       {shareError ? <div className="notice error">{shareError}</div> : null}
       <div className="now-actions">
         <button
+          type="button"
           className="btn sm"
           disabled={sharing}
           onClick={() => {
@@ -667,20 +671,20 @@ export function DetailPanel({
           {sharing ? t('sharing') : t('shareCard')}
         </button>
         {onRefresh && item.provider !== 'manual' ? (
-          <button className="btn sm" onClick={onRefresh} disabled={refreshing}>
+          <button type="button" className="btn sm" onClick={onRefresh} disabled={refreshing}>
             {refreshing ? t('refreshing') : t('refresh')}
           </button>
         ) : null}
         {!confirmRemove ? (
-          <button className="btn sm danger" onClick={() => setConfirmRemove(true)}>
+          <button type="button" className="btn sm danger" onClick={() => setConfirmRemove(true)}>
             {t('remove')}
           </button>
         ) : (
           <>
-            <button className="btn sm danger" onClick={onRemove}>
+            <button type="button" className="btn sm danger" onClick={onRemove}>
               {t('confirm')}
             </button>
-            <button className="btn sm ghost" onClick={() => setConfirmRemove(false)}>
+            <button type="button" className="btn sm ghost" onClick={() => setConfirmRemove(false)}>
               {t('cancel')}
             </button>
           </>
@@ -720,18 +724,18 @@ export function DetailPanel({
           <div className="metric-grid">
             <Select
               id="playmode"
-              label="Play mode"
+              label={t('playModeLabel')}
               value={item.game.playMode}
               onChange={(value) => setGame({ playMode: value as PlayMode })}
-              options={(Object.keys(PLAY_MODE_LABELS) as PlayMode[]).map((mode) => ({
+              options={(Object.keys(PLAY_MODE_MESSAGE) as PlayMode[]).map((mode) => ({
                 value: mode,
-                label: PLAY_MODE_LABELS[mode],
+                label: t(PLAY_MODE_MESSAGE[mode]),
               }))}
             />
             {platformChoices.length > 0 ? (
               <Select
                 id="platform"
-                label="Platform"
+                label={t('platformLabel')}
                 value={item.game.platform ?? preferredPlatform(item.metadata.platforms)}
                 onChange={(value) => setGame({ platform: value || undefined })}
                 options={platformChoices.map((p) => ({ value: p, label: p }))}
@@ -739,7 +743,7 @@ export function DetailPanel({
             ) : null}
           </div>
           {lengthLine ? <p className="hint">{lengthLine}</p> : null}
-          <button className="btn sm" onClick={fetchLength} disabled={fetchingLength}>
+          <button type="button" className="btn sm" onClick={fetchLength} disabled={fetchingLength}>
             {fetchingLength ? t('fetchingLength') : t('fetchLength')}
           </button>
           {lengthError ? <div className="notice">{lengthError}</div> : null}
@@ -835,11 +839,11 @@ export function DetailPanel({
                   {dateLabel && metadata.genres[0] ? <span aria-hidden>·</span> : null}
                   {metadata.genres[0] ? <span>{metadata.genres[0]}</span> : null}
                   {metadata.releaseState === 'upcoming' ? (
-                    <span className="badge upcoming">Upcoming</span>
+                    <span className="badge upcoming">{t('upcomingBadge')}</span>
                   ) : null}
                 </div>
                 {providers.length > 0 ? (
-                  <div className="watch-providers" aria-label="Where to watch">
+                  <div className="watch-providers" aria-label={t('whereToWatch')}>
                     {providers.map((name) => (
                       <Link
                         className="chip clickable"
@@ -866,7 +870,7 @@ export function DetailPanel({
 
         <div className="panel-track">
           <div className="panel-track-head">
-            <div className="panel-tabs" role="tablist" aria-label="Title details">
+            <div className="panel-tabs" role="tablist" aria-label={t('titleDetails')}>
               <button
                 type="button"
                 role="tab"
@@ -874,7 +878,7 @@ export function DetailPanel({
                 className={trackTab === 'progress' ? 'active' : ''}
                 onClick={() => setTrackTab('progress')}
               >
-                Progress
+                {t('progress')}
               </button>
               <button
                 type="button"
@@ -883,10 +887,15 @@ export function DetailPanel({
                 className={trackTab === 'details' ? 'active' : ''}
                 onClick={() => setTrackTab('details')}
               >
-                Details
+                {t('detailsTab')}
               </button>
             </div>
-            <button className="panel-close" onClick={onClose} aria-label="Close details">
+            <button
+              type="button"
+              className="panel-close"
+              onClick={onClose}
+              aria-label={t('closeDetails')}
+            >
               <CloseIcon />
             </button>
           </div>
@@ -900,10 +909,13 @@ export function DetailPanel({
               {item.mediaType !== 'game' ? (
                 <Select
                   id="tracking"
-                  label="Status"
+                  label={t('statusLabel')}
                   value={item.trackingState}
                   onChange={(value) => onChange(setTrackingState(item, value as TrackingState))}
-                  options={TRACKING_STATES.map((s) => ({ value: s, label: TRACKING_LABELS[s] }))}
+                  options={TRACKING_STATES.map((s) => ({
+                    value: s,
+                    label: t(TRACKING_MESSAGE[s]),
+                  }))}
                 />
               ) : null}
 
@@ -914,7 +926,7 @@ export function DetailPanel({
                       <div className="metric-label">{t('now')}</div>
                       <div className="metric-value">
                         {formatNowEpisodeLine(
-                          progressDisplay?.label ?? `Season ${currentSeason}`,
+                          progressDisplay?.label ?? t('seasonN', { n: currentSeason }),
                           displayEpisodeNumber(item.progress?.episodeNumber ?? 1, progressDisplay),
                           currentEpisodeTitle,
                         )}
@@ -928,6 +940,7 @@ export function DetailPanel({
                     </div>
                     <div className="now-actions">
                       <button
+                        type="button"
                         className="btn sm"
                         onClick={handleNextEpisode}
                         disabled={atLastKnownEpisode}
@@ -935,7 +948,11 @@ export function DetailPanel({
                         {t('nextEpisodeBtn')}
                       </button>
                       {item.metadata.lastAiredSeason !== undefined ? (
-                        <button className="btn sm" onClick={() => onChange(catchUpToLatest(item))}>
+                        <button
+                          type="button"
+                          className="btn sm"
+                          onClick={() => onChange(catchUpToLatest(item))}
+                        >
                           {t('catchUp')}
                         </button>
                       ) : null}
@@ -943,7 +960,7 @@ export function DetailPanel({
                   </div>
 
                   {displays.length <= 12 ? (
-                    <div className="season-pills" role="listbox" aria-label="Season">
+                    <div className="season-pills" role="listbox" aria-label={t('seasonLabel')}>
                       {displays.map((display) => (
                         <button
                           key={display.id}
@@ -1015,7 +1032,7 @@ export function DetailPanel({
                           <div
                             className="episode-pages"
                             role="navigation"
-                            aria-label="Episode pages"
+                            aria-label={t('episodePages')}
                           >
                             {Array.from({ length: pageCount }, (_, i) => {
                               const range = episodePageRange(i, visibleEpisodes.length);
@@ -1025,7 +1042,10 @@ export function DetailPanel({
                                   type="button"
                                   className={`episode-page ${i === safePage ? 'active' : ''}`}
                                   aria-current={i === safePage ? 'page' : undefined}
-                                  aria-label={`Episodes ${range.start} to ${range.end}`}
+                                  aria-label={t('episodesRange', {
+                                    start: range.start,
+                                    end: range.end,
+                                  })}
                                   onClick={() => setEpisodePage(i)}
                                 >
                                   {range.start}–{range.end}
@@ -1038,7 +1058,11 @@ export function DetailPanel({
                       {episodesLoading ? (
                         <div className="skeleton" style={{ height: 72 }} />
                       ) : visibleEpisodes.length > 0 ? (
-                        <div className="episode-grid" role="listbox" aria-label="Episodes">
+                        <div
+                          className="episode-grid"
+                          role="listbox"
+                          aria-label={t('episodesLabel')}
+                        >
                           {pagedEpisodes.map((ep) => {
                             const current =
                               item.progress?.seasonNumber === ep.seasonNumber &&
@@ -1088,7 +1112,7 @@ export function DetailPanel({
                   ) : (
                     <div className="metric-grid">
                       <Metric
-                        label="Episode"
+                        label={t('episodeLabel')}
                         hint={
                           maxEpisodeThisSeason
                             ? `Season ${currentSeason} has ${maxEpisodeThisSeason}`
@@ -1116,12 +1140,17 @@ export function DetailPanel({
                   {item.trackingState === 'completed' ? (
                     <div className="now-actions">
                       <button
+                        type="button"
                         className="btn sm primary"
                         onClick={() => onChange(logWatchToday(item))}
                       >
                         {t('logRewatch')}
                       </button>
-                      <button className="btn sm ghost" onClick={() => onChange(startRewatch(item))}>
+                      <button
+                        type="button"
+                        className="btn sm ghost"
+                        onClick={() => onChange(startRewatch(item))}
+                      >
                         {t('startOver')}
                       </button>
                     </div>
@@ -1134,10 +1163,10 @@ export function DetailPanel({
                   <div className="metric-grid">
                     {positionField}
                     <Metric
-                      label="Runtime"
+                      label={t('runtimeLabel')}
                       hint={
                         moviePercent(item) !== undefined
-                          ? `${moviePercent(item)}% watched`
+                          ? t('percentWatched', { n: moviePercent(item) ?? 0 })
                           : undefined
                       }
                     >
@@ -1147,12 +1176,17 @@ export function DetailPanel({
                   {item.trackingState === 'completed' ? (
                     <div className="now-actions">
                       <button
+                        type="button"
                         className="btn sm primary"
                         onClick={() => onChange(logWatchToday(item))}
                       >
                         {t('logRewatch')}
                       </button>
-                      <button className="btn sm ghost" onClick={() => onChange(startRewatch(item))}>
+                      <button
+                        type="button"
+                        className="btn sm ghost"
+                        onClick={() => onChange(startRewatch(item))}
+                      >
                         {t('startOver')}
                       </button>
                     </div>
@@ -1165,40 +1199,43 @@ export function DetailPanel({
                   <div className="metric-grid">
                     <Select
                       id="ownership"
-                      label="Ownership"
+                      label={t('ownershipLabel')}
                       value={ownership === 'not-owned' ? 'not-owned' : 'owned'}
                       onChange={(value) =>
                         onChange(applyOwnership(item, value as 'owned' | 'not-owned'))
                       }
                       options={[
-                        { value: 'owned', label: OWNERSHIP_LABELS.owned },
-                        { value: 'not-owned', label: OWNERSHIP_LABELS['not-owned'] },
+                        { value: 'owned', label: t(OWNERSHIP_MESSAGE.owned) },
+                        { value: 'not-owned', label: t(OWNERSHIP_MESSAGE['not-owned']) },
                       ]}
                     />
                     {ownership === 'owned' ? (
                       <Select
                         id="playstate"
-                        label="Play state"
+                        label={t('playStateLabel')}
                         value={(playState === 'wishlist' ? 'backlog' : playState) ?? 'backlog'}
                         onChange={(value) =>
                           onChange(applyGamePlayState(item, value as GamePlayState))
                         }
                         options={OWNED_PLAY_STATES.map((state) => ({
                           value: state,
-                          label: GAME_PLAY_LABELS[state],
+                          label: t(GAME_PLAY_MESSAGE[state]),
                         }))}
                       />
                     ) : (
-                      <Metric label="List">Want to buy</Metric>
+                      <Metric label={t('listLabel')}>{t('wantToBuy')}</Metric>
                     )}
                   </div>
                   {ownership === 'owned' ? (
                     <div className="metric-grid">
                       <Metric
-                        label="Hours"
+                        label={t('hoursLabel')}
                         hint={
                           hourTarget
-                            ? `${item.game.hoursPlayed ?? 0}h of ~${Math.round(hourTarget * 10) / 10}h`
+                            ? t('hoursOf', {
+                                played: item.game.hoursPlayed ?? 0,
+                                target: Math.round(hourTarget * 10) / 10,
+                              })
                             : undefined
                         }
                       >
@@ -1220,7 +1257,7 @@ export function DetailPanel({
                           </div>
                         ) : null}
                       </Metric>
-                      <Metric label="My expected hours">
+                      <Metric label={t('expectedHours')}>
                         <input
                           id="manualHours"
                           type="number"
@@ -1239,15 +1276,20 @@ export function DetailPanel({
                     </div>
                   ) : (
                     <button
+                      type="button"
                       className="btn primary sm"
                       onClick={() => onChange(applyOwnership(item, 'owned'))}
                     >
-                      I own this now
+                      {t('iOwnThisNow')}
                     </button>
                   )}
                   {playState === 'beaten' || playState === 'completionist' ? (
-                    <button className="btn sm ghost" onClick={() => onChange(startRewatch(item))}>
-                      New playthrough
+                    <button
+                      type="button"
+                      className="btn sm ghost"
+                      onClick={() => onChange(startRewatch(item))}
+                    >
+                      {t('newPlaythrough')}
                     </button>
                   ) : null}
                   {notesField}
