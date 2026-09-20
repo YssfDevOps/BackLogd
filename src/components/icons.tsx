@@ -161,3 +161,42 @@ export function TagIcon() {
     </Icon>
   );
 }
+
+export function ChevronLeftIcon() {
+  return (
+    <Icon>
+      <path {...stroke} d="M14.5 6.5 9 12l5.5 5.5" />
+    </Icon>
+  );
+}
+
+export function ChevronRightIcon() {
+  return (
+    <Icon>
+      <path {...stroke} d="M9.5 6.5 15 12l-5.5 5.5" />
+    </Icon>
+  );
+}
+
+export function MoonIcon() {
+  return (
+    <Icon>
+      <path
+        {...stroke}
+        d="M16.4 13.8A6.3 6.3 0 0 1 10.2 7.2 6.5 6.5 0 1 0 17.2 16a6.2 6.2 0 0 1-.8-2.2Z"
+      />
+    </Icon>
+  );
+}
+
+export function SunIcon() {
+  return (
+    <Icon>
+      <circle {...stroke} cx="12" cy="12" r="3.5" />
+      <path
+        {...stroke}
+        d="M12 5V3.4M12 20.6V19M5 12H3.4M20.6 12H19M7.1 7.1 5.9 5.9M18.1 18.1l-1.2-1.2M7.1 16.9 5.9 18.1M18.1 5.9l-1.2 1.2"
+      />
+    </Icon>
+  );
+}
