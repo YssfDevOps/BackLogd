@@ -5,19 +5,24 @@ import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { useSettings } from '../context/SettingsContext';
 import { useI18n } from '../i18n/useI18n';
 import type { MessageKey, MessageVars } from '../i18n/messages';
+import { loadSidebarCollapsed, saveSidebarCollapsed } from '../domain/sidebarPrefs';
 import { InstallBanner } from './InstallBanner';
 import { CommandPalette } from './CommandPalette';
 import { LogoMark } from './LogoMark';
 import {
   CalendarIcon,
   ChartIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
   CloseIcon,
   FilmIcon,
   GameIcon,
   GearIcon,
   HomeIcon,
   MenuIcon,
+  MoonIcon,
   PlusIcon,
+  SunIcon,
   TagIcon,
   TvIcon,
 } from './icons';
@@ -46,7 +51,11 @@ const SECONDARY: NavItem[] = [
 ];
 
 function useNarrowNav() {
-  const [narrow, setNarrow] = useState(false);
+  const [narrow, setNarrow] = useState(() =>
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia('(max-width: 860px)').matches
+      : false,
+  );
   useEffect(() => {
     if (typeof window.matchMedia !== 'function') return undefined;
     const mq = window.matchMedia('(max-width: 860px)');
@@ -69,25 +78,28 @@ function Links({
 }) {
   return (
     <>
-      {items.map((item) => (
-        <NavLink
-          key={item.to}
-          to={item.to}
-          end={item.end}
-          className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
-          onClick={onNavigate}
-        >
-          <span className="icon" aria-hidden>
-            <item.Icon />
-          </span>
-          {t(item.labelKey)}
-          {item.badge ? (
-            <span className="nav-badge" aria-label={t('updatesCount', { n: item.badge })}>
-              {item.badge}
+      {items.map((item) => {
+        const label = t(item.labelKey);
+        return (
+          <NavLink
+            key={item.to}
+            to={item.to}
+            end={item.end}
+            className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
+            onClick={onNavigate}
+          >
+            <span className="icon" aria-hidden>
+              <item.Icon />
             </span>
-          ) : null}
-        </NavLink>
-      ))}
+            <span className="nav-label">{label}</span>
+            {item.badge ? (
+              <span className="nav-badge" aria-label={t('updatesCount', { n: item.badge })}>
+                {item.badge}
+              </span>
+            ) : null}
+          </NavLink>
+        );
+      })}
     </>
   );
 }
@@ -100,10 +112,21 @@ export function Layout() {
   const { settings, updateSettings } = useSettings();
   const { t } = useI18n();
   const [navOpen, setNavOpen] = useState(false);
+  const [desktopCollapsed, setDesktopCollapsed] = useState(loadSidebarCollapsed);
   const narrowNav = useNarrowNav();
   const primary = PRIMARY.map((item) => (item.to === '/' ? { ...item, badge: unseen } : item));
   const theme = settings.theme === 'light' ? 'light' : 'dark';
+  const collapsed = desktopCollapsed && !narrowNav;
   const navInert = narrowNav && !navOpen;
+  const collapseLabel = collapsed ? t('expandSidebar') : t('collapseSidebar');
+
+  const toggleCollapsed = () => {
+    setDesktopCollapsed((current) => {
+      const next = !current;
+      saveSidebarCollapsed(next);
+      return next;
+    });
+  };
 
   useEffect(() => {
     setNavOpen(false);
@@ -125,7 +148,7 @@ export function Layout() {
   }, [navOpen, narrowNav]);
 
   return (
-    <div className="app-shell">
+    <div className={`app-shell ${collapsed ? 'sidebar-collapsed' : ''}`}>
       <a
         className="skip-link"
         href="#main-content"
@@ -162,40 +185,61 @@ export function Layout() {
       ) : null}
       <nav
         id="primary-nav"
-        className={`sidebar ${navOpen ? 'open' : ''}`}
+        className={`sidebar ${navOpen ? 'open' : ''} ${collapsed ? 'collapsed' : ''}`}
         aria-label={t('navPrimary')}
         inert={navInert ? true : undefined}
       >
-        <div className="brand">
-          <LogoMark size={36} />
-          <div>
-            <div className="name">BackLogd</div>
-            <div className="tag">Watch · Play · Track</div>
+        <div className="brand-head">
+          <div className="brand">
+            <LogoMark size={collapsed ? 32 : 36} />
+            <div className="brand-copy">
+              <div className="name">BackLogd</div>
+              <div className="tag">Watch · Play · Track</div>
+            </div>
           </div>
+          {narrowNav ? null : (
+            <button
+              type="button"
+              className="sidebar-toggle icon-tip"
+              aria-label={collapseLabel}
+              aria-expanded={!collapsed}
+              aria-controls="primary-nav"
+              data-tip={collapseLabel}
+              onClick={toggleCollapsed}
+            >
+              {collapsed ? <ChevronRightIcon /> : <ChevronLeftIcon />}
+            </button>
+          )}
         </div>
         <Links items={primary} t={t} onNavigate={() => setNavOpen(false)} />
-        <div className="nav-section">{t('navMore')}</div>
+        <div className="nav-section" aria-hidden={collapsed || undefined}>
+          {t('navMore')}
+        </div>
         <Links items={SECONDARY} t={t} onNavigate={() => setNavOpen(false)} />
         <div className="sidebar-footer">
           <div className="theme-toggle" role="group" aria-label={t('themeGroup')}>
             <button
               type="button"
-              className={theme === 'dark' ? 'active' : ''}
+              className={`${theme === 'dark' ? 'active' : ''} ${collapsed ? 'icon-tip' : ''}`}
+              aria-label={collapsed ? t('themeDark') : undefined}
               aria-pressed={theme === 'dark'}
+              data-tip={collapsed ? t('themeDark') : undefined}
               onClick={() => void updateSettings({ theme: 'dark' })}
             >
-              {t('themeDark')}
+              {collapsed ? <MoonIcon /> : t('themeDark')}
             </button>
             <button
               type="button"
-              className={theme === 'light' ? 'active' : ''}
+              className={`${theme === 'light' ? 'active' : ''} ${collapsed ? 'icon-tip' : ''}`}
+              aria-label={collapsed ? t('themeLight') : undefined}
               aria-pressed={theme === 'light'}
+              data-tip={collapsed ? t('themeLight') : undefined}
               onClick={() => void updateSettings({ theme: 'light' })}
             >
-              {t('themeLight')}
+              {collapsed ? <SunIcon /> : t('themeLight')}
             </button>
           </div>
-          <p>{t('jumpHint')}</p>
+          <p className="jump-hint">{t('jumpHint')}</p>
         </div>
       </nav>
       <CommandPalette />
