@@ -223,13 +223,13 @@ html {
 /* ---------- Layout ---------- */
 .app-shell {
   display: grid;
-  grid-template-columns: var(--sidebar-w) 1fr;
+  grid-template-columns: var(--sidebar-w) minmax(0, 1fr);
   min-height: 100vh;
   min-height: 100dvh;
   transition: grid-template-columns 0.22s ease;
 }
 .app-shell.sidebar-collapsed {
-  grid-template-columns: var(--sidebar-collapsed-w) 1fr;
+  grid-template-columns: var(--sidebar-collapsed-w) minmax(0, 1fr);
 }
 
 .sidebar {
@@ -249,12 +249,14 @@ html {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  overflow: visible;
+  overflow-x: hidden;
+  overflow-y: auto;
   transition: padding 0.22s ease;
 }
 .app-shell.sidebar-collapsed .sidebar {
   padding: 16px 8px;
   padding-bottom: max(16px, env(safe-area-inset-bottom));
+  overflow: visible;
 }
 
 .brand-head {
@@ -273,6 +275,13 @@ html {
 }
 .brand-copy {
   min-width: 0;
+  overflow: hidden;
+}
+.brand .name,
+.brand .tag {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .brand img {
   width: 36px;
@@ -444,13 +453,15 @@ html {
   margin: 8px 0 4px;
 }
 .app-shell.sidebar-collapsed .nav-link {
+  width: 44px;
+  margin-inline: auto;
   justify-content: center;
-  padding: 11px 8px;
+  padding: 11px 0;
   gap: 0;
 }
 .app-shell.sidebar-collapsed .nav-label {
   position: absolute;
-  left: calc(100% + 8px);
+  left: calc(100% + 10px);
   top: 50%;
   transform: translateY(-50%);
   z-index: 8;
@@ -467,11 +478,12 @@ html {
   white-space: nowrap;
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.12s ease;
+  transition: none;
 }
 .app-shell.sidebar-collapsed .nav-link:hover .nav-label,
 .app-shell.sidebar-collapsed .nav-link:focus-visible .nav-label {
   opacity: 1;
+  transition: opacity 0.12s ease;
 }
 .app-shell.sidebar-collapsed .nav-badge {
   position: absolute;
@@ -498,13 +510,17 @@ html {
 }
 .app-shell.sidebar-collapsed .theme-toggle {
   flex-direction: column;
-  width: 100%;
+  width: auto;
+  margin-inline: auto;
   padding: 4px;
   gap: 4px;
+  border-radius: 14px;
 }
 .app-shell.sidebar-collapsed .theme-toggle button {
-  width: 100%;
-  padding: 8px 0;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border-radius: 10px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -531,11 +547,12 @@ html {
   white-space: nowrap;
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.12s ease;
+  transition: none;
 }
 .icon-tip:hover::after,
 .icon-tip:focus-visible::after {
   opacity: 1;
+  transition: opacity 0.12s ease;
 }
 
 .logo-mark {
@@ -2820,6 +2837,8 @@ kbd {
     display: block;
   }
   .app-shell.sidebar-collapsed .nav-link {
+    width: auto;
+    margin-inline: 0;
     justify-content: flex-start;
     padding: 11px 14px;
     gap: 12px;
