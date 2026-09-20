@@ -108,6 +108,25 @@ describe('anime mega-season splits', () => {
     expect(displays[0]).toMatchObject({ startEpisode: 1, endEpisode: 51, tmdbSeason: 1 });
     expect(displays[3]).toMatchObject({ tmdbSeason: 2 });
   });
+
+  it('chunks a 132-episode dump from the season count even without live episodes', () => {
+    const displays = displaySeasonsFor({
+      seasons: [
+        { season: 1, episodes: 132, name: 'Season 1' },
+        { season: 2, episodes: 38, name: 'Season 2' },
+      ],
+      anime: false,
+      showSpecials: false,
+      fallbackSeasonCount: 2,
+    });
+    expect(displays.map((d) => d.label)).toEqual(['Season 1', 'Season 2', 'Season 3', 'Season 4']);
+    expect(displays.map((d) => [d.startEpisode, d.endEpisode, d.tmdbSeason])).toEqual([
+      [1, 51, 1],
+      [52, 102, 1],
+      [103, 132, 1],
+      [undefined, undefined, 2],
+    ]);
+  });
 });
 
 const jjkSlices = [
