@@ -65,7 +65,7 @@ export function MediaCard({ item, onOpen, layout = 'grid' }: Props) {
   const line = facts(item);
 
   const status = tvStatus.waiting ? (
-    <span className="status-pill paused">{tvStatus.label}</span>
+    <span className="status-pill paused">{tvStatus.shortLabel}</span>
   ) : gameState && ownership === 'owned' ? (
     <span className={`status-pill ${gamePlayStateTone(gameState)}`}>
       {GAME_PLAY_LABELS[gameState]}
@@ -120,8 +120,8 @@ export function MediaCard({ item, onOpen, layout = 'grid' }: Props) {
           {line.map((bit) => (
             <span key={bit}>{bit}</span>
           ))}
-          {status}
         </div>
+        {status}
         {layout === 'list' && (
           <div className="card-activity">{formatRelative(item.lastActivityAt)}</div>
         )}

@@ -632,13 +632,18 @@ input[type='date'] {
 }
 .card-meta {
   margin-top: 5px;
-  min-height: 36px;
+  min-height: 18px;
   font-size: 12px;
   color: var(--text-2);
   display: flex;
   gap: 6px;
   align-items: center;
   flex-wrap: wrap;
+}
+.card-body > .status-pill {
+  display: inline-flex;
+  margin-top: 6px;
+  max-width: 100%;
 }
 
 .status-pill {
@@ -1120,9 +1125,29 @@ button.type-tile {
 .episode-tools {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 6px 8px;
   margin-bottom: 6px;
+}
+.episode-tools .metric-label {
+  margin-right: auto;
+}
+.episode-page {
+  min-width: 44px;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-2);
+  font-weight: 700;
+  font-size: 11px;
+  flex: 0 0 auto;
+}
+.episode-page.active {
+  background: var(--accent-grad);
+  color: var(--ink);
+  border-color: transparent;
 }
 .panel-track .select,
 .metric-grid .select {
@@ -1286,6 +1311,12 @@ button.type-tile {
   box-shadow: var(--shadow-sm);
   max-height: 240px;
   overflow: auto;
+}
+.select-menu-fixed {
+  position: fixed;
+  z-index: 80;
+  right: auto;
+  top: auto;
 }
 .select-option {
   width: 100%;
@@ -2124,6 +2155,21 @@ html[data-theme='light'] .overlay {
   align-content: flex-start;
   padding: 2px;
 }
+.episode-grid.roomy {
+  gap: 10px;
+}
+.episode-grid.roomy .episode-cell {
+  width: 62px;
+  min-height: 56px;
+  flex: 0 0 62px;
+  padding: 8px 4px 9px;
+}
+.episode-grid.roomy .episode-num {
+  font-size: 15px;
+}
+.episode-grid.roomy .episode-date {
+  font-size: 10px;
+}
 .episode-grid.dense {
   gap: 5px;
 }
@@ -2163,7 +2209,6 @@ html[data-theme='light'] .overlay {
   justify-content: center;
   gap: 2px;
   transition:
-    transform 0.12s ease,
     border-color 0.15s ease,
     background 0.15s ease;
 }
@@ -2183,7 +2228,6 @@ html[data-theme='light'] .overlay {
 .episode-cell:hover {
   border-color: var(--border-strong);
   background: var(--surface-strong);
-  transform: translateY(-1px);
 }
 .episode-cell.current {
   background: var(--accent-grad);
@@ -2278,6 +2322,7 @@ html[data-theme='light'] .overlay {
   border-radius: var(--radius);
   background: var(--bg-2);
   align-items: stretch;
+  position: relative;
   transition:
     border-color 0.16s ease,
     transform 0.16s ease,
@@ -2287,6 +2332,11 @@ html[data-theme='light'] .overlay {
   border-color: var(--border-strong);
   transform: translateY(-1px);
   box-shadow: var(--shadow-sm);
+}
+.result:has(.select.open),
+.result:has(.select.open):hover {
+  transform: none;
+  z-index: 6;
 }
 .result .thumb {
   width: 76px;
@@ -2939,12 +2989,20 @@ kbd {
   box-shadow: var(--shadow);
   pointer-events: auto;
 }
+@keyframes peek-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
 .episode-pop-fixed {
   position: fixed;
   z-index: 80;
   display: block;
   transform: none;
-  animation: popin 0.16s ease;
+  animation: peek-fade 0.12s ease;
 }
 .episode-pop.compact {
   padding: 8px 10px;
@@ -2961,6 +3019,11 @@ kbd {
   border-radius: 10px;
   background: var(--bg-3) center / cover no-repeat;
   margin-bottom: 8px;
+  opacity: 0;
+  transition: opacity 0.16s ease;
+}
+.episode-still.ready {
+  opacity: 1;
 }
 .episode-pop-copy {
   display: flex;
