@@ -86,6 +86,7 @@ describe('Layout accessibility', () => {
     expect(expand).toHaveAttribute('aria-expanded', 'false');
     expect(document.querySelector('.app-shell')).toHaveClass('sidebar-collapsed');
     expect(screen.getByRole('link', { name: 'Home' })).toHaveClass('active');
+    expect(screen.getByRole('link', { name: 'Home' })).toHaveAttribute('aria-label', 'Home');
     expect(localStorage.getItem('backlogd-sidebar-collapsed')).toBe('1');
     expect(screen.getByRole('button', { name: 'Dark' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Light' })).toBeInTheDocument();

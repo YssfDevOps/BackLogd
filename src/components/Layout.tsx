@@ -71,10 +71,12 @@ function Links({
   items,
   onNavigate,
   t,
+  collapsed,
 }: {
   items: NavItem[];
   onNavigate?: () => void;
   t: (key: MessageKey, vars?: MessageVars) => string;
+  collapsed: boolean;
 }) {
   return (
     <>
@@ -86,12 +88,15 @@ function Links({
             to={item.to}
             end={item.end}
             className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
+            aria-label={collapsed ? label : undefined}
             onClick={onNavigate}
           >
             <span className="icon" aria-hidden>
               <item.Icon />
             </span>
-            <span className="nav-label">{label}</span>
+            <span className="nav-label" aria-hidden={collapsed || undefined}>
+              {label}
+            </span>
             {item.badge ? (
               <span className="nav-badge" aria-label={t('updatesCount', { n: item.badge })}>
                 {item.badge}
@@ -211,11 +216,11 @@ export function Layout() {
             </button>
           )}
         </div>
-        <Links items={primary} t={t} onNavigate={() => setNavOpen(false)} />
+        <Links items={primary} t={t} collapsed={collapsed} onNavigate={() => setNavOpen(false)} />
         <div className="nav-section" aria-hidden={collapsed || undefined}>
           {t('navMore')}
         </div>
-        <Links items={SECONDARY} t={t} onNavigate={() => setNavOpen(false)} />
+        <Links items={SECONDARY} t={t} collapsed={collapsed} onNavigate={() => setNavOpen(false)} />
         <div className="sidebar-footer">
           <div className="theme-toggle" role="group" aria-label={t('themeGroup')}>
             <button
