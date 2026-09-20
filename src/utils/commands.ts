@@ -29,18 +29,20 @@ export function libraryItemPath(item: Pick<LibraryItem, 'mediaType' | 'localId'>
 }
 
 /** Jump-to-title commands for items already in the local library. */
-export function commandsForLibraryItems(items: LibraryItem[]): PaletteCommand[] {
+export function commandsForLibraryItems(
+  items: LibraryItem[],
+  typeLabels: Record<MediaType, string> = MEDIA_LABELS,
+): PaletteCommand[] {
   return items.map((item) => {
     const original =
       item.metadata.originalTitle && item.metadata.originalTitle !== item.metadata.title
         ? item.metadata.originalTitle
         : undefined;
+    const typeLabel = typeLabels[item.mediaType] ?? MEDIA_LABELS[item.mediaType];
     return {
       id: `item-${item.localId}`,
       label: item.metadata.title,
-      hint: original
-        ? `${MEDIA_LABELS[item.mediaType]} · ${original}`
-        : MEDIA_LABELS[item.mediaType],
+      hint: original ? `${typeLabel} · ${original}` : typeLabel,
       to: libraryItemPath(item),
     };
   });

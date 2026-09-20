@@ -4,7 +4,7 @@ import { useAutoRefresh, useUnseenUpdateCount } from '../hooks/useRefresh';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { useSettings } from '../context/SettingsContext';
 import { useI18n } from '../i18n/useI18n';
-import type { MessageKey } from '../i18n/messages';
+import type { MessageKey, MessageVars } from '../i18n/messages';
 import { InstallBanner } from './InstallBanner';
 import { CommandPalette } from './CommandPalette';
 import { LogoMark } from './LogoMark';
@@ -45,6 +45,19 @@ const SECONDARY: NavItem[] = [
   { to: '/settings', labelKey: 'navSettings', Icon: GearIcon },
 ];
 
+function useNarrowNav() {
+  const [narrow, setNarrow] = useState(false);
+  useEffect(() => {
+    if (typeof window.matchMedia !== 'function') return undefined;
+    const mq = window.matchMedia('(max-width: 860px)');
+    const update = () => setNarrow(mq.matches);
+    update();
+    mq.addEventListener('change', update);
+    return () => mq.removeEventListener('change', update);
+  }, []);
+  return narrow;
+}
+
 function Links({
   items,
   onNavigate,
@@ -52,7 +65,7 @@ function Links({
 }: {
   items: NavItem[];
   onNavigate?: () => void;
-  t: (key: MessageKey) => string;
+  t: (key: MessageKey, vars?: MessageVars) => string;
 }) {
   return (
     <>
@@ -69,7 +82,7 @@ function Links({
           </span>
           {t(item.labelKey)}
           {item.badge ? (
-            <span className="nav-badge" aria-label={`${item.badge} new updates`}>
+            <span className="nav-badge" aria-label={t('updatesCount', { n: item.badge })}>
               {item.badge}
             </span>
           ) : null}
@@ -87,8 +100,10 @@ export function Layout() {
   const { settings, updateSettings } = useSettings();
   const { t } = useI18n();
   const [navOpen, setNavOpen] = useState(false);
+  const narrowNav = useNarrowNav();
   const primary = PRIMARY.map((item) => (item.to === '/' ? { ...item, badge: unseen } : item));
   const theme = settings.theme === 'light' ? 'light' : 'dark';
+  const navInert = narrowNav && !navOpen;
 
   useEffect(() => {
     setNavOpen(false);
@@ -103,8 +118,24 @@ export function Layout() {
     return () => window.removeEventListener('keydown', onKey);
   }, [navOpen]);
 
+  useEffect(() => {
+    if (!navOpen || !narrowNav) return undefined;
+    document.getElementById('primary-nav')?.querySelector<HTMLElement>('.nav-link')?.focus();
+    return undefined;
+  }, [navOpen, narrowNav]);
+
   return (
     <div className="app-shell">
+      <a
+        className="skip-link"
+        href="#main-content"
+        onClick={(e) => {
+          e.preventDefault();
+          document.getElementById('main-content')?.focus();
+        }}
+      >
+        {t('skipToContent')}
+      </a>
       <header className="mobile-topbar">
         <button
           type="button"
@@ -129,7 +160,12 @@ export function Layout() {
           onClick={() => setNavOpen(false)}
         />
       ) : null}
-      <nav id="primary-nav" className={`sidebar ${navOpen ? 'open' : ''}`} aria-label="Primary">
+      <nav
+        id="primary-nav"
+        className={`sidebar ${navOpen ? 'open' : ''}`}
+        aria-label={t('navPrimary')}
+        inert={navInert ? true : undefined}
+      >
         <div className="brand">
           <LogoMark size={36} />
           <div>
@@ -163,7 +199,7 @@ export function Layout() {
         </div>
       </nav>
       <CommandPalette />
-      <main className="content">
+      <main id="main-content" className="content" tabIndex={-1}>
         {!online && (
           <div className="offline-banner" role="status">
             {t('offline')}

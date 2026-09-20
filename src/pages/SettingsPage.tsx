@@ -292,7 +292,7 @@ export function SettingsPage() {
             onChange={(e) => setTtl(Number(e.target.value))}
           />
         </div>
-        <button className="btn primary" onClick={saveKeys}>
+        <button type="button" className="btn primary" onClick={saveKeys}>
           {t('saveSettings')}
         </button>
         {savedFlash && (
@@ -307,7 +307,7 @@ export function SettingsPage() {
           <h2>{t('refreshSection')}</h2>
         </div>
         <div className="notice">{t('refreshHint')}</div>
-        <button className="btn" onClick={runRefresh} disabled={refreshing}>
+        <button type="button" className="btn" onClick={runRefresh} disabled={refreshing}>
           {refreshing ? t('refreshing') : t('refreshNow')}
         </button>
         {refreshResult && (
@@ -414,28 +414,28 @@ export function SettingsPage() {
         </div>
         {importFlash && <div className={`notice ${importFlash.kind}`}>{importFlash.msg}</div>}
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-          <button className="btn" onClick={exportData}>
+          <button type="button" className="btn" onClick={exportData}>
             {t('exportLibrary')}
           </button>
-          <button className="btn" onClick={() => onFile('merge')}>
+          <button type="button" className="btn" onClick={() => onFile('merge')}>
             ⭱ {t('importMerge')}
           </button>
-          <button className="btn" onClick={() => onFile('replace')}>
+          <button type="button" className="btn" onClick={() => onFile('replace')}>
             ⭱ {t('importReplace')}
           </button>
         </div>
         <div className="divider" />
         {!confirmClear ? (
-          <button className="btn danger" onClick={() => setConfirmClear(true)}>
+          <button type="button" className="btn danger" onClick={() => setConfirmClear(true)}>
             {t('clearData')}
           </button>
         ) : (
           <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
             <span style={{ color: 'var(--text-2)', fontSize: 13 }}>{t('clearConfirm')}</span>
-            <button className="btn danger" onClick={clearData}>
+            <button type="button" className="btn danger" onClick={clearData}>
               {t('clearYes')}
             </button>
-            <button className="btn ghost" onClick={() => setConfirmClear(false)}>
+            <button type="button" className="btn ghost" onClick={() => setConfirmClear(false)}>
               {t('cancel')}
             </button>
           </div>

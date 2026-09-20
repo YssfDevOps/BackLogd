@@ -14,20 +14,14 @@ import type {
   PlayMode,
   TrackingState,
 } from '../domain/types';
-import { TRACKING_LABELS, TRACKING_STATES, matchesLibraryQuery } from '../domain/media';
+import { TRACKING_STATES, matchesLibraryQuery } from '../domain/media';
 import {
   DURATION_BUCKETS,
   compareByEstimatedHours,
   matchesDurationBucket,
   type DurationBucket,
 } from '../domain/picker';
-import {
-  GAME_PLAY_LABELS,
-  OWNED_PLAY_STATES,
-  PLAY_MODE_LABELS,
-  deriveGamePlayState,
-  deriveOwnership,
-} from '../domain/game';
+import { OWNED_PLAY_STATES, deriveGamePlayState, deriveOwnership } from '../domain/game';
 import { deriveTvStatus } from '../domain/tvStatus';
 import {
   loadLibraryPrefs,
@@ -37,6 +31,12 @@ import {
   type TvShelf,
 } from '../domain/libraryPrefs';
 import { useI18n } from '../i18n/useI18n';
+import {
+  DURATION_MESSAGE,
+  GAME_PLAY_MESSAGE,
+  PLAY_MODE_MESSAGE,
+  TRACKING_MESSAGE,
+} from '../i18n/messages';
 
 function sortLabel(key: SortKey, t: ReturnType<typeof useI18n>['t']): string {
   switch (key) {
@@ -381,8 +381,8 @@ export function LibraryPage({ mediaType }: { mediaType: MediaType }) {
             options={[
               { value: 'all', label: t('allStatuses') },
               ...(mediaType === 'game'
-                ? gameStatusOptions.map((s) => ({ value: s, label: GAME_PLAY_LABELS[s] }))
-                : TRACKING_STATES.map((s) => ({ value: s, label: TRACKING_LABELS[s] }))),
+                ? gameStatusOptions.map((s) => ({ value: s, label: t(GAME_PLAY_MESSAGE[s]) }))
+                : TRACKING_STATES.map((s) => ({ value: s, label: t(TRACKING_MESSAGE[s]) }))),
             ]}
           />
         ) : null}
@@ -393,9 +393,9 @@ export function LibraryPage({ mediaType }: { mediaType: MediaType }) {
             onChange={(value) => setPlayModeFilter(value as PlayMode | 'all')}
             options={[
               { value: 'all', label: t('anyPlayMode') },
-              ...(Object.keys(PLAY_MODE_LABELS) as PlayMode[])
+              ...(Object.keys(PLAY_MODE_MESSAGE) as PlayMode[])
                 .filter((m) => m !== 'unknown')
-                .map((m) => ({ value: m, label: PLAY_MODE_LABELS[m] })),
+                .map((m) => ({ value: m, label: t(PLAY_MODE_MESSAGE[m]) })),
               { value: 'unknown', label: t('unknownPlayMode') },
             ]}
           />
@@ -415,7 +415,10 @@ export function LibraryPage({ mediaType }: { mediaType: MediaType }) {
             ariaLabel={t('filterByLength')}
             value={duration}
             onChange={(value) => setDuration(value as DurationBucket)}
-            options={DURATION_BUCKETS.map((b) => ({ value: b.key, label: b.label }))}
+            options={DURATION_BUCKETS.map((b) => ({
+              value: b.key,
+              label: t(DURATION_MESSAGE[b.key]),
+            }))}
           />
         ) : null}
         {genres.length > 0 ? (
@@ -464,6 +467,7 @@ export function LibraryPage({ mediaType }: { mediaType: MediaType }) {
             aria-pressed={layout === 'grid'}
             onClick={() => setLayout('grid')}
             title={t('gridView')}
+            aria-label={t('gridView')}
           >
             <GridIcon />
           </button>
@@ -473,6 +477,7 @@ export function LibraryPage({ mediaType }: { mediaType: MediaType }) {
             aria-pressed={layout === 'list'}
             onClick={() => setLayout('list')}
             title={t('listView')}
+            aria-label={t('listView')}
           >
             <ListIcon />
           </button>
