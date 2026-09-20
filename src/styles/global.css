@@ -1051,8 +1051,8 @@ button.type-tile {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  padding: 10px 12px;
-  min-height: 74px;
+  padding: 8px 10px;
+  min-height: 0;
 }
 .metric {
   display: flex;
@@ -1125,17 +1125,29 @@ button.type-tile {
 .episode-tools {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 6px 8px;
-  margin-bottom: 6px;
+  margin-bottom: 0;
+  flex: 0 0 auto;
+  min-width: 0;
 }
 .episode-tools .metric-label {
   margin-right: auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.episode-pages {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 4px;
+  flex: 0 0 auto;
 }
 .episode-page {
-  min-width: 44px;
-  height: 28px;
-  padding: 0 8px;
+  min-width: 0;
+  height: 26px;
+  padding: 0 7px;
   border-radius: 999px;
   border: 1px solid var(--border);
   background: var(--surface);
@@ -1143,6 +1155,7 @@ button.type-tile {
   font-weight: 700;
   font-size: 11px;
   flex: 0 0 auto;
+  white-space: nowrap;
 }
 .episode-page.active {
   background: var(--accent-grad);
@@ -1376,6 +1389,12 @@ button.type-tile {
   flex-wrap: wrap;
   gap: 6px;
   overflow: visible;
+  align-items: center;
+  flex: 0 0 auto;
+}
+.season-specials {
+  margin-left: auto;
+  height: 34px;
 }
 .season-pill {
   min-width: 36px;
@@ -1676,12 +1695,12 @@ html[data-theme='light'] .overlay {
   margin-bottom: 0;
 }
 .panel-track {
-  padding: 14px 16px 16px;
+  padding: 12px 14px 14px;
   background: var(--bg-2);
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
   min-width: 0;
   min-height: 0;
   position: relative;
@@ -1733,10 +1752,19 @@ html[data-theme='light'] .overlay {
 }
 .panel-track .notice {
   margin: 0;
-  padding: 8px 12px;
+  padding: 6px 10px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  flex: 0 0 auto;
+}
+.panel-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
 }
 .panel-track .field {
   margin-bottom: 0;
@@ -2146,59 +2174,37 @@ html[data-theme='light'] .overlay {
   overflow: hidden;
 }
 .episode-grid {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  overflow: visible;
-  flex: 0 1 auto;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-auto-rows: minmax(0, 1fr);
+  gap: 6px;
+  overflow: hidden;
+  flex: 1 1 auto;
   min-height: 0;
-  align-content: flex-start;
-  padding: 2px;
+  align-content: start;
+  align-items: stretch;
+  padding: 0;
 }
-.episode-grid.roomy {
-  gap: 10px;
-}
-.episode-grid.roomy .episode-cell {
-  width: 62px;
-  min-height: 56px;
-  flex: 0 0 62px;
-  padding: 8px 4px 9px;
-}
-.episode-grid.roomy .episode-num {
-  font-size: 15px;
-}
-.episode-grid.roomy .episode-date {
-  font-size: 10px;
-}
-.episode-grid.dense {
-  gap: 5px;
-}
-.episode-grid.dense .episode-cell {
-  width: 42px;
-  min-height: 38px;
-  flex-basis: 42px;
-  padding: 4px 2px 5px;
-}
+.episode-grid.roomy,
+.episode-grid.dense,
 .episode-grid.packed {
-  gap: 4px;
+  gap: 6px;
 }
-.episode-grid.packed .episode-cell {
-  width: 36px;
-  min-height: 34px;
-  flex-basis: 36px;
-  padding: 3px 1px 4px;
-}
-.episode-grid.packed .episode-num {
-  font-size: 12px;
-}
-.episode-grid.packed .episode-date {
-  font-size: 8.5px;
+.episode-wrap {
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  max-height: 64px;
 }
 .episode-cell {
-  width: 54px;
-  min-height: 48px;
-  flex: 0 0 54px;
-  padding: 6px 4px 7px;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  max-height: 64px;
+  padding: 4px 2px 5px;
   border: 1px solid var(--border);
   border-radius: 10px;
   background: var(--bg-1);
@@ -2207,7 +2213,7 @@ html[data-theme='light'] .overlay {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
+  gap: 1px;
   transition:
     border-color 0.15s ease,
     background 0.15s ease;
@@ -2976,10 +2982,6 @@ kbd {
   background: color-mix(in srgb, var(--success) 18%, transparent);
 }
 
-.episode-wrap {
-  position: relative;
-  z-index: 1;
-}
 .episode-pop {
   width: 240px;
   padding: 8px;
@@ -3125,16 +3127,12 @@ html[data-density='compact'] .shelf-grid {
   gap: 12px 10px;
   grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
 }
-html[data-density='compact'] .episode-grid.packed .episode-cell {
-  width: 32px;
-  min-height: 30px;
-  flex-basis: 32px;
-}
 html[data-density='compact'] .episode-cell {
-  width: 46px;
-  min-height: 42px;
-  flex-basis: 46px;
-  padding: 4px 2px 5px;
+  padding: 3px 2px 4px;
+  border-radius: 8px;
+}
+html[data-density='compact'] .episode-num {
+  font-size: 12px;
 }
 html[data-density='compact'] .result {
   padding: 8px;

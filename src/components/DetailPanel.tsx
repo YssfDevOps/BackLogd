@@ -79,11 +79,6 @@ import type { MessageKey, MessageVars } from '../i18n/messages';
 
 type Translate = (key: MessageKey, vars?: MessageVars) => string;
 
-function episodeGridClass(count: number): string {
-  if (count <= 28) return 'episode-grid roomy';
-  return 'episode-grid';
-}
-
 function WatchOrderChips({
   entries,
   movieInLibrary,
@@ -899,7 +894,7 @@ export function DetailPanel({
           {trackTab === 'details' ? (
             detailsBody
           ) : (
-            <>
+            <div className="panel-progress">
               {tvStatus.waiting ? <div className="notice warn">{tvStatus.label}</div> : null}
 
               {item.mediaType !== 'game' ? (
@@ -961,20 +956,52 @@ export function DetailPanel({
                           {seasonPillLabel(display)}
                         </button>
                       ))}
+                      {hasSpecials ? (
+                        <button
+                          type="button"
+                          className="btn ghost sm season-specials"
+                          onClick={() => {
+                            const next = !showSpecials;
+                            setShowSpecials(next);
+                            if (!next && episodeSeason === 0 && realDisplays[0]) {
+                              browseSeason(realDisplays[0]);
+                            }
+                          }}
+                        >
+                          {showSpecials ? t('hideSpecialsAction') : t('showSpecials')}
+                        </button>
+                      ) : null}
                     </div>
                   ) : (
-                    <Select
-                      ariaLabel="Season"
-                      value={activeDisplay?.id ?? ''}
-                      onChange={(value) => {
-                        const next = displays.find((d) => d.id === value);
-                        if (next) browseSeason(next);
-                      }}
-                      options={displays.map((display) => ({
-                        value: display.id,
-                        label: seasonFullLabel(display),
-                      }))}
-                    />
+                    <div className="season-pills">
+                      <Select
+                        ariaLabel="Season"
+                        value={activeDisplay?.id ?? ''}
+                        onChange={(value) => {
+                          const next = displays.find((d) => d.id === value);
+                          if (next) browseSeason(next);
+                        }}
+                        options={displays.map((display) => ({
+                          value: display.id,
+                          label: seasonFullLabel(display),
+                        }))}
+                      />
+                      {hasSpecials ? (
+                        <button
+                          type="button"
+                          className="btn ghost sm season-specials"
+                          onClick={() => {
+                            const next = !showSpecials;
+                            setShowSpecials(next);
+                            if (!next && episodeSeason === 0 && realDisplays[0]) {
+                              browseSeason(realDisplays[0]);
+                            }
+                          }}
+                        >
+                          {showSpecials ? t('hideSpecialsAction') : t('showSpecials')}
+                        </button>
+                      ) : null}
+                    </div>
                   )}
 
                   {isTmdbTv ? (
@@ -984,8 +1011,13 @@ export function DetailPanel({
                           {seasonFullLabel(activeDisplay)}
                           {visibleEpisodes.length ? ` · ${visibleEpisodes.length}` : ''}
                         </span>
-                        {pageCount > 1
-                          ? Array.from({ length: pageCount }, (_, i) => {
+                        {pageCount > 1 ? (
+                          <div
+                            className="episode-pages"
+                            role="navigation"
+                            aria-label="Episode pages"
+                          >
+                            {Array.from({ length: pageCount }, (_, i) => {
                               const range = episodePageRange(i, visibleEpisodes.length);
                               return (
                                 <button
@@ -999,32 +1031,14 @@ export function DetailPanel({
                                   {range.start}–{range.end}
                                 </button>
                               );
-                            })
-                          : null}
-                        {hasSpecials ? (
-                          <button
-                            type="button"
-                            className="btn ghost sm"
-                            onClick={() => {
-                              const next = !showSpecials;
-                              setShowSpecials(next);
-                              if (!next && episodeSeason === 0 && realDisplays[0]) {
-                                browseSeason(realDisplays[0]);
-                              }
-                            }}
-                          >
-                            {showSpecials ? t('hideSpecialsAction') : t('showSpecials')}
-                          </button>
+                            })}
+                          </div>
                         ) : null}
                       </div>
                       {episodesLoading ? (
                         <div className="skeleton" style={{ height: 72 }} />
                       ) : visibleEpisodes.length > 0 ? (
-                        <div
-                          className={episodeGridClass(pagedEpisodes.length)}
-                          role="listbox"
-                          aria-label="Episodes"
-                        >
+                        <div className="episode-grid" role="listbox" aria-label="Episodes">
                           {pagedEpisodes.map((ep) => {
                             const current =
                               item.progress?.seasonNumber === ep.seasonNumber &&
@@ -1244,7 +1258,7 @@ export function DetailPanel({
                   ) : null}
                 </>
               ) : null}
-            </>
+            </div>
           )}
         </div>
       </div>

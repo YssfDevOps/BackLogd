@@ -81,8 +81,28 @@ export function slicesFromEpisodeGaps(
   }));
 }
 
+/** Chunk a mega-season from the episode count alone — no air dates required. */
+export function slicesFromEpisodeCount(
+  tmdbSeason: number,
+  episodeCount: number,
+  labelMode: 'renumber' | 'part',
+): SeasonSlice[] {
+  if (episodeCount <= COUR_CHUNK) return [];
+  const slices: SeasonSlice[] = [];
+  for (let start = 1, i = 0; start <= episodeCount; start += COUR_CHUNK, i++) {
+    const end = Math.min(start + COUR_CHUNK - 1, episodeCount);
+    slices.push({
+      tmdbSeason,
+      startEpisode: start,
+      endEpisode: end,
+      label: labelMode === 'renumber' ? `Season ${i + 1}` : `Season ${tmdbSeason} · ${i + 1}`,
+    });
+  }
+  return slices;
+}
+
 /** Typical broadcast-year length. Long shonen dumps (Black Clover) chunk here. */
-const COUR_CHUNK = 51;
+export const COUR_CHUNK = 51;
 
 /**
  * Air-date gaps first (Jujutsu Kaisen). If a season is still a 100+ episode
@@ -181,13 +201,24 @@ export function displaySeasonsFor(input: {
         }))
     : [];
 
+  const onlyMega = real.length === 1;
   const slices = input.slices?.length
     ? input.slices
     : real.flatMap((season) => {
         const live = input.liveBySeason?.[season.season];
-        if (!input.anime || !live || live.length < 24) return [];
-        const onlyMega = real.length === 1;
-        return slicesFromEpisodeGaps(season.season, live, onlyMega ? 'renumber' : 'part');
+        if (live && live.length >= 24) {
+          const fromLive = slicesFromEpisodeGaps(
+            season.season,
+            live,
+            onlyMega ? 'renumber' : 'part',
+          );
+          if (fromLive.length) return fromLive;
+        }
+        return slicesFromEpisodeCount(
+          season.season,
+          season.episodes,
+          onlyMega ? 'renumber' : 'part',
+        );
       });
 
   const slicedSeasons = new Set(slices.map((s) => s.tmdbSeason));

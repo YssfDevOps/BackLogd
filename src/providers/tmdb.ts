@@ -4,7 +4,7 @@ import {
   relatedTitleFromCandidate,
   type RelatedMovieCandidate,
 } from '../domain/animeMovies';
-import { slicesFromEpisodeGaps } from '../domain/animeSeasons';
+import { COUR_CHUNK, slicesFromEpisodeGaps } from '../domain/animeSeasons';
 import type { MediaType, ProviderMetadata, RelatedTitle, SeasonSlice } from '../domain/types';
 import { pickWatchProviderNames, regionFromLocale } from '../domain/watchProviders';
 import {
@@ -265,7 +265,7 @@ export class TmdbProvider implements MetadataProvider {
     signal?: AbortSignal,
   ): Promise<SeasonSlice[] | undefined> {
     const real = (metadata.seasonEpisodeCounts ?? []).filter((s) => s.season > 0);
-    const mega = real.filter((s) => s.episodes >= 24);
+    const mega = real.filter((s) => s.episodes > COUR_CHUNK);
     if (mega.length === 0) return undefined;
     const onlyMega = real.length === 1;
     const slices: SeasonSlice[] = [];
@@ -326,9 +326,11 @@ export class TmdbProvider implements MetadataProvider {
     }
     let seasonSlices = metadata.seasonSlices;
     let relatedTitles = metadata.relatedTitles;
-    if (mediaType === 'tv' && isAnimeMetadata(metadata)) {
+    if (mediaType === 'tv') {
       seasonSlices = (await this.animeSeasonSlices(providerId, metadata)) ?? seasonSlices;
-      relatedTitles = await this.relatedAnimeMovies(metadata);
+      if (isAnimeMetadata(metadata)) {
+        relatedTitles = await this.relatedAnimeMovies(metadata);
+      }
     }
     return {
       ...metadata,
