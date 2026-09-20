@@ -41,8 +41,12 @@ export function Select<T extends string>({
     const pad = 8;
     const estimated = Math.min(280, options.length * 38 + 16);
     const spaceBelow = window.innerHeight - r.bottom - pad;
-    const openUp = spaceBelow < estimated && r.top > spaceBelow;
-    const maxHeight = Math.max(120, openUp ? r.top - pad - 6 : spaceBelow - 6);
+    const spaceAbove = r.top - pad;
+    const inResult = Boolean(el.closest('.result'));
+    const openUp =
+      (inResult && spaceAbove >= Math.min(estimated, 160)) ||
+      (spaceBelow < estimated && spaceAbove > spaceBelow);
+    const maxHeight = Math.max(120, openUp ? spaceAbove - 6 : spaceBelow - 6);
     const top = openUp ? r.top - Math.min(estimated, maxHeight) - 6 : r.bottom + 6;
     setBox({
       top,
