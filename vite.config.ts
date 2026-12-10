@@ -31,6 +31,8 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
+      // src/utils/appUpdate.ts registers it, and reloads when there is a new version.
+      injectRegister: false,
       includeAssets: ['favicon.svg', 'icons/icon-v3-apple.png'],
       manifest: {
         name: 'BackLogd',
@@ -70,6 +72,9 @@ export default defineConfig({
         ],
       },
       workbox: {
+        // Both are needed for open pages to hear about a new version.
+        skipWaiting: true,
+        clientsClaim: true,
         globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2}'],
         navigateFallback: `${base}index.html`.replace(/\/{2,}/g, '/'),
       },
