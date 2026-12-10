@@ -3074,6 +3074,38 @@ input::-webkit-search-cancel-button {
   gap: 10px;
 }
 
+.saga-strip {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 84px;
+  gap: 10px;
+  margin-inline: -26px;
+  padding: 2px 26px 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+}
+
+.saga-strip li {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  font-size: 0.75rem;
+  color: var(--label-2);
+}
+
+.saga-strip li > span:last-child {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.saga-strip .art {
+  aspect-ratio: 2 / 3;
+  border-radius: var(--radius-art);
+}
+
 .dialog.dialog-seen {
   width: min(920px, calc(100vw - 32px));
 }
@@ -3374,7 +3406,10 @@ input::-webkit-search-cancel-button {
 @media (max-width: 800px) {
   :root {
     --bar-height: 52px;
-    --tabs-height: 58px;
+    /* The floating bar and the air around it. */
+    --tabs-bottom: max(10px, calc(env(safe-area-inset-bottom) - 12px));
+    /* Measured from the safe area, as everything that sits above the bar adds it. */
+    --tabs-height: calc(62px + var(--tabs-bottom) - env(safe-area-inset-bottom));
   }
 
   .topbar {
@@ -3397,35 +3432,69 @@ input::-webkit-search-cancel-button {
     display: none;
   }
 
-  .places::before {
-    display: none;
-  }
-
+  /* A floating glass bar, with the place you are in lit from behind. */
   .places {
     position: fixed;
-    inset: auto 0 0;
-    justify-content: space-around;
+    left: 50%;
+    bottom: var(--tabs-bottom);
+    width: min(calc(100vw - 28px), 440px);
+    justify-content: space-between;
     gap: 0;
-    padding: 4px 6px env(safe-area-inset-bottom);
-    border-radius: 0;
-    background: color-mix(in srgb, var(--surface) 97%, transparent);
+    padding: 5px;
+    border: 0.5px solid var(--panel-line);
+    background: color-mix(in srgb, var(--surface) 80%, transparent);
+    box-shadow:
+      0 10px 34px rgb(0 0 0 / 0.32),
+      inset 0 0.5px 0 rgb(255 255 255 / 0.1);
+    -webkit-backdrop-filter: blur(28px) saturate(1.9);
+    backdrop-filter: blur(28px) saturate(1.9);
+    transform: translateX(-50%);
+    transition:
+      width 0.4s var(--spring),
+      padding 0.4s var(--spring);
+  }
+
+  :root[data-theme='light'] .places {
+    background: color-mix(in srgb, #fff 84%, transparent);
+    box-shadow:
+      0 10px 30px rgb(0 0 0 / 0.12),
+      inset 0 0.5px 0 rgb(255 255 255 / 0.8);
+  }
+
+  .places::before {
+    background: color-mix(in srgb, var(--watching) 24%, transparent);
   }
 
   .places a,
   .places a.active {
     flex: 1;
     flex-direction: column;
-    gap: 2px;
+    gap: 1px;
     min-width: 0;
-    min-height: 50px;
+    min-height: 52px;
     padding: 0;
     background: none;
-    color: var(--label-2);
-    font-size: 0.75rem;
+    color: var(--label);
+    font-size: 0.6875rem;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    -webkit-tap-highlight-color: transparent;
+    transition:
+      min-height 0.4s var(--spring),
+      color 0.25s;
   }
 
   .places a.active {
     color: var(--watching);
+  }
+
+  .places a span {
+    overflow: hidden;
+    max-height: 1.3em;
+    white-space: nowrap;
+    transition:
+      max-height 0.35s var(--spring),
+      opacity 0.2s;
   }
 
   .places a.active .nav-icon {
@@ -3434,8 +3503,23 @@ input::-webkit-search-cancel-button {
 
   .places .nav-icon {
     display: block;
-    width: 24px;
-    height: 24px;
+    width: 23px;
+    height: 23px;
+  }
+
+  /* While reading down a page the bar steps aside to its icons. */
+  .topbar.reading .places {
+    width: min(calc(100vw - 96px), 320px);
+    padding: 3px;
+  }
+
+  .topbar.reading .places a {
+    min-height: 40px;
+  }
+
+  .topbar.reading .places a span {
+    max-height: 0;
+    opacity: 0;
   }
 
   .tools a {
@@ -3576,17 +3660,18 @@ input::-webkit-search-cancel-button {
     scrollbar-width: none;
   }
 
+  /* Two rows: the name with the order, then what to show. */
   .filters {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .filters .search-box {
-    grid-column: 1 / -1;
+    order: -2;
   }
 
   .filters > :last-child {
-    grid-column: 1 / -1;
+    order: -1;
   }
 
   .filters .select-trigger {
@@ -3598,7 +3683,8 @@ input::-webkit-search-cancel-button {
   }
 
   .calendar-head h1 {
-    font-size: 1.5rem;
+    white-space: nowrap;
+    font-size: 1.375rem;
   }
 
   .calendar-head .button-row {
@@ -3667,9 +3753,16 @@ input::-webkit-search-cancel-button {
 
 @media (max-width: 480px) {
   .seen-prompt {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 12px;
+    gap: 14px;
+    padding: 14px 16px;
+  }
+
+  .seen-prompt h2 {
+    font-size: 1rem;
+  }
+
+  .seen-prompt p {
+    font-size: 0.8125rem;
   }
 
   .seen-grid {

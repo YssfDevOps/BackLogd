@@ -27,6 +27,16 @@ function spa404Plugin(): Plugin {
 // https://vite.dev/config/
 export default defineConfig({
   base,
+  build: {
+    rollupOptions: {
+      output: {
+        // Libraries change far less often than the app: a new version only downloads the app.
+        manualChunks: {
+          vendor: ['react', 'react-dom', 'react-router-dom', 'dexie', 'dexie-react-hooks'],
+        },
+      },
+    },
+  },
   plugins: [
     react(),
     VitePWA({
@@ -76,6 +86,35 @@ export default defineConfig({
         skipWaiting: true,
         clientsClaim: true,
         globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2}'],
+        // The browser only asks for the alphabets it meets; installing them all is waste.
+        globIgnores: ['**/inter-{cyrillic,cyrillic-ext,greek,greek-ext,vietnamese}-*'],
+        runtimeCaching: [
+          {
+            // Posters and backdrops never change at the same address.
+            urlPattern: ({ url }) => url.hostname === 'image.tmdb.org',
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'tmdb-images',
+              expiration: { maxEntries: 800, maxAgeSeconds: 60 * 60 * 24 * 30 },
+              cacheableResponse: { statuses: [0, 200] },
+            },
+          },
+          {
+            // Discover's lists, so opening it again the same day is instant. Details are
+            // never kept here: a refresh must get the latest.
+            urlPattern: ({ url }) =>
+              url.hostname === 'api.themoviedb.org' &&
+              /\/(discover\/|recommendations$|collection\/|search\/(keyword|collection))/.test(
+                url.pathname,
+              ),
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'tmdb-discover',
+              expiration: { maxEntries: 300, maxAgeSeconds: 60 * 60 * 8 },
+              cacheableResponse: { statuses: [200] },
+            },
+          },
+        ],
         navigateFallback: `${base}index.html`.replace(/\/{2,}/g, '/'),
       },
       devOptions: {

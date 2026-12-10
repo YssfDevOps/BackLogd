@@ -120,7 +120,8 @@ export function useDiscover(mediaType: MediaType, scope: Scope = 'all') {
     [current, items, marks],
   );
   const sagas = useMemo(
-    () => (current?.sagas ?? []).filter((saga) => marks?.[saga.id]?.state !== 'seen'),
+    () =>
+      (current?.sagas ?? []).filter((saga) => !marks?.[saga.id] || marks[saga.id].state === 'none'),
     [current, marks],
   );
   const renew = () => {

@@ -62,13 +62,22 @@ export function Layout() {
   const placesRef = useRef<HTMLElement>(null);
   const toolsRef = useRef<HTMLDivElement>(null);
   const [scrolled, setScrolled] = useState(false);
+  const [reading, setReading] = useState(false);
 
   useTilt();
   useSlidingPill(placesRef, pathname);
   useSlidingPill(toolsRef, pathname);
 
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 12);
+    let last = window.scrollY;
+    const onScroll = () => {
+      const y = window.scrollY;
+      setScrolled(y > 12);
+      // Going down a page means reading it; any way up brings the full bar back.
+      if (Math.abs(y - last) > 6) setReading(y > last && y > 120);
+      last = y;
+    };
+    setReading(false);
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
@@ -99,7 +108,7 @@ export function Layout() {
       >
         {t('skipToContent')}
       </a>
-      <header className={`topbar ${scrolled ? 'scrolled' : ''}`}>
+      <header className={`topbar ${scrolled ? 'scrolled' : ''} ${reading ? 'reading' : ''}`}>
         <div className="topbar-start">
           <BackButton />
           <Link to="/" viewTransition className="brand" aria-label="BackLogd">

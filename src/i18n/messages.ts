@@ -311,6 +311,8 @@ const MESSAGES = {
   servicesFailed: ['Couldn’t check.', 'No se ha podido comprobar.'],
   seenBefore: ['Saw it a while ago', 'La vi hace tiempo'],
   notInterested: ['Not interested', 'No me interesa'],
+  sagaSeenAll: ['Saw them all', 'Las he visto todas'],
+  sagaOpen: ['Open saga', 'Abrir saga'],
   markedSeen: ['Noted: you’ve seen {title}', 'Anotado: ya has visto {title}'],
   markedHidden: ['{title} won’t be suggested again', '{title} no volverá a salir'],
   showHidden: ['Suggest the {n} I hid again', 'Volver a sugerir las {n} que oculté'],

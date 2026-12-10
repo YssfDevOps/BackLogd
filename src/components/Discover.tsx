@@ -1,13 +1,14 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
 import type { RowId } from '../domain/discover';
 import type { MediaType } from '../domain/types';
+import type { SagaResult } from '../providers/types';
 import { useDiscover, useMarkActions } from '../hooks/useDiscover';
 import type { MessageKey } from '../i18n/messages';
 import { useI18n } from '../i18n/useI18n';
 import { Ambient } from './Ambient';
 import { DiscoverCard } from './DiscoverCard';
 import { Poster } from './Poster';
+import { SagaDialog } from './SagaDialog';
 import { SeenDialog } from './SeenDialog';
 import { Shelf } from './Shelf';
 
@@ -37,9 +38,14 @@ export function Discover({ mediaType }: { mediaType: MediaType }) {
   const { rows, sagas, marks, error, renew } = useDiscover(mediaType);
   const { set } = useMarkActions();
   const [asking, setAsking] = useState(false);
+  const [saga, setSaga] = useState<SagaResult>();
 
   const hidden = Object.entries(marks ?? {})
-    .filter(([key, mark]) => mark.state === 'hidden' && key.startsWith(`${mediaType}-`))
+    .filter(
+      ([key, mark]) =>
+        mark.state === 'hidden' &&
+        (key.startsWith(`${mediaType}-`) || (mediaType === 'movie' && key.startsWith('tmdb-col'))),
+    )
     .map(([key]) => key);
 
   if (error !== undefined && !rows) {
@@ -85,16 +91,12 @@ export function Discover({ mediaType }: { mediaType: MediaType }) {
               <Shelf key="sagas" title={t('rowSagas')} hint={t('rowSagasHint')}>
                 {sagas.map((saga) => (
                   <li key={saga.id} className="title-card">
-                    <Link
-                      className="tilt-area"
-                      viewTransition
-                      to={`/collections/saga/${encodeURIComponent(saga.id)}`}
-                    >
+                    <button type="button" className="tilt-area" onClick={() => setSaga(saga)}>
                       <span className="title-card-art tilt">
                         <Poster src={saga.posterUrl} title={saga.name} className="poster" />
                       </span>
                       <span className="card-title">{saga.name}</span>
-                    </Link>
+                    </button>
                   </li>
                 ))}
               </Shelf>,
@@ -115,6 +117,8 @@ export function Discover({ mediaType }: { mediaType: MediaType }) {
           </button>
         </p>
       ) : null}
+
+      {saga ? <SagaDialog saga={saga} onClose={() => setSaga(undefined)} /> : null}
 
       {asking ? (
         <SeenDialog
