@@ -1,10 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="BackLogd">
   <defs>
-    <linearGradient id="mark" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#38bdf8"/>
-      <stop offset="1" stop-color="#1d4ed8"/>
+    <linearGradient id="tile" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="512">
+      <stop offset="0" stop-color="#2f9bff"/>
+      <stop offset="1" stop-color="#0048c8"/>
     </linearGradient>
   </defs>
-  <rect width="512" height="512" rx="120" fill="url(#mark)"/>
-  <path fill="#f8fafc" fill-rule="evenodd" d="M160 112H280C340 112 376 140 376 186C376 217 360 239 332 249C368 258 390 284 390 320C390 370 350 400 286 400H160ZM216 158V231H272C302 231 318 218 318 194C318 170 302 158 272 158ZM216 276V354H280C312 354 330 341 330 315C330 290 312 276 280 276Z"/>
+  <rect id="background" width="512" height="512" rx="116" fill="url(#tile)"/>
+  <g id="glyph">
+    <path fill="#fff" d="M172 88H272A90 90 0 0 1 343.4 232.9A12 12 0 0 0 345.9 250A96 96 0 0 1 290 424H172A44 44 0 0 1 128 380V132A44 44 0 0 1 172 88Z"/>
+    <path fill="url(#tile)" stroke="url(#tile)" stroke-width="32" stroke-linejoin="round" d="M214 196L302 256L214 316Z"/>
+  </g>
 </svg>

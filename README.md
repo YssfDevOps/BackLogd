@@ -8,6 +8,14 @@ Keep track of the shows and movies you watch. Your library lives in your browser
 
 **[Open the app](https://yssfdevops.github.io/BackLogd/)**
 
+![Home, with the next episode of the show being watched](docs/screenshots/desktop-home.jpg)
+
+<p align="center">
+  <img src="docs/screenshots/mobile-home.jpg" alt="Home on a phone" width="280" />
+  &nbsp;&nbsp;
+  <img src="docs/screenshots/mobile-title.jpg" alt="A show on a phone" width="280" />
+</p>
+
 ## What it does
 
 - **Home** shows what you are watching, the next episode to tick off, and what comes out in the next two weeks.
@@ -18,9 +26,11 @@ Keep track of the shows and movies you watch. Your library lives in your browser
 - **Statistics** count the real length of every episode you have seen.
 - Anything you mark, change or remove can be undone.
 
+![Seasons and episodes of a show](docs/screenshots/desktop-title.jpg)
+
 ## Use it
 
-1. Open the [app](https://yssfdevops.github.io/BackLogd/). In Chrome or Edge you can install it from the address bar.
+1. Open the [app](https://yssfdevops.github.io/BackLogd/). In Chrome or Edge, the install button in the address bar gives it its own window and icon, ready to pin to the taskbar. In Firefox on Windows, use the “Add tab to taskbar” button. On a phone, use “Add to home screen”.
 2. Get a free key at [themoviedb.org](https://www.themoviedb.org/settings/api) and paste it in **Settings**. Without a key you can still add titles by hand.
 
 ### On your own computer
@@ -42,6 +52,7 @@ npm run lint
 npm run test       # Vitest
 npm run test:e2e   # Playwright
 npm run build
+npm run icons      # redraws every icon from public/favicon.svg
 ```
 
 TypeScript, React 19, React Router, Vite, Dexie and Workbox. Pushing to `main` deploys to GitHub Pages. See [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md) and [docs/product-spec.md](./docs/product-spec.md).

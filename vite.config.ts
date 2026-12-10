@@ -31,7 +31,7 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['favicon.svg', 'icons/apple-touch-icon.png'],
+      includeAssets: ['favicon.svg', 'icons/icon-v2-apple.png'],
       manifest: {
         name: 'BackLogd',
         short_name: 'BackLogd',
@@ -46,28 +46,23 @@ export default defineConfig({
             name: 'Search and add',
             short_name: 'Search',
             url: `${base}search`.replace(/\/{2,}/g, '/'),
-            icons: [{ src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' }],
+            icons: [{ src: 'icons/icon-v2-192.png', sizes: '192x192', type: 'image/png' }],
           },
           {
             name: 'Calendar',
             short_name: 'Calendar',
             url: `${base}calendar`.replace(/\/{2,}/g, '/'),
-            icons: [{ src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' }],
+            icons: [{ src: 'icons/icon-v2-192.png', sizes: '192x192', type: 'image/png' }],
           },
         ],
         icons: [
-          {
-            src: 'icons/icon-192.png',
-            sizes: '192x192',
+          ...[48, 96, 192, 256, 512].map((size) => ({
+            src: `icons/icon-v2-${size}.png`,
+            sizes: `${size}x${size}`,
             type: 'image/png',
-          },
+          })),
           {
-            src: 'icons/icon-512.png',
-            sizes: '512x512',
-            type: 'image/png',
-          },
-          {
-            src: 'icons/icon-512-maskable.png',
+            src: 'icons/icon-v2-maskable.png',
             sizes: '512x512',
             type: 'image/png',
             purpose: 'maskable',

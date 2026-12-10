@@ -23,4 +23,4 @@ BackLogd is a local-first Vite + React PWA for shows and movies. Library data li
 - Episode viewer: pointing at a number previews it, clicking keeps it. Its lines have fixed heights so that nothing on the page moves. Never go back to popovers over the grid.
 - Season tabs up to 6 seasons, a menu beyond that. Watch order is a `Shelf`, so it can be any length.
 - Check both themes, 390px and 1440px, and the long cases: Supernatural (15 seasons), My Hero Academia (seasons and movies), Black Clover (mega-season).
-- The logo is in `LogoMark.tsx`, `public/favicon.svg` and `scripts/generate-icons.mjs`; change all three and run the script.
+- The logo is `public/favicon.svg`. Change it there and run `npm run icons`; raise the `v2` in the icon names (script, `vite.config.ts`, `index.html`), or installed apps keep the old icon.
