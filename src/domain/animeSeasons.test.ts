@@ -1,11 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
+  displayEpisode,
   displayEpisodeNumber,
-  displayProgressCode,
   displaySeasonForProgress,
-  displaySeasonIndex,
   displaySeasonsFor,
-  nextWaitingSeasonNumber,
   splitEpisodesByAirGaps,
   splitLongSeason,
 } from './animeSeasons';
@@ -80,7 +78,6 @@ describe('anime mega-season splits', () => {
         },
       ],
       anime: true,
-      showSpecials: false,
       fallbackSeasonCount: 1,
     });
     expect(displays.map((d) => d.label)).toEqual(['Season 1', 'Season 2', 'Season 3']);
@@ -101,7 +98,6 @@ describe('anime mega-season splits', () => {
       ],
       liveBySeason: { 1: live },
       anime: true,
-      showSpecials: false,
       fallbackSeasonCount: 2,
     });
     expect(displays.map((d) => d.label)).toEqual(['Season 1', 'Season 2', 'Season 3', 'Season 4']);
@@ -116,7 +112,6 @@ describe('anime mega-season splits', () => {
         { season: 2, episodes: 38, name: 'Season 2' },
       ],
       anime: false,
-      showSpecials: false,
       fallbackSeasonCount: 2,
     });
     expect(displays.map((d) => d.label)).toEqual(['Season 1', 'Season 2', 'Season 3', 'Season 4']);
@@ -136,7 +131,7 @@ const jjkSlices = [
 ];
 
 describe('display progress vs TMDB mega-seasons', () => {
-  it('treats the last Jujutsu Kaisen cour as Season 3, so waiting is Season 4', () => {
+  it('treats the last Jujutsu Kaisen cour as Season 3, so what follows is Season 4', () => {
     const item = {
       mediaType: 'tv' as const,
       metadata: {
@@ -150,8 +145,7 @@ describe('display progress vs TMDB mega-seasons', () => {
       },
       progress: { seasonNumber: 1, episodeNumber: 59 },
     };
-    expect(displaySeasonIndex(item)).toBe(3);
-    expect(displayProgressCode(item)).toBe('S3·E12');
-    expect(nextWaitingSeasonNumber(item)).toBe(4);
+    expect(displayEpisode(item, { season: 1, episode: 59 })).toEqual({ season: 3, episode: 12 });
+    expect(displayEpisode(item, { season: 2, episode: 1 })).toEqual({ season: 4, episode: 1 });
   });
 });

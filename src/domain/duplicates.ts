@@ -46,34 +46,6 @@ export function findDuplicateGroups(items: LibraryItem[]): DuplicateGroup[] {
     .map(([key, groupItems]) => ({ key, items: groupItems }));
 }
 
-function crossTypeKey(item: Pick<LibraryItem, 'metadata'>): string {
-  const year = releaseYearKey(item.metadata.releaseDate);
-  return `${year}|${normalizeTitle(item.metadata.title)}`;
-}
-
-/**
- * TV show and movie that share a folded title (and year when both have one).
- * These are not mergeable — they are two formats of the same name.
- */
-export function findCrossTypeDuplicateGroups(items: LibraryItem[]): DuplicateGroup[] {
-  const buckets = new Map<string, LibraryItem[]>();
-  for (const item of items) {
-    if (item.mediaType !== 'tv' && item.mediaType !== 'movie') continue;
-    const key = crossTypeKey(item);
-    if (key.endsWith('|')) continue;
-    const list = buckets.get(key) ?? [];
-    list.push(item);
-    buckets.set(key, list);
-  }
-  return [...buckets.entries()]
-    .map(([key, groupItems]) => ({ key, items: groupItems }))
-    .filter(
-      (group) =>
-        group.items.some((i) => i.mediaType === 'tv') &&
-        group.items.some((i) => i.mediaType === 'movie'),
-    );
-}
-
 const TRACKING_RANK: Record<TrackingState, number> = {
   planned: 0,
   dropped: 1,
@@ -88,7 +60,6 @@ function progressScore(item: LibraryItem): number {
     const e = item.progress?.episodeNumber ?? 0;
     return s * 1000 + e;
   }
-  if (item.mediaType === 'game') return item.game?.hoursPlayed ?? 0;
   return item.progress?.positionSeconds ?? 0;
 }
 
@@ -142,15 +113,13 @@ export function mergeLibraryItems(keep: LibraryItem, drop: LibraryItem): Library
       ...dropMeta,
       ...keepMeta,
       overview: keepMeta.overview || dropMeta.overview,
-      posterUrl: keepMeta.coverUrl || keepMeta.posterUrl || dropMeta.coverUrl || dropMeta.posterUrl,
-      coverUrl: keepMeta.coverUrl || dropMeta.coverUrl,
+      posterUrl: keepMeta.posterUrl || dropMeta.posterUrl,
       backdropUrl: keepMeta.backdropUrl || dropMeta.backdropUrl,
       genres: uniq([...(keepMeta.genres ?? []), ...(dropMeta.genres ?? [])]),
       watchProviders: uniq([
         ...(keepMeta.watchProviders ?? []),
         ...(dropMeta.watchProviders ?? []),
       ]),
-      platforms: uniq([...(keepMeta.platforms ?? []), ...(dropMeta.platforms ?? [])]),
       collectionId: keepMeta.collectionId || dropMeta.collectionId,
       collectionName: keepMeta.collectionName || dropMeta.collectionName,
       collectionPosterUrl: keepMeta.collectionPosterUrl || dropMeta.collectionPosterUrl,
@@ -162,21 +131,6 @@ export function mergeLibraryItems(keep: LibraryItem, drop: LibraryItem): Library
     merged.progress = drop.progress ?? keep.progress;
   } else {
     merged.progress = keep.progress ?? drop.progress;
-  }
-
-  if (keep.game || drop.game) {
-    merged.game = {
-      ownershipState: keep.game?.ownershipState ?? drop.game?.ownershipState ?? 'unknown',
-      playMode:
-        keep.game?.playMode && keep.game.playMode !== 'unknown'
-          ? keep.game.playMode
-          : (drop.game?.playMode ?? 'unknown'),
-      playState: keep.game?.playState ?? drop.game?.playState,
-      platform: keep.game?.platform || drop.game?.platform,
-      hoursPlayed: Math.max(keep.game?.hoursPlayed ?? 0, drop.game?.hoursPlayed ?? 0) || undefined,
-      manualExpectedHours: keep.game?.manualExpectedHours ?? drop.game?.manualExpectedHours,
-      lengthEstimate: keep.game?.lengthEstimate ?? drop.game?.lengthEstimate,
-    };
   }
 
   if (keep.provider === 'manual' && drop.provider !== 'manual') {

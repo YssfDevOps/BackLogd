@@ -1,22 +1,19 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { DEFAULT_LIBRARY_PREFS, loadLibraryPrefs, saveLibraryPrefs } from './libraryPrefs';
 
 describe('libraryPrefs', () => {
-  afterEach(() => {
-    localStorage.clear();
+  beforeEach(() => localStorage.clear());
+
+  it('keeps shows and movies apart', () => {
+    saveLibraryPrefs('tv', { sort: 'title', status: 'up-to-date' });
+    expect(loadLibraryPrefs('tv')).toEqual({ sort: 'title', status: 'up-to-date' });
+    expect(loadLibraryPrefs('movie')).toEqual(DEFAULT_LIBRARY_PREFS);
   });
 
-  it('keeps TV and movie sort/layout separate', () => {
-    saveLibraryPrefs('tv', { ...DEFAULT_LIBRARY_PREFS, layout: 'list', sort: 'title' });
-    saveLibraryPrefs('movie', { ...DEFAULT_LIBRARY_PREFS, layout: 'grid', sort: 'release' });
-    expect(loadLibraryPrefs('tv')).toMatchObject({ layout: 'list', sort: 'title' });
-    expect(loadLibraryPrefs('movie')).toMatchObject({ layout: 'grid', sort: 'release' });
-  });
-
-  it('falls back to the old global layout key only before any per-type prefs exist', () => {
-    localStorage.setItem('backlogd-library-layout', 'list');
-    expect(loadLibraryPrefs('game').layout).toBe('list');
-    saveLibraryPrefs('tv', { ...DEFAULT_LIBRARY_PREFS, layout: 'list' });
-    expect(loadLibraryPrefs('movie').layout).toBe('grid');
+  it('ignores values written by older versions', () => {
+    localStorage.setItem('backlogd-library-prefs-tv', '{"sort":"hours","layout":"list"}');
+    expect(loadLibraryPrefs('tv')).toEqual(DEFAULT_LIBRARY_PREFS);
+    localStorage.setItem('backlogd-library-prefs-tv', 'nope');
+    expect(loadLibraryPrefs('tv')).toEqual(DEFAULT_LIBRARY_PREFS);
   });
 });

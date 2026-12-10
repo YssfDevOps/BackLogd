@@ -32,12 +32,22 @@ describe('LibraryRepository (IndexedDB persistence)', () => {
     expect(all[0].metadata.title).toBe('Persisted');
   });
 
-  it('filters items by media type', async () => {
-    await repo.add(buildLibraryItem({ mediaType: 'tv', metadata: meta('Show') }));
-    await repo.add(buildLibraryItem({ mediaType: 'game', metadata: meta('Game') }));
-    expect(await repo.byType('tv')).toHaveLength(1);
-    expect(await repo.byType('game')).toHaveLength(1);
-    expect(await repo.byType('movie')).toHaveLength(0);
+  it('leaves games from older versions stored but out of the library', async () => {
+    const show = buildLibraryItem({ mediaType: 'tv', metadata: meta('Show') });
+    await repo.add(show);
+    await repo.add({ ...show, localId: 'g', mediaType: 'game' as never });
+    expect((await repo.all()).map((i) => i.localId)).toEqual([show.localId]);
+    expect(await repo.get('g')).toBeDefined();
+  });
+
+  it('replaces the library as a whole and puts single titles back', async () => {
+    const a = buildLibraryItem({ mediaType: 'movie', metadata: meta('A') });
+    const b = buildLibraryItem({ mediaType: 'movie', metadata: meta('B') });
+    await repo.add(a);
+    await repo.replaceAll([b]);
+    expect(await repo.all()).toEqual([b]);
+    await repo.restore(a);
+    expect(await repo.get(a.localId)).toEqual(a);
   });
 
   it('updates user data and refreshes lastActivityAt', async () => {
@@ -91,50 +101,12 @@ describe('LibraryRepository (IndexedDB persistence)', () => {
 
     await repo.clearUpdates();
     expect(await repo.recentUpdates()).toHaveLength(0);
-    expect(await repo.unseenUpdateCount()).toBe(0);
-  });
-
-  it('lists unseen updates newest first', async () => {
-    await repo.addUpdates([
-      {
-        id: 'old',
-        localId: 'a',
-        mediaType: 'movie',
-        title: 'Old',
-        kind: 'released',
-        message: 'Old news',
-        createdAt: '2026-01-01T00:00:00.000Z',
-        seen: false,
-      },
-      {
-        id: 'seen',
-        localId: 'b',
-        mediaType: 'movie',
-        title: 'Seen',
-        kind: 'released',
-        message: 'Already read',
-        createdAt: '2026-02-01T00:00:00.000Z',
-        seen: true,
-      },
-      {
-        id: 'new',
-        localId: 'c',
-        mediaType: 'movie',
-        title: 'New',
-        kind: 'released',
-        message: 'Fresh news',
-        createdAt: '2026-03-01T00:00:00.000Z',
-        seen: false,
-      },
-    ]);
-    const unseen = await repo.unseenUpdates(8);
-    expect(unseen.map((u) => u.id)).toEqual(['new', 'old']);
   });
 
   it('persists and reads settings', async () => {
-    await repo.saveSettings({ id: 'app', theme: 'dark', refreshTtlHours: 12, tmdbApiKey: 'k' });
+    await repo.saveSettings({ id: 'app', theme: 'light', tmdbApiKey: 'k' });
     const settings = await repo.getSettings();
-    expect(settings.refreshTtlHours).toBe(12);
+    expect(settings.theme).toBe('light');
     expect(settings.tmdbApiKey).toBe('k');
   });
 });

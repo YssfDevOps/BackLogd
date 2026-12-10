@@ -1,56 +1,67 @@
 import { describe, expect, it } from 'vitest';
 import {
   canonicalizeWatchProvider,
-  itemHasWatchProvider,
-  pickWatchProviderNames,
+  pickWatchProviders,
+  platformShelves,
   regionFromLocale,
 } from './watchProviders';
 
-describe('regionFromLocale', () => {
-  it('reads the region suffix from a BCP-47 locale', () => {
-    expect(regionFromLocale('en-US')).toBe('US');
-    expect(regionFromLocale('es_MX')).toBe('MX');
-    expect(regionFromLocale('fr')).toBe('US');
-    expect(regionFromLocale(undefined)).toBe('US');
-  });
+describe('canonicalizeWatchProvider', () => {
+  it.each([
+    ['Netflix Standard with Ads', 'Netflix'],
+    ['Amazon Prime Video', 'Prime Video'],
+    ['Amazon Prime Video with Ads', 'Prime Video'],
+    ['Crunchyroll Amazon Channel', 'Crunchyroll'],
+    ['HBO Max', 'Max'],
+    ['HBO Max Amazon Channel', 'Max'],
+    ['Apple TV Plus', 'Apple TV'],
+    ['Movistar Plus+ Ficción Total', 'Movistar Plus+'],
+    ['Disney Plus', 'Disney+'],
+    ['Filmin', 'Filmin'],
+  ])('%s is %s', (raw, name) => expect(canonicalizeWatchProvider(raw)).toBe(name));
 });
 
-describe('pickWatchProviderNames', () => {
+describe('pickWatchProviders', () => {
   const payload = {
     results: {
-      US: {
-        flatrate: [{ provider_name: 'Netflix' }, { provider_name: 'Max' }],
-        rent: [{ provider_name: 'Amazon Video' }],
-        buy: [{ provider_name: 'Apple TV' }],
-      },
       ES: {
-        flatrate: [{ provider_name: 'Disney Plus' }],
+        flatrate: [
+          { provider_name: 'Netflix Standard with Ads', logo_path: '/ads.jpg' },
+          { provider_name: 'Netflix', logo_path: '/n.jpg' },
+        ],
+        rent: [{ provider_name: 'Rakuten TV' }],
       },
+      US: { flatrate: [{ provider_name: 'Hulu' }] },
     },
   };
 
-  it('prefers flatrate names for the requested region', () => {
-    expect(pickWatchProviderNames(payload, 'ES')).toEqual(['Disney+']);
+  it('keeps one entry per service, with its own logo, and no rental shops', () => {
+    expect(pickWatchProviders(payload, 'es')).toEqual([{ name: 'Netflix', logoPath: '/n.jpg' }]);
   });
 
-  it('falls back to US, then the first region, and de-duplicates', () => {
-    expect(pickWatchProviderNames(payload, 'DE')).toEqual([
-      'Netflix',
-      'Max',
-      'Prime Video',
-      'Apple TV',
-    ]);
-    expect(pickWatchProviderNames({ results: {} }, 'US')).toEqual([]);
-    expect(pickWatchProviderNames(undefined, 'US')).toEqual([]);
+  it('does not pretend another country’s services are available here', () => {
+    expect(pickWatchProviders(payload, 'FR')).toEqual([]);
   });
 });
 
-describe('canonicalizeWatchProvider', () => {
-  it('groups Apple, Prime, and Max channel variants', () => {
-    expect(canonicalizeWatchProvider('Apple TV Plus')).toBe('Apple TV');
-    expect(canonicalizeWatchProvider('Apple TV+')).toBe('Apple TV');
-    expect(canonicalizeWatchProvider('Amazon Prime Video')).toBe('Prime Video');
-    expect(canonicalizeWatchProvider('HBO Max Amazon Channel')).toBe('Max');
-    expect(itemHasWatchProvider(['HBO Max Amazon Channel'], 'Max')).toBe(true);
+describe('platformShelves', () => {
+  it('puts shows and movies of one service together', () => {
+    const shelves = platformShelves([
+      { id: 'show', metadata: { watchProviders: ['Netflix', 'Netflix Standard with Ads'] } },
+      { id: 'movie', metadata: { watchProviders: ['Netflix'] } },
+      { id: 'other', metadata: { watchProviders: ['Max'] } },
+    ]);
+    expect(shelves.map((s) => [s.name, s.items.map((i) => i.id)])).toEqual([
+      ['Netflix', ['show', 'movie']],
+      ['Max', ['other']],
+    ]);
+  });
+});
+
+describe('regionFromLocale', () => {
+  it('reads the region from the locale', () => {
+    expect(regionFromLocale('en-GB')).toBe('GB');
+    expect(regionFromLocale('es')).toBe('ES');
+    expect(regionFromLocale(undefined)).toBe('US');
   });
 });

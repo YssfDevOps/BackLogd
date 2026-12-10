@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TmdbProvider } from './tmdb';
+import { addDaysIso } from '../utils/time';
 
 type Route = [fragment: string, body: unknown, status?: number];
 
@@ -117,7 +118,7 @@ describe('TmdbProvider genre resolution', () => {
     expect(details.collectionIndex).toBe(1);
   });
 
-  it('maps season episode counts from a TV detail response', async () => {
+  it('maps season episode counts, without specials, from a TV detail response', async () => {
     stubFetch([
       [
         '/tv/1396',
@@ -143,7 +144,6 @@ describe('TmdbProvider genre resolution', () => {
 
     expect(details.totalSeasons).toBe(5);
     expect(details.seasonEpisodeCounts).toEqual([
-      { season: 0, episodes: 7, name: undefined, airDate: undefined },
       { season: 1, episodes: 7, name: undefined, airDate: undefined },
       { season: 2, episodes: 13, name: undefined, airDate: undefined },
       { season: 5, episodes: 16, name: undefined, airDate: undefined },
@@ -183,7 +183,7 @@ describe('TmdbProvider genre resolution', () => {
       seasonNumber: 2,
       episodeNumber: 1,
       name: 'Good News',
-      stillUrl: expect.stringContaining('/w300/still.jpg'),
+      stillUrl: expect.stringContaining('/w780/still.jpg'),
     });
     expect(episodes[1].name).toBe('Goodbye, Mrs. Selvig');
   });
@@ -191,22 +191,19 @@ describe('TmdbProvider genre resolution', () => {
   it('splits an anime mega-season and attaches theatrical related movies', async () => {
     stubFetch([
       [
-        '/tv/95479/season/1',
-        {
-          episodes: [
-            { season_number: 1, episode_number: 1, name: 'A', air_date: '2020-10-03' },
-            { season_number: 1, episode_number: 24, name: 'B', air_date: '2021-03-27' },
-            { season_number: 1, episode_number: 25, name: 'C', air_date: '2023-07-06' },
-            { season_number: 1, episode_number: 47, name: 'D', air_date: '2023-12-28' },
-            { season_number: 1, episode_number: 48, name: 'E', air_date: '2026-01-09' },
-            { season_number: 1, episode_number: 59, name: 'F', air_date: '2026-03-27' },
-          ],
-        },
-      ],
-      [
         '/tv/95479',
         {
           id: 95479,
+          'season/1': {
+            episodes: [
+              { season_number: 1, episode_number: 1, name: 'A', air_date: '2020-10-03' },
+              { season_number: 1, episode_number: 24, name: 'B', air_date: '2021-03-27' },
+              { season_number: 1, episode_number: 25, name: 'C', air_date: '2023-07-06' },
+              { season_number: 1, episode_number: 47, name: 'D', air_date: '2023-12-28' },
+              { season_number: 1, episode_number: 48, name: 'E', air_date: '2026-01-09' },
+              { season_number: 1, episode_number: 59, name: 'F', air_date: '2026-03-27' },
+            ],
+          },
           name: 'JUJUTSU KAISEN',
           original_name: '呪術廻戦',
           original_language: 'ja',
@@ -281,6 +278,50 @@ describe('TmdbProvider genre resolution', () => {
         posterUrl: expect.stringContaining('/w342/zero.jpg'),
       },
     ]);
+  });
+
+  it('stores every dated episode and its length, and skips finished seasons later', async () => {
+    const episode = (season: number, n: number, air_date: string) => ({
+      season_number: season,
+      episode_number: n,
+      name: `E${n}`,
+      air_date,
+      runtime: 50 + n,
+    });
+    const soon = addDaysIso(3);
+    const later = addDaysIso(10);
+    const fetchMock = stubFetch([
+      [
+        '/tv/9?',
+        {
+          id: 9,
+          name: 'Dexter: Resurrection',
+          status: 'Returning Series',
+          genres: [],
+          first_air_date: '2025-07-13',
+          last_episode_to_air: { season_number: 2, episode_number: 1 },
+          seasons: [
+            { season_number: 1, episode_count: 2 },
+            { season_number: 2, episode_count: 3 },
+          ],
+          'season/1': { episodes: [episode(1, 1, '2025-07-13'), episode(1, 2, '2025-07-20')] },
+          'season/2': {
+            episodes: [episode(2, 1, addDaysIso(-4)), episode(2, 2, soon), episode(2, 3, later)],
+          },
+        },
+      ],
+    ]);
+    const provider = new TmdbProvider('test-key');
+    const details = await provider.getDetails('9', 'tv');
+    expect(details.episodeRuntimes).toEqual({ 1: [51, 52], 2: [51, 52, 53] });
+    expect(details.schedule?.map((e) => e.airDate)).toEqual([addDaysIso(-4), soon, later]);
+
+    fetchMock.mockClear();
+    const again = await provider.getDetails('9', 'tv', details);
+    const appended = fetchMock.mock.calls.map(([url]) => decodeURIComponent(String(url)));
+    expect(appended.some((url) => url.includes('season/1'))).toBe(false);
+    expect(appended.some((url) => url.includes('season/2'))).toBe(true);
+    expect(again.episodeRuntimes).toEqual(details.episodeRuntimes);
   });
 
   it('does not fail the search when the genre list request errors', async () => {

@@ -18,7 +18,7 @@ export interface ImportResult {
 
 export function buildBackup(items: LibraryItem[], settings?: AppSettings): BackupFile {
   const safeSettings: Partial<AppSettings> | undefined = settings
-    ? { theme: settings.theme, refreshTtlHours: settings.refreshTtlHours }
+    ? { theme: settings.theme }
     : undefined;
   return {
     app: 'backlogd',
@@ -51,12 +51,22 @@ export function validateBackup(raw: unknown): ImportResult {
     return { ok: false, error: 'Backup does not contain an items array.' };
   }
   const invalid = data.items.find(
-    (i) => typeof i?.localId !== 'string' || typeof i?.mediaType !== 'string',
+    (i) =>
+      typeof i?.localId !== 'string' ||
+      typeof i?.mediaType !== 'string' ||
+      typeof i?.metadata?.title !== 'string',
   );
   if (invalid) {
     return { ok: false, error: 'Backup contains one or more malformed items.' };
   }
-  return { ok: true, data: data as BackupFile };
+  const items = data.items
+    .filter((i) => i.mediaType === 'tv' || i.mediaType === 'movie')
+    .map((i) => ({
+      ...i,
+      tags: i.tags ?? [],
+      metadata: { ...i.metadata, genres: i.metadata.genres ?? [] },
+    }));
+  return { ok: true, data: { ...(data as BackupFile), items } };
 }
 
 export function parseBackup(text: string): ImportResult {
@@ -72,7 +82,7 @@ export function parseBackup(text: string): ImportResult {
 export type ImportMode = 'replace' | 'merge';
 
 /**
- * Computes the merged item set. In `merge` mode existing items (by localId) are
+ * Computes the merged item set. In `merge` mode existing items are
  * preserved and only genuinely new items are added.
  */
 export function applyImport(
@@ -82,8 +92,11 @@ export function applyImport(
 ): LibraryItem[] {
   if (mode === 'replace') return incoming;
   const byId = new Map(existing.map((i) => [i.localId, i]));
+  const providerKey = (i: LibraryItem) =>
+    i.providerId ? `${i.provider}|${i.mediaType}|${i.providerId}` : i.localId;
+  const known = new Set(existing.map(providerKey));
   for (const item of incoming) {
-    if (!byId.has(item.localId)) byId.set(item.localId, item);
+    if (!byId.has(item.localId) && !known.has(providerKey(item))) byId.set(item.localId, item);
   }
   return Array.from(byId.values());
 }

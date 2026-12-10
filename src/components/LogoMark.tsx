@@ -7,7 +7,7 @@ interface Props {
 
 /**
  * BackLogd mark: a sky-to-blue tile with a light “B”.
- * Unique gradient ids so sidebar + mobile copies do not collide and render black.
+ * Unique gradient ids so several copies do not collide and render black.
  */
 export function LogoMark({ size = 36, className }: Props) {
   const raw = useId().replace(/:/g, '');
@@ -31,7 +31,8 @@ export function LogoMark({ size = 36, className }: Props) {
       <rect width="512" height="512" rx="120" fill={`url(#${tile})`} />
       <path
         fill="#f8fafc"
-        d="M148 112h112c78 0 128 42 128 108 0 44-26 76-70 90l86 90H278l-72-78h-18v78H148V112zm48 48v92h70c36 0 58-18 58-46s-22-46-58-46H196z"
+        fillRule="evenodd"
+        d="M160 112H280C340 112 376 140 376 186C376 217 360 239 332 249C368 258 390 284 390 320C390 370 350 400 286 400H160ZM216 158V231H272C302 231 318 218 318 194C318 170 302 158 272 158ZM216 276V354H280C312 354 330 341 330 315C330 290 312 276 280 276Z"
       />
     </svg>
   );

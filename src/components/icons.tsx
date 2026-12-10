@@ -45,30 +45,11 @@ export function FilmIcon() {
   );
 }
 
-export function GameIcon() {
-  return (
-    <Icon>
-      <rect {...stroke} x="3.4" y="8" width="17.2" height="8.4" rx="4.2" />
-      <path {...stroke} d="M8 10.6v3.2M6.4 12.2h3.2" />
-      <path {...stroke} d="M15.2 11.2h.01M17.1 13.3h.01" />
-    </Icon>
-  );
-}
-
 export function CalendarIcon() {
   return (
     <Icon>
       <rect {...stroke} x="3.5" y="5.5" width="17" height="15" rx="2" />
       <path {...stroke} d="M3.5 10h17M8 3.5v4M16 3.5v4" />
-    </Icon>
-  );
-}
-
-export function PlusIcon() {
-  return (
-    <Icon>
-      <circle {...stroke} cx="12" cy="12" r="8" />
-      <path {...stroke} d="M12 8.6v6.8M8.6 12h6.8" />
     </Icon>
   );
 }
@@ -93,44 +74,6 @@ export function GearIcon() {
   );
 }
 
-export function MenuIcon() {
-  return (
-    <Icon>
-      <path {...stroke} d="M5 7h14M5 12h14M5 17h14" />
-    </Icon>
-  );
-}
-
-export function CloseIcon() {
-  return (
-    <Icon>
-      <path {...stroke} d="M7 7l10 10M17 7 7 17" />
-    </Icon>
-  );
-}
-
-export function GridIcon() {
-  return (
-    <Icon>
-      <rect {...stroke} x="4.2" y="4.2" width="6.4" height="6.4" rx="1.2" />
-      <rect {...stroke} x="13.4" y="4.2" width="6.4" height="6.4" rx="1.2" />
-      <rect {...stroke} x="4.2" y="13.4" width="6.4" height="6.4" rx="1.2" />
-      <rect {...stroke} x="13.4" y="13.4" width="6.4" height="6.4" rx="1.2" />
-    </Icon>
-  );
-}
-
-export function ListIcon() {
-  return (
-    <Icon>
-      <path {...stroke} d="M9 7h10.5M9 12h10.5M9 17h10.5" />
-      <circle {...stroke} cx="5.2" cy="7" r="1" />
-      <circle {...stroke} cx="5.2" cy="12" r="1" />
-      <circle {...stroke} cx="5.2" cy="17" r="1" />
-    </Icon>
-  );
-}
-
 export function SearchIcon() {
   return (
     <Icon>
@@ -146,18 +89,6 @@ export function LayersIcon() {
       <path {...stroke} d="M12 4.6 4.8 8.4 12 12.2l7.2-3.8Z" />
       <path {...stroke} d="M4.8 12.4 12 16.2l7.2-3.8" />
       <path {...stroke} d="M4.8 16.2 12 20l7.2-3.8" />
-    </Icon>
-  );
-}
-
-export function TagIcon() {
-  return (
-    <Icon>
-      <path
-        {...stroke}
-        d="M4.8 12.4 12.2 5A1.8 1.8 0 0 1 13.5 4.5H18.4A1.1 1.1 0 0 1 19.5 5.6v4.9A1.8 1.8 0 0 1 19 11.8l-7.4 7.4a1.4 1.4 0 0 1-2 0L4.8 14.4a1.4 1.4 0 0 1 0-2Z"
-      />
-      <circle {...stroke} cx="16" cy="8.2" r="0.15" />
     </Icon>
   );
 }
@@ -178,25 +109,34 @@ export function ChevronRightIcon() {
   );
 }
 
-export function MoonIcon() {
+export function CheckIcon() {
   return (
     <Icon>
-      <path
-        {...stroke}
-        d="M16.4 13.8A6.3 6.3 0 0 1 10.2 7.2 6.5 6.5 0 1 0 17.2 16a6.2 6.2 0 0 1-.8-2.2Z"
-      />
+      <path {...stroke} strokeWidth={2.2} d="M5.5 12.5 10 17l8.5-9.5" />
     </Icon>
   );
 }
 
-export function SunIcon() {
+export function ChevronDownIcon() {
   return (
     <Icon>
-      <circle {...stroke} cx="12" cy="12" r="3.5" />
-      <path
-        {...stroke}
-        d="M12 5V3.4M12 20.6V19M5 12H3.4M20.6 12H19M7.1 7.1 5.9 5.9M18.1 18.1l-1.2-1.2M7.1 16.9 5.9 18.1M18.1 5.9l-1.2 1.2"
-      />
+      <path {...stroke} strokeWidth={2} d="M7 10l5 5 5-5" />
+    </Icon>
+  );
+}
+
+export function EllipsisIcon() {
+  return (
+    <Icon>
+      <path {...stroke} strokeWidth={3.4} d="M5 12h.01M12 12h.01M19 12h.01" />
+    </Icon>
+  );
+}
+
+export function AddIcon() {
+  return (
+    <Icon>
+      <path {...stroke} strokeWidth={2} d="M12 6v12M6 12h12" />
     </Icon>
   );
 }

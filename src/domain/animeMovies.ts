@@ -34,7 +34,10 @@ export type WatchOrderEntry =
 
 const SKIP_MOVIE =
   /舞台|stage\s*play|on stage|オーケストラ|concert|総集編|special edition|\bcollection\b|特別編集/i;
-const THEATRICAL = /劇場版|\bthe movie\b|infinity castle/i;
+const THEATRICAL = /劇場版|映画|\bmovie\b|\bfilm\b|infinity castle/i;
+
+/** Enough for One Piece or Detective Conan; the shelf scrolls sideways. */
+const MAX_RELATED = 40;
 
 /** Fold a title so 幽☆遊☆白書 and 劇場版「鬼滅の刃」… still share a franchise key. */
 export function normalizeFranchiseName(name: string): string {
@@ -105,7 +108,7 @@ export function pickRelatedAnimeMovies(
   }
   return picked
     .sort((a, b) => (a.releaseDate || '9999').localeCompare(b.releaseDate || '9999'))
-    .slice(0, 8);
+    .slice(0, MAX_RELATED);
 }
 
 export function relatedTitleFromCandidate(movie: RelatedMovieCandidate): RelatedTitle {

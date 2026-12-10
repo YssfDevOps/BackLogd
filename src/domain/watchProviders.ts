@@ -1,85 +1,111 @@
 export interface TmdbWatchProviderEntry {
   provider_id?: number;
   provider_name?: string;
+  logo_path?: string | null;
 }
 
 export interface TmdbWatchProviderRegion {
   flatrate?: TmdbWatchProviderEntry[];
+  free?: TmdbWatchProviderEntry[];
+  ads?: TmdbWatchProviderEntry[];
   rent?: TmdbWatchProviderEntry[];
   buy?: TmdbWatchProviderEntry[];
-  ads?: TmdbWatchProviderEntry[];
 }
 
 export interface TmdbWatchProvidersPayload {
   results?: Record<string, TmdbWatchProviderRegion>;
 }
 
-const MAX_NAMES = 4;
+/** “Crunchyroll Amazon Channel” is Crunchyroll, paid through someone else. */
+const RESELLER = /\s+(amazon|apple tv|roku premium|prime video)\s+channels?$/i;
+/** “Netflix Standard with Ads” is still Netflix. */
+const TIER = /\s+(basic|standard|premium)?\s*with ads$/i;
 
-/** Collapse TMDB channel variants so Apple TV / Prime / Max are not listed three times. */
+const ALIASES: [RegExp, string][] = [
+  [/^sky\s*showtime/i, 'SkyShowtime'],
+  [/^movistar/i, 'Movistar Plus+'],
+  [/^(amazon|prime)( prime)?( video)?$|prime video/i, 'Prime Video'],
+  [/^(hbo )?max( |$)|^hbo( |$)/i, 'Max'],
+  [/^disney/i, 'Disney+'],
+  [/^apple/i, 'Apple TV'],
+  [/^paramount/i, 'Paramount+'],
+  [/^netflix/i, 'Netflix'],
+  [/^youtube/i, 'YouTube'],
+  [/^amc/i, 'AMC+'],
+  [/^filmin/i, 'Filmin'],
+  [/^crunchyroll/i, 'Crunchyroll'],
+];
+
+/** One name per platform, whatever plan or reseller TMDB lists it under. */
 export function canonicalizeWatchProvider(name: string): string {
-  const n = name.trim().toLowerCase();
-  if (!n) return name;
-  if (n.includes('apple')) return 'Apple TV';
-  if (
-    n.includes('prime video') ||
-    n === 'amazon prime' ||
-    n === 'amazon video' ||
-    n === 'prime' ||
-    n === 'amazon'
-  )
-    return 'Prime Video';
-  if (n.includes('hbo max') || n === 'max' || n.startsWith('max ')) return 'Max';
-  if (n.includes('disney')) return 'Disney+';
-  if (n.includes('paramount')) return 'Paramount+';
-  if (n.includes('youtube')) return 'YouTube';
-  if (n.includes('netflix')) return 'Netflix';
-  return name.trim();
+  const base = name.trim().replace(RESELLER, '').replace(TIER, '').trim();
+  for (const [pattern, canonical] of ALIASES) if (pattern.test(base)) return canonical;
+  return base;
 }
 
-export function itemHasWatchProvider(names: string[] | undefined, selected: string): boolean {
-  if (!selected) return true;
-  const want = canonicalizeWatchProvider(selected);
-  return (names ?? []).some((name) => canonicalizeWatchProvider(name) === want);
+/** Canonical, de-duplicated names for a title. */
+export function providersOf(names: string[] | undefined): string[] {
+  return [...new Set((names ?? []).map(canonicalizeWatchProvider).filter(Boolean))];
 }
 
-function namesFrom(entries: TmdbWatchProviderEntry[] | undefined): string[] {
-  if (!entries) return [];
-  return entries
-    .map((entry) => entry.provider_name?.trim())
-    .filter((name): name is string => Boolean(name));
+export interface PickedProvider {
+  name: string;
+  logoPath?: string;
 }
 
-/** Picks a short, de-duplicated list of watch-provider names for a region. */
-export function pickWatchProviderNames(
+/**
+ * Subscription and free services in the given region. Rental stores carry
+ * nearly every movie, and other countries’ services are not “where to watch”.
+ */
+export function pickWatchProviders(
   payload: TmdbWatchProvidersPayload | undefined,
   region: string,
-  fallbackRegion = 'US',
-): string[] {
-  const results = payload?.results;
-  if (!results) return [];
-  const code = region.trim().toUpperCase();
-  const block = results[code] ?? results[fallbackRegion] ?? Object.values(results)[0];
+): PickedProvider[] {
+  const block = payload?.results?.[region.trim().toUpperCase()];
   if (!block) return [];
-
-  const ordered = [
-    ...namesFrom(block.flatrate),
-    ...namesFrom(block.ads),
-    ...namesFrom(block.rent),
-    ...namesFrom(block.buy),
-  ];
-  const unique: string[] = [];
-  for (const name of ordered) {
-    const canonical = canonicalizeWatchProvider(name);
-    if (!unique.includes(canonical)) unique.push(canonical);
-    if (unique.length >= MAX_NAMES) break;
+  const picked = new Map<string, PickedProvider>();
+  for (const entry of [...(block.flatrate ?? []), ...(block.free ?? []), ...(block.ads ?? [])]) {
+    const raw = entry.provider_name?.trim();
+    if (!raw) continue;
+    const name = canonicalizeWatchProvider(raw);
+    const logoPath = entry.logo_path ?? undefined;
+    // Prefer the logo of the service itself over the reseller’s composite.
+    if (!picked.has(name) || raw === name) picked.set(name, { name, logoPath });
   }
-  return unique;
+  return [...picked.values()];
 }
 
-/** Best-effort ISO 3166-1 region from a BCP-47 locale (en-US → US). */
+/** Best-effort ISO 3166-1 region from a BCP-47 locale (en-US → US, es → ES). */
 export function regionFromLocale(locale: string | undefined, fallback = 'US'): string {
-  if (!locale) return fallback;
-  const match = locale.trim().match(/[-_]([A-Za-z]{2})$/);
-  return match ? match[1].toUpperCase() : fallback;
+  const value = locale?.trim();
+  if (!value) return fallback;
+  const match = value.match(/[-_]([A-Za-z]{2})$/);
+  if (match) return match[1].toUpperCase();
+  return value.toLowerCase() === 'es' ? 'ES' : fallback;
+}
+
+export interface PlatformShelf<T> {
+  name: string;
+  logoUrl?: string;
+  items: T[];
+}
+
+/** Library titles grouped by platform, busiest first. */
+export function platformShelves<
+  T extends {
+    metadata: { watchProviders?: string[]; watchProviderLogos?: Record<string, string> };
+  },
+>(items: T[]): PlatformShelf<T>[] {
+  const shelves = new Map<string, PlatformShelf<T>>();
+  for (const item of items) {
+    for (const name of providersOf(item.metadata.watchProviders)) {
+      const shelf = shelves.get(name) ?? { name, items: [] };
+      shelf.logoUrl ??= item.metadata.watchProviderLogos?.[name];
+      shelf.items.push(item);
+      shelves.set(name, shelf);
+    }
+  }
+  return [...shelves.values()].sort(
+    (a, b) => b.items.length - a.items.length || a.name.localeCompare(b.name),
+  );
 }

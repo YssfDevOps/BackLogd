@@ -1,210 +1,208 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { Poster } from '../components/Poster';
+import { computeStats, type GenreRow, type WeekRow } from '../domain/stats';
 import { useAllItems } from '../hooks/useLibrary';
-import { ActivityHeatmap } from '../components/ActivityHeatmap';
-import { TypeLaunch } from '../components/TypeLaunch';
-import { computeStats } from '../domain/stats';
-import { libraryPathFor } from '../domain/activity';
 import { useI18n } from '../i18n/useI18n';
 
+const TOP_LIMIT = 8;
+const GENRE_LIMIT = 8;
+
+/** One question answered well: where did the time go? */
 export function StatsPage() {
   const items = useAllItems();
-  const { t } = useI18n();
-  const stats = useMemo(() => computeStats(items ?? []), [items]);
+  const { t, duration, count, lang } = useI18n();
+  const [expanded, setExpanded] = useState(false);
+  const stats = useMemo(() => computeStats(items ?? [], new Date()), [items]);
+  if (items === undefined) return <div className="page" aria-busy />;
 
-  if (items === undefined) {
+  const total = stats.tvMinutes + stats.movieMinutes;
+  if (total === 0 && stats.episodes === 0 && stats.movies === 0) {
     return (
-      <div>
-        <div className="page-header">
-          <div className="page-title">{t('navStats')}</div>
-        </div>
-        <div className="skeleton" style={{ height: 220 }} />
-      </div>
-    );
-  }
-
-  if (stats.total === 0) {
-    return (
-      <div>
-        <div className="page-header">
-          <div>
-            <div className="page-title">{t('navStats')}</div>
-            <div className="page-subtitle">{t('statsSubtitleEmpty')}</div>
-          </div>
-        </div>
+      <div className="page">
         <div className="empty">
-          <div className="emoji">📊</div>
-          <h3>{t('emptyStats')}</h3>
-          <p>{t('emptyStatsHint')}</p>
-          <Link to="/add" className="btn primary" style={{ marginTop: 14 }}>
-            {t('addSomething')}
-          </Link>
+          <h1>{t('navStats')}</h1>
+          <p>{t('statsEmpty')}</p>
         </div>
       </div>
     );
   }
 
-  const maxMonth = Math.max(1, ...stats.completionsByMonth.map((m) => m.count));
-  const maxGenre = Math.max(1, ...stats.topGenres.map((g) => g.count));
-  const maxHours = Math.max(
-    1,
-    ...(['tv', 'movie', 'game'] as const).map((t) => stats.hoursByType[t]),
-  );
-  const hasGames = stats.gamesOwned + stats.gamesWanted > 0;
-  const hasRatings = stats.ratingBuckets.some((b) => b.count > 0);
+  const days = total / 1440;
+  const longest = stats.topTitles[0]?.minutes ?? 1;
+  const top = expanded ? stats.topTitles : stats.topTitles.slice(0, TOP_LIMIT);
 
   return (
-    <div>
-      <div className="page-header">
+    <div className="page">
+      <header className="stats-lead">
+        <h1>{t('statsTime')}</h1>
+        <p className="stats-total">{duration(total)}</p>
+        {days >= 2 ? (
+          <p className="muted">
+            {t('statsDays', { n: days.toLocaleString(lang, { maximumFractionDigits: 0 }) })}
+          </p>
+        ) : null}
+      </header>
+
+      <dl className="stats-split">
         <div>
-          <div className="page-title">{t('navStats')}</div>
-          <div className="page-subtitle">{t('statsSubtitle')}</div>
+          <dt>{t('navTv')}</dt>
+          <dd>{duration(stats.tvMinutes)}</dd>
+          <dd className="muted">{count(stats.episodes, 'episodesOne', 'episodesMany')}</dd>
         </div>
-      </div>
-
-      <TypeLaunch counts={stats.byType} gameOwned={stats.gamesOwned} />
-
-      <div className="insight-board">
-        <section className="insight-card">
-          <h2>{t('progress')}</h2>
-          <div className="insight-metrics">
-            <InsightStat value={stats.completed} label={t('finished')} />
-            <InsightStat value={stats.byTracking.active} label={t('inProgress')} />
-            <InsightStat value={stats.backlog} label={t('backlog')} />
-            <InsightStat value={stats.rewatchTotal} label={t('rewatches')} />
-          </div>
-        </section>
-
-        <section className="insight-card">
-          <h2>{t('time')}</h2>
-          <div className="insight-metrics insight-metrics-3">
-            <InsightStat
-              value={
-                stats.hoursInvested < 10 ? stats.hoursInvested : Math.round(stats.hoursInvested)
-              }
-              label={t('hoursIn')}
-            />
-            <InsightStat
-              value={stats.backlogHours < 10 ? stats.backlogHours : Math.round(stats.backlogHours)}
-              label={t('hoursLeft')}
-            />
-            <InsightStat
-              value={stats.averageRating ? stats.averageRating.toFixed(1) : '—'}
-              label={t('avgRating')}
-            />
-          </div>
-          <div className="type-bars">
-            {(['tv', 'movie', 'game'] as const).map((kind) => (
-              <div className="type-bar" key={kind}>
-                <span>
-                  {kind === 'tv' ? t('navTv') : kind === 'movie' ? t('navMovies') : t('navGames')}
-                </span>
-                <div className="type-bar-track">
-                  <div
-                    className="type-bar-fill"
-                    style={{ width: `${(stats.hoursByType[kind] / maxHours) * 100}%` }}
-                  />
-                </div>
-                <strong>{stats.hoursByType[kind]}h</strong>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        {hasGames || hasRatings ? (
-          <div className="insight-pair">
-            {hasGames ? (
-              <section className="insight-card">
-                <h2>{t('navGames')}</h2>
-                <div className="insight-metrics">
-                  <InsightStat value={stats.gamesOwned} label={t('owned')} />
-                  <InsightStat value={stats.gamesWanted} label={t('want')} />
-                  <InsightStat value={stats.byGamePlay.playing} label={t('playing')} />
-                  <InsightStat value={stats.gamesBeaten} label={t('beaten')} />
-                </div>
-              </section>
-            ) : null}
-            {hasRatings ? (
-              <section className="insight-card">
-                <h2>{t('ratings')}</h2>
-                <div className="bars">
-                  {stats.ratingBuckets.map((b) => (
-                    <div className="bar-col" key={b.score}>
-                      <div className="bar-track">
-                        <div
-                          className="bar-fill"
-                          style={{
-                            height: `${(b.count / Math.max(1, ...stats.ratingBuckets.map((x) => x.count))) * 100}%`,
-                          }}
-                          title={`${b.count} rated ${b.score}`}
-                        />
-                      </div>
-                      <div className="bar-value">{b.count}</div>
-                      <div className="bar-label">{b.score}</div>
-                    </div>
-                  ))}
-                </div>
-              </section>
-            ) : null}
+        <div>
+          <dt>{t('navMovies')}</dt>
+          <dd>{duration(stats.movieMinutes)}</dd>
+          <dd className="muted">{count(stats.movies, 'moviesOne', 'moviesMany')}</dd>
+        </div>
+        {stats.backlogMinutes > 0 ? (
+          <div>
+            <dt>{t('statsBacklog')}</dt>
+            <dd>{duration(stats.backlogMinutes)}</dd>
+            <dd className="muted">{t('statsBacklogBody', { n: stats.backlogTitles })}</dd>
           </div>
         ) : null}
+      </dl>
 
-        <div className="insight-pair">
-          <section className="insight-card">
-            <h2>{t('last6Months')}</h2>
-            <div className="bars">
-              {stats.completionsByMonth.map((m) => (
-                <div className="bar-col" key={m.month}>
-                  <div className="bar-track">
-                    <div
-                      className="bar-fill"
-                      style={{ height: `${(m.count / maxMonth) * 100}%` }}
-                      title={`${m.count} completed`}
-                    />
-                  </div>
-                  <div className="bar-value">{m.count}</div>
-                  <div className="bar-label">{m.label}</div>
-                </div>
-              ))}
-            </div>
-          </section>
-
-          <section className="insight-card">
-            <h2>{t('finishCalendar')}</h2>
-            <ActivityHeatmap days={stats.heatmap} />
-          </section>
-        </div>
-
-        <section className="insight-card insight-wide">
-          <h2>{t('topGenres')}</h2>
-          {stats.topGenres.length === 0 ? (
-            <div className="notice">{t('addGenresHint')}</div>
-          ) : (
-            stats.topGenres.slice(0, 6).map((g) => (
-              <Link
-                className="genre-row"
-                key={g.genre}
-                to={`${libraryPathFor('movie')}?genre=${encodeURIComponent(g.genre)}`}
-              >
-                <div className="genre-name">{g.genre}</div>
-                <div className="genre-track">
-                  <div className="genre-fill" style={{ width: `${(g.count / maxGenre) * 100}%` }} />
-                </div>
-                <div className="genre-count">{g.count}</div>
+      <section>
+        <header className="section-head">
+          <div>
+            <h2>{t('statsTop')}</h2>
+            <p>{t('statsTopHint')}</p>
+          </div>
+          {stats.topTitles.length > TOP_LIMIT ? (
+            <button
+              type="button"
+              className="text-link"
+              aria-expanded={expanded}
+              onClick={() => setExpanded((v) => !v)}
+            >
+              {t(expanded ? 'showLess' : 'showAll')}
+            </button>
+          ) : null}
+        </header>
+        <ol className="time-list">
+          {top.map(({ item, minutes }) => (
+            <li key={item.localId}>
+              <Link to={`/title/${item.localId}`}>
+                <Poster
+                  src={item.metadata.posterUrl}
+                  title={item.metadata.title}
+                  className="poster"
+                />
+                <span className="card-title">{item.metadata.title}</span>
+                <span className="time-value">{duration(minutes)}</span>
+                <span className="rank-bar" aria-hidden>
+                  <span style={{ width: `${(minutes / longest) * 100}%` }} />
+                </span>
               </Link>
-            ))
-          )}
+            </li>
+          ))}
+        </ol>
+        {stats.missingRuntime.length > 0 ? (
+          <p className="muted small">
+            {count(stats.missingRuntime.length, 'statsMissingOne', 'statsMissingMany')}
+          </p>
+        ) : null}
+      </section>
+
+      <div className="stats-pair">
+        <section>
+          <header className="section-head">
+            <div>
+              <h2>{t('statsWeeks')}</h2>
+              <p>{t(stats.hasActivity ? 'statsWeeksHint' : 'statsWeeksEmpty')}</p>
+            </div>
+          </header>
+          {stats.hasActivity ? <Weeks weeks={stats.weeks} /> : null}
+        </section>
+        <section>
+          <header className="section-head">
+            <div>
+              <h2>{t('statsGenres')}</h2>
+              <p>{t('statsGenresHint')}</p>
+            </div>
+          </header>
+          <Genres rows={stats.genres.slice(0, GENRE_LIMIT)} />
         </section>
       </div>
     </div>
   );
 }
 
-function InsightStat({ value, label }: { value: number | string; label: string }) {
+function Genres({ rows }: { rows: GenreRow[] }) {
+  const { genre, duration } = useI18n();
+  const longest = rows[0]?.minutes ?? 1;
   return (
-    <div className="insight-stat">
-      <div className="num">{value}</div>
-      <div className="label">{label}</div>
+    <ul className="genre-list">
+      {rows.map((row) => (
+        <li key={row.genre}>
+          <span>{genre(row.genre)}</span>
+          <span className="time-value">{duration(row.minutes)}</span>
+          <span className="rank-bar" aria-hidden>
+            <span style={{ width: `${(row.minutes / longest) * 100}%` }} />
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Rounds the top of the axis up to hours that split in two cleanly. */
+function niceHours(hours: number): number {
+  return [2, 4, 6, 10, 20, 30, 40, 60, 80, 100].find((n) => n >= hours) ?? Math.ceil(hours);
+}
+
+function Weeks({ weeks }: { weeks: WeekRow[] }) {
+  const { t, date, duration, count } = useI18n();
+  const top = niceHours(Math.max(...weeks.map((w) => w.minutes)) / 60);
+  const short = (iso: string) => date(iso, { day: 'numeric', month: 'short' });
+
+  return (
+    <div className="weeks">
+      <div className="weeks-axis" aria-hidden>
+        {[top, top / 2, 0].map((h) => (
+          <span key={h}>{t('hoursOnly', { h })}</span>
+        ))}
+      </div>
+      <ol className="weeks-plot">
+        {weeks.map((week, index) => {
+          const detail = [
+            week.episodes > 0 && count(week.episodes, 'episodesOne', 'episodesMany'),
+            week.movies > 0 && count(week.movies, 'moviesOne', 'moviesMany'),
+          ]
+            .filter(Boolean)
+            .join(', ');
+          return (
+            <li
+              key={week.start}
+              tabIndex={0}
+              aria-label={[
+                t('statsWeekOf', { date: short(week.start) }),
+                duration(week.minutes),
+                detail,
+              ]
+                .filter(Boolean)
+                .join(', ')}
+            >
+              <span
+                className="week-bar"
+                style={{ height: `${(week.minutes / 60 / top) * 100}%` }}
+              />
+              {index % 4 === 0 || index === weeks.length - 1 ? (
+                <span className="week-label" aria-hidden>
+                  {short(week.start)}
+                </span>
+              ) : null}
+              <span className="chart-tip" aria-hidden>
+                <strong>{duration(week.minutes)}</strong>
+                <span>{t('statsWeekOf', { date: short(week.start) })}</span>
+                {detail ? <span>{detail}</span> : null}
+              </span>
+            </li>
+          );
+        })}
+      </ol>
     </div>
   );
 }

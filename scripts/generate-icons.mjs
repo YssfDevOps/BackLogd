@@ -58,29 +58,35 @@ function inRoundedRect(x, y, size, radius) {
 
 // Outer B from public/favicon.svg, cubic segments sampled.
 const OUTER = [
-  [148, 112],
-  [260, 112],
-  ...cubic([260, 112], [338, 112], [388, 154], [388, 220], 16).slice(1),
-  ...cubic([388, 220], [388, 264], [362, 296], [318, 310], 16).slice(1),
-  [404, 400],
-  [278, 400],
-  [206, 322],
-  [188, 322],
-  [188, 400],
-  [148, 400],
+  [160, 112],
+  [280, 112],
+  ...cubic([280, 112], [340, 112], [376, 140], [376, 186], 16).slice(1),
+  ...cubic([376, 186], [376, 217], [360, 239], [332, 249], 16).slice(1),
+  ...cubic([332, 249], [368, 258], [390, 284], [390, 320], 16).slice(1),
+  ...cubic([390, 320], [390, 370], [350, 400], [286, 400], 16).slice(1),
+  [160, 400],
 ];
 
-// Counter (hole) of the B.
-const HOLE = [
-  [196, 160],
-  [196, 252],
-  [266, 252],
-  ...cubic([266, 252], [302, 252], [324, 234], [324, 206], 12).slice(1),
-  ...cubic([324, 206], [324, 178], [302, 160], [266, 160], 12).slice(1),
+// The two counters of the B.
+const HOLES = [
+  [
+    [216, 158],
+    [216, 231],
+    [272, 231],
+    ...cubic([272, 231], [302, 231], [318, 218], [318, 194], 12).slice(1),
+    ...cubic([318, 194], [318, 170], [302, 158], [272, 158], 12).slice(1),
+  ],
+  [
+    [216, 276],
+    [216, 354],
+    [280, 354],
+    ...cubic([280, 354], [312, 354], [330, 341], [330, 315], 12).slice(1),
+    ...cubic([330, 315], [330, 290], [312, 276], [280, 276], 12).slice(1),
+  ],
 ];
 
 function inLetter(x, y) {
-  return pointInPolygon(x, y, OUTER) && !pointInPolygon(x, y, HOLE);
+  return pointInPolygon(x, y, OUTER) && !HOLES.some((hole) => pointInPolygon(x, y, hole));
 }
 
 function sample(rx, ry, { rounded, pad = 0 }) {

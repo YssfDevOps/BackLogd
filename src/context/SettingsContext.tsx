@@ -9,27 +9,22 @@ import {
 } from 'react';
 import { libraryRepository } from '../db/repository';
 import { DEFAULT_SETTINGS, type AppSettings } from '../domain/types';
-import { ProviderRegistry } from '../providers/registry';
-import { accentForTheme } from '../domain/accent';
-import { bcp47 } from '../i18n/messages';
+import { TmdbProvider } from '../providers/tmdb';
+import { resolveLocale } from '../i18n/messages';
 
 interface SettingsContextValue {
   settings: AppSettings;
   loading: boolean;
-  registry: ProviderRegistry;
+  tmdb: TmdbProvider;
   updateSettings: (changes: Partial<AppSettings>) => Promise<void>;
 }
 
 const SettingsContext = createContext<SettingsContextValue | null>(null);
 
-/** Seeds credential defaults from Vite env only for local dev convenience. */
+/** Seeds the key from Vite env only for local dev convenience. */
 function envDefaults(): Partial<AppSettings> {
-  const tmdb = import.meta.env.VITE_TMDB_API_KEY as string | undefined;
-  const rawg = import.meta.env.VITE_RAWG_API_KEY as string | undefined;
-  return {
-    ...(tmdb ? { tmdbApiKey: tmdb } : {}),
-    ...(rawg ? { rawgApiKey: rawg } : {}),
-  };
+  const key = import.meta.env.VITE_TMDB_API_KEY as string | undefined;
+  return key ? { tmdbApiKey: key } : {};
 }
 
 export function SettingsProvider({ children }: { children: ReactNode }) {
@@ -49,19 +44,20 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    const theme = settings.theme === 'light' ? 'light' : 'dark';
-    const accent = accentForTheme(theme, settings);
-    const lang = bcp47(settings.locale);
-    const density = settings.density === 'compact' ? 'compact' : 'comfortable';
-    document.documentElement.dataset.theme = theme;
-    document.documentElement.dataset.accent = accent;
-    document.documentElement.dataset.density = density;
-    document.documentElement.lang = lang;
-    document.documentElement.style.colorScheme = theme;
-    document
-      .querySelector('meta[name="theme-color"]')
-      ?.setAttribute('content', theme === 'light' ? '#eef2f7' : '#070b14');
-  }, [settings]);
+    const root = document.documentElement;
+    root.lang = resolveLocale(settings.locale);
+    const system = window.matchMedia?.('(prefers-color-scheme: light)');
+    const apply = () => {
+      const light = settings.theme === 'light' || (settings.theme === 'system' && system?.matches);
+      root.dataset.theme = light ? 'light' : 'dark';
+      document
+        .querySelector('meta[name="theme-color"]')
+        ?.setAttribute('content', light ? '#f5f5f7' : '#000000');
+    };
+    apply();
+    system?.addEventListener?.('change', apply);
+    return () => system?.removeEventListener?.('change', apply);
+  }, [settings.theme, settings.locale]);
 
   const updateSettings = useCallback(
     async (changes: Partial<AppSettings>) => {
@@ -72,25 +68,14 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     [settings],
   );
 
-  const registry = useMemo(
-    () =>
-      new ProviderRegistry({
-        tmdbApiKey: settings.tmdbApiKey,
-        rawgApiKey: settings.rawgApiKey,
-        gameLengthProxyUrl: settings.gameLengthProxyUrl,
-        watchProviderRegion: settings.watchProviderRegion,
-      }),
-    [
-      settings.tmdbApiKey,
-      settings.rawgApiKey,
-      settings.gameLengthProxyUrl,
-      settings.watchProviderRegion,
-    ],
+  const tmdb = useMemo(
+    () => new TmdbProvider(settings.tmdbApiKey, settings.watchProviderRegion),
+    [settings.tmdbApiKey, settings.watchProviderRegion],
   );
 
   const value = useMemo(
-    () => ({ settings, loading, registry, updateSettings }),
-    [settings, loading, registry, updateSettings],
+    () => ({ settings, loading, tmdb, updateSettings }),
+    [settings, loading, tmdb, updateSettings],
   );
 
   return <SettingsContext.Provider value={value}>{children}</SettingsContext.Provider>;

@@ -1,7 +1,5 @@
-import { displayPosterUrl } from '../domain/covers';
 import type { LibraryItem } from '../domain/types';
-import { MEDIA_LABELS } from '../domain/media';
-import { formatReleaseLabel } from './time';
+import { releaseYear } from './time';
 
 function loadImage(url: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
@@ -58,12 +56,12 @@ export async function downloadShareCard(item: LibraryItem): Promise<void> {
   if (!ctx) throw new Error('canvas');
 
   const bg = ctx.createLinearGradient(0, 0, width, height);
-  bg.addColorStop(0, '#0b1220');
-  bg.addColorStop(1, '#1e3a5f');
+  bg.addColorStop(0, '#1c1c1e');
+  bg.addColorStop(1, '#000000');
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, width, height);
 
-  const poster = displayPosterUrl(item.metadata);
+  const poster = item.metadata.posterUrl;
   if (poster) {
     try {
       const img = await loadImage(poster);
@@ -88,19 +86,19 @@ export async function downloadShareCard(item: LibraryItem): Promise<void> {
   roundRect(ctx, 40, 780, width - 80, 250, 24);
   ctx.fill();
 
-  ctx.fillStyle = '#7dd3fc';
-  ctx.font = '600 22px Inter, system-ui, sans-serif';
-  ctx.fillText(`${MEDIA_LABELS[item.mediaType]} · BackLogd`, 64, 828);
+  ctx.fillStyle = '#409cff';
+  ctx.font = "600 22px 'Inter Variable', system-ui, sans-serif";
+  ctx.fillText(`BackLogd`, 64, 828);
 
   ctx.fillStyle = '#f4f7fb';
-  ctx.font = '800 42px Inter, system-ui, sans-serif';
+  ctx.font = "800 42px 'Inter Variable', system-ui, sans-serif";
   const titleLines = wrapText(ctx, item.metadata.title, width - 140);
   titleLines.forEach((line, i) => ctx.fillText(line, 64, 888 + i * 48));
 
-  const year = formatReleaseLabel(item.metadata.releaseDate, 'year');
+  const year = releaseYear(item.metadata.releaseDate);
   const rating = item.personalRating != null ? ` · ${item.personalRating}/10` : '';
-  ctx.fillStyle = '#94a3b8';
-  ctx.font = '600 22px Inter, system-ui, sans-serif';
+  ctx.fillStyle = '#98989d';
+  ctx.font = "600 22px 'Inter Variable', system-ui, sans-serif";
   ctx.fillText(`${year}${rating}`, 64, 888 + titleLines.length * 48 + 8);
 
   const blob = await new Promise<Blob>((resolve, reject) => {

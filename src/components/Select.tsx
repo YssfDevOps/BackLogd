@@ -1,5 +1,6 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
+import { CheckIcon, ChevronDownIcon } from './icons';
 
 export interface SelectOption<T extends string> {
   value: T;
@@ -21,7 +22,7 @@ function indexOfValue<T extends string>(options: SelectOption<T>[], value: T): n
   return idx < 0 ? 0 : idx;
 }
 
-/** Custom listbox. The menu is portaled so Add-page rows never clip or overlap it. */
+/** Custom listbox. The menu is portaled so nothing can clip it. */
 export function Select<T extends string>({
   value,
   options,
@@ -35,7 +36,7 @@ export function Select<T extends string>({
   const selectId = id ?? autoId;
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(() => indexOfValue(options, value));
-  const [box, setBox] = useState({ top: 0, left: 0, width: 0, maxHeight: 240 });
+  const [box, setBox] = useState<CSSProperties>({});
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const current = options.find((o) => o.value === value)?.label ?? value;
@@ -44,21 +45,16 @@ export function Select<T extends string>({
     const el = triggerRef.current;
     if (!el) return;
     const r = el.getBoundingClientRect();
-    const pad = 8;
-    const estimated = Math.min(280, options.length * 38 + 16);
-    const spaceBelow = window.innerHeight - r.bottom - pad;
-    const spaceAbove = r.top - pad;
-    const inResult = Boolean(el.closest('.result'));
-    const openUp =
-      (inResult && spaceAbove >= Math.min(estimated, 160)) ||
-      (spaceBelow < estimated && spaceAbove > spaceBelow);
-    const maxHeight = Math.max(120, openUp ? spaceAbove - 6 : spaceBelow - 6);
-    const top = openUp ? r.top - Math.min(estimated, maxHeight) - 6 : r.bottom + 6;
+    const gap = 6;
+    const below = window.innerHeight - r.bottom - gap * 2;
+    const above = r.top - gap * 2;
+    const openUp = below < Math.min(320, options.length * 40 + 12) && above > below;
+    const width = Math.max(r.width, 190);
     setBox({
-      top,
-      left: r.left,
-      width: Math.max(r.width, 160),
-      maxHeight,
+      ...(openUp ? { bottom: window.innerHeight - r.top + gap } : { top: r.bottom + gap }),
+      left: Math.max(8, Math.min(r.left, window.innerWidth - width - 8)),
+      minWidth: width,
+      maxHeight: Math.min(360, openUp ? above : below),
     });
   };
 
@@ -161,23 +157,16 @@ export function Select<T extends string>({
         onKeyDown={onTriggerKeyDown}
       >
         <span>{current}</span>
-        <span className="select-caret" aria-hidden>
-          ▾
-        </span>
+        <ChevronDownIcon />
       </button>
       {open
         ? createPortal(
             <ul
               id={`${selectId}-menu`}
-              className="select-menu select-menu-fixed"
+              className="select-menu"
               role="listbox"
               aria-labelledby={selectId}
-              style={{
-                top: box.top,
-                left: box.left,
-                width: box.width,
-                maxHeight: box.maxHeight,
-              }}
+              style={box}
             >
               {options.map((option, index) => (
                 <li key={option.value} role="none">
@@ -192,6 +181,7 @@ export function Select<T extends string>({
                     onClick={() => commit(option.value)}
                   >
                     {option.label}
+                    {option.value === value ? <CheckIcon /> : null}
                   </button>
                 </li>
               ))}

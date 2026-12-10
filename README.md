@@ -1,116 +1,54 @@
 <p align="center">
-  <img src="docs/hero.svg" alt="BackLogd — Watch. Play. Track." width="720" />
+  <img src="docs/hero.svg" alt="BackLogd" width="720" />
 </p>
 
-<p align="center">
-  <img alt="Local-first" src="https://img.shields.io/badge/data-local--first-5eead4?style=for-the-badge&labelColor=0a0a0d" />
-  <img alt="PWA" src="https://img.shields.io/badge/install-PWA-67e8f9?style=for-the-badge&labelColor=0a0a0d" />
-  <img alt="No accounts" src="https://img.shields.io/badge/accounts-none-f5d56e?style=for-the-badge&labelColor=0a0a0d" />
-  <img alt="License" src="https://img.shields.io/badge/license-MIT-8f8c84?style=for-the-badge&labelColor=0a0a0d" />
-</p>
+# BackLogd
 
-<h1 align="center">BackLogd</h1>
+Keep track of the shows and movies you watch. Your library lives in your browser: no account, no server, works offline.
 
-<p align="center">
-  <strong>A cinematic, local-first tracker for TV, movies, and games.</strong><br />
-  Know what you are watching, playing, waiting for — and what to put on next.
-</p>
+**[Open the app](https://yssfdevops.github.io/BackLogd/)**
 
-<p align="center">
-  <a href="https://yssfdevops.github.io/BackLogd/"><b>Live app</b></a>
-  ·
-  <a href="#use-it">Install</a>
-  ·
-  <a href="#features">Features</a>
-  ·
-  <a href="./docs/ARCHITECTURE.md">Architecture</a>
-</p>
+## What it does
 
----
-
-BackLogd is a static Progressive Web App. Your library lives in **your browser** (IndexedDB). There is no server account, no cloud lock-in, and no hosting bill for your data. Clone it, add free API keys, and you have an independent copy.
-
-|         |                                                                                   |
-| ------- | --------------------------------------------------------------------------------- |
-| Privacy | Nothing leaves the device unless you export a backup or call TMDB / RAWG yourself |
-| Feel    | Cool dark + light themes, wide cinema title cards, poster grids                   |
-| Offline | Installable PWA; the library keeps working without a network                      |
-
-## Features
-
-- **Home that feels like a catalog** — Continue watching / playing, want-to-buy, waiting-for-next, and Recent as grids. Empty sections stay hidden.
-- **Search & add** — TMDB (TV, movies, anime) and RAWG (games), or a **manual entry with no key**. Movie/TV details include **Where to watch**.
-- **Progress that stays honest** — TV season/episode caps, movie percent watched, games split **Owned vs Want to buy**. Status dropdowns are the source of truth.
-- **Shelves** — **#tag shelves** plus grouped streaming services.
-- **Stats** — finish calendar, hours invested, ratings, and genre breakdown.
-- **What's new** — refresh events appear on Home. **Got it** deletes them. Storage is capped at the newest 24.
-- **Local-first** — Dexie/IndexedDB, JSON export/import, installable PWA.
+- **Home** shows what you are watching, the next episode to tick off, and what comes out in the next two weeks.
+- **Shows and Movies** are sorted by status. The status follows from the episodes you mark: watching, up to date, finished.
+- **Each title has its own page** with every season and episode, the order to watch an anime’s seasons and movies, your rating and your notes.
+- **Calendar** with every scheduled episode and release, not only the next one.
+- **Collections** groups your titles by streaming service and by movie saga, including the parts you are missing.
+- **Statistics** count the real length of every episode you have seen.
+- Anything you mark, change or remove can be undone.
 
 ## Use it
 
-### Website + Install as app
+1. Open the [app](https://yssfdevops.github.io/BackLogd/). In Chrome or Edge you can install it from the address bar.
+2. Get a free key at [themoviedb.org](https://www.themoviedb.org/settings/api) and paste it in **Settings**. Without a key you can still add titles by hand.
 
-1. Enable **Settings → Pages → Source = GitHub Actions** on this repo (once).
-2. Open **https://yssfdevops.github.io/BackLogd/**.
-3. In Chrome, **Install BackLogd** from the address bar.
+### On your own computer
 
-Paste TMDB / RAWG keys once in **Settings**. Time-to-beat is optional (see IGDB below).
+Install [Node.js 20+](https://nodejs.org/), clone the repository, then run `scripts/Start-BackLogd.bat` (Windows), `scripts/start-backlogd.sh` (Mac and Linux), or `npm ci` once and `npm start`. It opens http://localhost:4173.
 
-### One-click on this PC
+The library belongs to the address you open: the one at localhost and the one on the website are separate. Use a copy to move between them.
 
-Install [Node.js 20+](https://nodejs.org/), clone, then:
+## Your data
 
-- **Windows:** `scripts/Start-BackLogd.bat`
-- **Mac/Linux:** `chmod +x scripts/start-backlogd.sh && ./scripts/start-backlogd.sh`
-- or `npm ci` once, then `npm start`
+Everything is stored in IndexedDB in your browser. **Settings → Save a copy** downloads a JSON file with your titles, progress, ratings and notes; **Restore a copy** brings it back, adding what is missing or replacing everything. Keys are never part of a copy.
 
-That serves **http://localhost:4173**. Leave the window open while you use the app.
-
-### Why a tiny server exists
-
-Browsers will not run a raw folder of files. GitHub Pages or `npm start` only _serves_ the app. Your **library is not on that server**.
-
-### IGDB (optional)
-
-TMDB and RAWG keys belong in Settings. IGDB needs a Twitch **Client Secret**, so it never ships in the public site.
-
-- Skip it and type **My expected hours**.
-- Local: copy `.env.example` → `.env`, add `TWITCH_CLIENT_ID` / `TWITCH_CLIENT_SECRET`, then `npm start`.
-
-## Tech stack
-
-| Concern       | Choice                               |
-| ------------- | ------------------------------------ |
-| Language      | TypeScript (strict)                  |
-| UI            | React 19 + React Router              |
-| Build         | Vite 6                               |
-| Offline / PWA | `vite-plugin-pwa` (Workbox)          |
-| Database      | IndexedDB via Dexie                  |
-| Metadata      | TMDB, RAWG, optional IGDB            |
-| Tests         | Vitest + Testing Library, Playwright |
-| Quality       | ESLint + Prettier                    |
+## Development
 
 ```bash
-npm start                 # production app + open http://localhost:4173
-npm run dev               # hot-reload at http://localhost:5173
-npm run build             # type-check + production build
-npm run test              # Vitest
-npm run test:e2e          # Playwright
+npm run dev        # http://localhost:5173
+npm run typecheck
+npm run lint
+npm run test       # Vitest
+npm run test:e2e   # Playwright
+npm run build
 ```
 
-## Architecture
-
-Provider metadata and your progress are stored separately, so a refresh cannot overwrite ratings, notes, or hours. The UI talks to `LibraryRepository` and provider interfaces — not raw API payloads.
-
-See [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md) for the layer-by-layer tour and [`docs/product-spec.md`](./docs/product-spec.md) for the original product brief.
-
-## Backup
-
-**Settings → Backup & data** exports a JSON file (merge or replace on import). API keys are excluded on purpose. Exporting is your backup.
+TypeScript, React 19, React Router, Vite, Dexie and Workbox. Pushing to `main` deploys to GitHub Pages. See [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md) and [docs/product-spec.md](./docs/product-spec.md).
 
 ## Attribution
 
-This product uses the **TMDB** API but is not endorsed or certified by TMDB. Game metadata is from **RAWG**. Completion-time estimates, when configured, are from **IGDB**. Trademarks belong to their owners.
+This product uses the TMDB API but is not endorsed or certified by TMDB. Streaming availability by JustWatch.
 
 ## License
 

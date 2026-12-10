@@ -147,16 +147,13 @@ export function displaySeasonForProgress(
   season: number,
   episode: number,
 ): DisplaySeason | undefined {
-  const real = displays.filter((d) => d.tmdbSeason > 0);
   return (
-    real.find(
+    displays.find(
       (d) =>
         d.tmdbSeason === season &&
         (d.startEpisode === undefined ||
           (episode >= d.startEpisode && episode <= (d.endEpisode ?? episode))),
-    ) ??
-    real.find((d) => d.tmdbSeason === season) ??
-    displays.find((d) => d.tmdbSeason === season)
+    ) ?? displays.filter((d) => d.tmdbSeason === season).at(-1)
   );
 }
 
@@ -186,21 +183,9 @@ export function displaySeasonsFor(input: {
   slices?: SeasonSlice[];
   liveBySeason?: Record<number, EpisodeAir[]>;
   anime: boolean;
-  showSpecials: boolean;
   fallbackSeasonCount: number;
 }): DisplaySeason[] {
   const real = [...input.seasons].filter((s) => s.season > 0).sort((a, b) => a.season - b.season);
-  const specials = input.showSpecials
-    ? input.seasons
-        .filter((s) => s.season === 0)
-        .map((s) => ({
-          id: wholeSeasonId(0),
-          label: s.name?.trim() || 'Specials',
-          tmdbSeason: 0,
-          airDate: s.airDate,
-        }))
-    : [];
-
   const onlyMega = real.length === 1;
   const slices = input.slices?.length
     ? input.slices
@@ -275,7 +260,7 @@ export function displaySeasonsFor(input: {
     }));
   }
 
-  return [...specials, ...body];
+  return body;
 }
 
 function looksLikeSeasonLabel(label: string): boolean {
@@ -289,7 +274,7 @@ function sequentialSeasonLabels(body: DisplaySeason[]): DisplaySeason[] {
   return body.map((d, i) => ({ ...d, label: `Season ${i + 1}` }));
 }
 
-/** Display seasons for a library title (specials hidden). */
+/** Display seasons for a library title. */
 export function tvDisplaySeasons(
   item: Pick<LibraryItem, 'metadata' | 'progress'>,
 ): DisplaySeason[] {
@@ -297,7 +282,6 @@ export function tvDisplaySeasons(
     seasons: item.metadata.seasonEpisodeCounts ?? [],
     slices: item.metadata.seasonSlices,
     anime: isAnime(item),
-    showSpecials: false,
     fallbackSeasonCount: Math.max(
       1,
       item.metadata.totalSeasons ?? item.progress?.seasonNumber ?? 1,
@@ -305,38 +289,21 @@ export function tvDisplaySeasons(
   }).filter((d) => d.tmdbSeason > 0);
 }
 
-/** 1-based season the user sees (Season 3 of a TMDB mega-dump, not S1). */
-export function displaySeasonIndex(
+/** Where an episode sits in the seasons people see: T3 E12, not S1 E59. */
+export function displayEpisode(
   item: Pick<LibraryItem, 'metadata' | 'progress'>,
-  season = item.progress?.seasonNumber ?? 1,
-  episode = item.progress?.episodeNumber ?? 1,
-): number {
+  ref: { season: number; episode: number },
+): { season: number; episode: number } {
   const displays = tvDisplaySeasons(item);
-  const current = displaySeasonForProgress(displays, season, episode);
-  const idx = current ? displays.findIndex((d) => d.id === current.id) : -1;
-  return idx >= 0 ? idx + 1 : season;
-}
-
-/**
- * Season the Waiting shelf / status banner should name. After Jujutsu Kaisen’s
- * three split cours, that is Season 4 — not TMDB’s leftover Season 2.
- */
-export function nextWaitingSeasonNumber(item: Pick<LibraryItem, 'metadata' | 'progress'>): number {
-  return displaySeasonIndex(item) + 1;
-}
-
-/** Compact S3·E12 line for cards, using display seasons. */
-export function displayProgressCode(
-  item: Pick<LibraryItem, 'mediaType' | 'metadata' | 'progress'>,
-): string | undefined {
-  if (item.mediaType !== 'tv' || item.progress?.seasonNumber === undefined) return undefined;
-  const displays = tvDisplaySeasons(item);
-  const current = displaySeasonForProgress(
-    displays,
-    item.progress.seasonNumber,
-    item.progress.episodeNumber ?? 1,
-  );
-  const season = displaySeasonIndex(item);
-  const episode = displayEpisodeNumber(item.progress.episodeNumber ?? 1, current);
-  return `S${season}·E${episode}`;
+  const current = displaySeasonForProgress(displays, ref.season, ref.episode);
+  const sliced = displays.some((d) => d.startEpisode !== undefined);
+  if (!current || !sliced) {
+    // A season that is dated but not listed yet comes after the ones we show.
+    const known = displays.filter((d) => d.tmdbSeason < ref.season).length;
+    return { season: sliced ? known + 1 : ref.season, episode: ref.episode };
+  }
+  return {
+    season: displays.indexOf(current) + 1,
+    episode: displayEpisodeNumber(ref.episode, current),
+  };
 }

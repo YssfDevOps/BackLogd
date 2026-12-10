@@ -1,5 +1,4 @@
 import type { LibraryItem } from './types';
-import { displayPosterUrl } from './covers';
 
 export interface FranchiseSet {
   id: string;
@@ -21,7 +20,7 @@ export function watchOrderCompare(a: LibraryItem, b: LibraryItem): number {
   return a.metadata.title.localeCompare(b.metadata.title);
 }
 
-/** Groups library items that share a TMDB collection or RAWG series id. */
+/** Groups library items that share a TMDB collection. */
 export function franchiseSets(items: LibraryItem[]): FranchiseSet[] {
   const buckets = new Map<string, LibraryItem[]>();
   for (const item of items) {
@@ -36,7 +35,7 @@ export function franchiseSets(items: LibraryItem[]): FranchiseSet[] {
       const named = group.find((i) => i.metadata.collectionName)?.metadata.collectionName;
       const poster =
         group.find((i) => i.metadata.collectionPosterUrl)?.metadata.collectionPosterUrl ??
-        displayPosterUrl(group[0].metadata);
+        group[0].metadata.posterUrl;
       return {
         id,
         name: named ?? group[0].metadata.title,

@@ -16,14 +16,26 @@ describe('anime cours', () => {
     expect(isAnime(item)).toBe(true);
   });
 
-  it('labels consecutive 12-episode seasons as cours', () => {
+  it('does not treat western animation as anime', () => {
+    const item = buildLibraryItem({
+      mediaType: 'tv',
+      metadata: {
+        title: 'INVINCIBLE',
+        genres: ['Animation', 'Action & Adventure'],
+        releaseState: 'released',
+        originalLanguage: 'en',
+      },
+    });
+    expect(isAnime(item)).toBe(false);
+  });
+
+  it('keeps ordinary 12-episode seasons as seasons and ignores specials', () => {
     const groups = groupAnimeCours([
       { season: 1, episodes: 12, name: 'Season 1' },
       { season: 2, episodes: 12, name: 'Season 2' },
       { season: 0, episodes: 4, name: 'Specials' },
     ]);
-    expect(groups.map((g) => g.label)).toEqual(['Cour 1', 'Cour 2']);
-    expect(groups[0].seasons).toEqual([1]);
+    expect(groups.map((g) => g.label)).toEqual(['Season 1', 'Season 2']);
   });
 
   it('keeps explicit Cour names', () => {

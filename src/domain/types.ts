@@ -1,33 +1,40 @@
 /**
  * Domain model for BackLogd.
  *
- * Provider-owned metadata (fetched from TMDB / RAWG) and user-owned data
- * (progress, notes, ratings, status) are kept conceptually separate so that a
- * metadata refresh can never overwrite the user's own data.
+ * Provider-owned metadata (fetched from TMDB) and user-owned data (progress,
+ * notes, ratings, status) are kept separate so that a metadata refresh can
+ * never overwrite the user's own data.
  */
 
-export type MediaType = 'tv' | 'movie' | 'game';
+export type MediaType = 'tv' | 'movie';
 
-export type ProviderSource = 'tmdb' | 'rawg' | 'manual';
+export type ProviderSource = 'tmdb' | 'manual';
 
 export type ReleaseState = 'upcoming' | 'released' | 'unknown';
 
+/** What the user decided. What they *see* is derived from this in `status.ts`. */
 export type TrackingState = 'planned' | 'active' | 'paused' | 'completed' | 'dropped';
-
-/** Cool accents only — never gold/yellow. */
-export type AccentId = 'sky' | 'teal' | 'indigo' | 'violet' | 'cyan';
 
 export type LocaleId = 'system' | 'en' | 'es';
 
-/** Games only — how the user is actually tracking the title. */
-export type GamePlayState =
-  'wishlist' | 'backlog' | 'playing' | 'on-hold' | 'beaten' | 'completionist' | 'dropped';
+export type ThemeId = 'system' | 'light' | 'dark';
 
-/** Games only. */
-export type OwnershipState = 'owned' | 'not-owned' | 'unknown';
+export interface SeasonInfo {
+  /** TMDB season number. Season 0 (specials) may exist in old data and is ignored. */
+  season: number;
+  episodes: number;
+  name?: string;
+  airDate?: string;
+  posterUrl?: string;
+}
 
-/** Games only. */
-export type PlayMode = 'single-player' | 'online' | 'mixed' | 'unknown';
+/** A dated episode, used by the calendar and to know what has aired today. */
+export interface ScheduledEpisode {
+  season: number;
+  episode: number;
+  airDate: string;
+  name?: string;
+}
 
 /** Provider-owned metadata. Safe to overwrite on refresh. */
 export interface ProviderMetadata {
@@ -41,39 +48,21 @@ export interface ProviderMetadata {
   releaseState: ReleaseState;
   /** TV: total number of seasons when known (may include an announced future season). */
   totalSeasons?: number;
-  /** TV: total number of episodes when known. */
+  /** TV: total number of episodes when known (may include unaired ones). */
   totalEpisodes?: number;
-  /** Movie: runtime in minutes when known. */
+  /** Movie runtime, or a typical episode length when TMDB gives one. */
   runtimeMinutes?: number;
-  /** Games: platforms when known. */
-  platforms?: string[];
-  /** Games: RAWG/community tags such as Singleplayer, Multiplayer, Co-op. */
-  gameplayTags?: string[];
-  /** Games: inferred from gameplay tags; user playMode is stored separately. */
-  suggestedPlayMode?: PlayMode;
-  developers?: string[];
-  publishers?: string[];
-  websiteUrl?: string;
-  metacritic?: number;
-  esrbRating?: string;
-  /** RAWG average playtime in hours, when the API provides it. */
-  communityPlaytimeHours?: number;
-  storeLinks?: { name: string; url?: string }[];
-  /** RAWG `added_by_status` counts, when the API provides them. */
-  communityStatusCounts?: {
-    yet?: number;
-    owned?: number;
-    beaten?: number;
-    toplay?: number;
-    dropped?: number;
-    playing?: number;
-  };
 
-  /** TV / movie: streaming services from TMDB watch/providers, when known. */
+  /** Subscription services that carry the title in the user's region. */
   watchProviders?: string[];
+  /** Service name → logo. */
+  watchProviderLogos?: Record<string, string>;
 
-  /** TV: episode counts per season (season 0 = specials). */
-  seasonEpisodeCounts?: { season: number; episodes: number; name?: string; airDate?: string }[];
+  seasonEpisodeCounts?: SeasonInfo[];
+  /** TV: real minutes per episode, keyed by season; 0 = TMDB does not know. */
+  episodeRuntimes?: Record<number, number[]>;
+  /** TV: every dated episode from the recent past onwards. */
+  schedule?: ScheduledEpisode[];
   /**
    * Anime: windows into a TMDB mega-season (e.g. Jujutsu Kaisen’s 59 episodes
    * dumped as Season 1). Progress still uses TMDB season/episode numbers.
@@ -81,21 +70,18 @@ export interface ProviderMetadata {
   seasonSlices?: SeasonSlice[];
   /** Anime: theatrical movies that belong with this TV title. */
   relatedTitles?: RelatedTitle[];
-  /** ISO 639-1 from TMDB (used to detect anime cours). */
+  /** ISO 639-1 from TMDB (used to detect anime). */
   originalLanguage?: string;
-  /** Franchise / collection id, e.g. tmdb-col:10 or rawg-series:28. */
+  /** Saga id, e.g. tmdb-col:10. */
   collectionId?: string;
   collectionName?: string;
   collectionPosterUrl?: string;
-  /** Index in the TMDB collection `parts` list — watch order, not a scramble by year. */
+  /** Index in the TMDB collection `parts` list. */
   collectionIndex?: number;
-  /** Portrait box art when it differs from a landscape screenshot (games). */
-  coverUrl?: string;
 
-  // ----- TV airing status (used to derive "waiting for next episode/season") -----
   /** Raw provider status, e.g. "Returning Series", "Ended", "Canceled". */
   showStatus?: string;
-  /** The most recently aired season/episode. */
+  /** The most recently aired season/episode at the time of the last refresh. */
   lastAiredSeason?: number;
   lastAiredEpisode?: number;
   /** The next scheduled episode, when the provider has a date. */
@@ -105,40 +91,29 @@ export interface ProviderMetadata {
   nextEpisodeName?: string;
   /** The earliest season number beyond the last aired one, if announced. */
   nextSeasonNumber?: number;
-  /** Air date of that next season, when known (null/undefined ⇒ TBA). */
   nextSeasonAirDate?: string;
+
+  /** Bumped when a refresh starts collecting something new. See METADATA_VERSION. */
+  metadataVersion?: number;
 }
 
-/** TV / movie playback progress. Times stored internally as seconds. */
+/** TV progress: the last episode the user has watched. */
 export interface WatchProgress {
   seasonNumber?: number;
   episodeNumber?: number;
   episodeTitle?: string;
-  /** Position within the current episode/movie, in seconds. */
+  /** Kept from older versions; no longer edited. */
   positionSeconds?: number;
 }
 
-/** Game completion-time estimates from a length provider. Provider-owned. */
-export interface GameLengthEstimate {
-  provider: 'igdb' | 'manual' | 'other';
-  fastEstimateSeconds?: number;
-  normalEstimateSeconds?: number;
-  completionistEstimateSeconds?: number;
-  sampleCount?: number;
-  lastRefreshAt?: string;
-}
+export type ActivityKind = 'added' | 'started' | 'completed' | 'rewatch' | 'watched';
 
-/** Game-specific user + provider data. */
-export interface GameData {
-  ownershipState: OwnershipState;
-  playMode: PlayMode;
-  /** User-facing game status; richer than the shared TV/movie trackingState. */
-  playState?: GamePlayState;
-  platform?: string;
-  hoursPlayed?: number;
-  /** User-owned override; never overwritten by a provider refresh. */
-  manualExpectedHours?: number;
-  lengthEstimate?: GameLengthEstimate;
+export interface ActivityLogEntry {
+  at: string;
+  kind: ActivityKind;
+  /** `watched` only: how many episodes were ticked off, and how long they last. */
+  episodes?: number;
+  minutes?: number;
 }
 
 /** A single tracked item in the local library. */
@@ -152,21 +127,18 @@ export interface LibraryItem {
 
   // User-owned personal data below.
   trackingState: TrackingState;
+  /** Kept from older versions; not shown. */
   favorite: boolean;
+  /** 0–10, shown as five stars with halves. */
   personalRating?: number;
   notes?: string;
+  /** Kept from older versions; not shown. */
   tags: string[];
-  /** > 0 means the title is on the user's Up next queue. */
+  /** Kept from older versions; not shown. */
   priority?: number;
-  /** How many times the user has rewatched a completed title. */
   rewatchCount?: number;
-  /** Diary of user actions (Letterboxd-style log). Optional; older items synthesize from timestamps. */
   activityLog?: ActivityLogEntry[];
-
-  /** TV/movie progress. */
   progress?: WatchProgress;
-  /** Game-only data. */
-  game?: GameData;
 
   addedAt: string;
   startedAt?: string;
@@ -177,13 +149,6 @@ export interface LibraryItem {
 
 /** A locally-generated notification about a meaningful metadata change. */
 export type UpdateKind = 'released' | 'new-episode' | 'new-season' | 'metadata';
-
-export type ActivityKind = 'added' | 'started' | 'completed' | 'rewatch';
-
-export interface ActivityLogEntry {
-  at: string;
-  kind: ActivityKind;
-}
 
 export interface UpdateEvent {
   id: string;
@@ -199,24 +164,13 @@ export interface UpdateEvent {
 export interface AppSettings {
   id: 'app';
   tmdbApiKey?: string;
-  rawgApiKey?: string;
-  gameLengthProxyUrl?: string;
-  theme: 'dark' | 'light';
-  refreshTtlHours: number;
-  /** ISO 3166-1 region for TMDB watch providers (e.g. US, ES). */
+  theme: ThemeId;
+  /** ISO 3166-1 region for streaming services (e.g. US, ES). */
   watchProviderRegion?: string;
   locale?: LocaleId;
-  accent?: AccentId;
-  /** Accent used in dark theme. Falls back to `accent`. */
-  accentDark?: AccentId;
-  /** Accent used in light theme — kept independent of dark. */
-  accentLight?: AccentId;
-  /** Hide TV season 0 (specials) in the episode grid unless toggled. */
-  hideSpecials?: boolean;
-  density?: 'comfortable' | 'compact';
 }
 
-/** A TMDB movie (or extra TV title) that belongs in an anime watch order. */
+/** A TMDB movie that belongs in an anime watch order. */
 export interface RelatedTitle {
   providerId: string;
   mediaType: 'movie';
@@ -238,13 +192,10 @@ export interface SeasonSlice {
 export const DEFAULT_SETTINGS: AppSettings = {
   id: 'app',
   theme: 'dark',
-  refreshTtlHours: 24,
   locale: 'system',
-  accent: 'sky',
-  accentDark: 'sky',
-  accentLight: 'sky',
-  hideSpecials: true,
-  density: 'comfortable',
-  // Same-origin local proxy provided by the dev/preview server (see vite.config).
-  gameLengthProxyUrl: '/api/igdb/time-to-beat',
 };
+
+/** Raise this to make every title refresh once, whatever its age. */
+export const METADATA_VERSION = 2;
+
+export const REFRESH_TTL_HOURS = 12;

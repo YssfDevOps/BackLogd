@@ -6,15 +6,13 @@ export interface CourGroup {
   seasons: number[];
 }
 
-const ANIME_GENRES = new Set(['animation', 'anime']);
-
-/** True when a title is likely anime (genre and/or Japanese original language). */
+/** Japanese animation. Western cartoons (Invincible, X-Men ’97) are not anime. */
 export function isAnimeMetadata(
   metadata: Pick<ProviderMetadata, 'originalLanguage' | 'genres'>,
 ): boolean {
-  const lang = metadata.originalLanguage?.toLowerCase();
-  if (lang === 'ja') return true;
-  return (metadata.genres ?? []).some((g) => ANIME_GENRES.has(g.toLowerCase()));
+  const genres = (metadata.genres ?? []).map((g) => g.toLowerCase());
+  if (genres.includes('anime')) return true;
+  return metadata.originalLanguage?.toLowerCase() === 'ja' && genres.includes('animation');
 }
 
 /** True when a library item is likely anime. */
@@ -30,39 +28,17 @@ function courLabelFromName(name: string | undefined): string | undefined {
   return undefined;
 }
 
-const COUR_LENGTH = (episodes: number) => episodes >= 10 && episodes <= 14;
-
-/**
- * Groups TV seasons into cours for anime. Specials (season 0) stay out.
- * Consecutive 10–14 episode seasons become Cour 1, Cour 2, …
- */
+/** Seasons with their own names, keeping explicit “Cour 2” / “Part 2” names short. */
 export function groupAnimeCours(
   seasons: { season: number; episodes: number; name?: string }[],
 ): CourGroup[] {
   const real = [...seasons].filter((s) => s.season > 0).sort((a, b) => a.season - b.season);
-  if (real.length === 0) return [];
-
-  const named = real.every((s) => courLabelFromName(s.name));
-  if (named) {
-    return real.map((s) => ({
-      id: `s${s.season}`,
-      label: courLabelFromName(s.name) ?? `Season ${s.season}`,
-      seasons: [s.season],
-    }));
-  }
-
-  if (!real.every((s) => COUR_LENGTH(s.episodes)) || real.length < 2) {
-    return real.map((s) => ({
-      id: `s${s.season}`,
-      label:
-        s.name && !/^season\s+\d+$/i.test(s.name.trim()) ? s.name.trim() : `Season ${s.season}`,
-      seasons: [s.season],
-    }));
-  }
-
-  return real.map((s, i) => ({
-    id: `cour-${i + 1}`,
-    label: `Cour ${i + 1}`,
+  const named = real.length > 0 && real.every((s) => courLabelFromName(s.name));
+  return real.map((s) => ({
+    id: `s${s.season}`,
+    label:
+      (named ? courLabelFromName(s.name) : undefined) ??
+      (s.name && !/^season\s+\d+$/i.test(s.name.trim()) ? s.name.trim() : `Season ${s.season}`),
     seasons: [s.season],
   }));
 }

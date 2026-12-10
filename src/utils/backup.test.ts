@@ -12,9 +12,7 @@ const item = (title: string) =>
 const settings: AppSettings = {
   id: 'app',
   theme: 'dark',
-  refreshTtlHours: 24,
   tmdbApiKey: 'super-secret',
-  rawgApiKey: 'also-secret',
 };
 
 describe('backup export', () => {
@@ -22,8 +20,7 @@ describe('backup export', () => {
     const backup = buildBackup([item('A')], settings);
     const serialized = JSON.stringify(backup);
     expect(serialized).not.toContain('super-secret');
-    expect(serialized).not.toContain('also-secret');
-    expect(backup.settings).toEqual({ theme: 'dark', refreshTtlHours: 24 });
+    expect(backup.settings).toEqual({ theme: 'dark' });
     expect(backup.app).toBe('backlogd');
     expect(backup.items).toHaveLength(1);
   });
@@ -53,6 +50,11 @@ describe('backup validation', () => {
     expect(result.error).toMatch(/newer app version/);
   });
 
+  it('opens copies that still contain games, without the games', () => {
+    const copy = buildBackup([item('A'), { ...item('G'), mediaType: 'game' as never }]);
+    expect(validateBackup(copy).data?.items.map((i) => i.metadata.title)).toEqual(['A']);
+  });
+
   it('rejects malformed items', () => {
     const result = validateBackup({
       app: 'backlogd',
@@ -76,5 +78,11 @@ describe('applyImport', () => {
     const merged = applyImport([a], [a, b], 'merge');
     expect(merged).toHaveLength(2);
     expect(merged.map((i) => i.localId).sort()).toEqual([a.localId, b.localId].sort());
+  });
+
+  it('does not add a TMDB title twice when the copy comes from another browser', () => {
+    const here = { ...item('A'), provider: 'tmdb' as const, providerId: '7' };
+    const there = { ...item('A'), provider: 'tmdb' as const, providerId: '7' };
+    expect(applyImport([here], [there], 'merge')).toEqual([here]);
   });
 });

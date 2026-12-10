@@ -1,8 +1,14 @@
 import type { LibraryRepository } from '../db/repository';
-import type { ProviderRegistry } from '../providers/registry';
+import type { TmdbProvider } from '../providers/tmdb';
 import { createLocalId } from '../utils/id';
 import { isStale } from '../utils/time';
-import type { LibraryItem, ProviderMetadata, UpdateEvent } from '../domain/types';
+import { mergeMetadata } from '../domain/media';
+import {
+  METADATA_VERSION,
+  type LibraryItem,
+  type ProviderMetadata,
+  type UpdateEvent,
+} from '../domain/types';
 
 export interface RefreshOptions {
   ttlHours: number;
@@ -21,7 +27,8 @@ export interface RefreshResult {
 
 /**
  * Compares old vs. freshly-fetched provider metadata and produces update events
- * for meaningful changes. User-owned fields are never involved here.
+ * for the news worth interrupting for: something came out, or a new season was
+ * announced. New episodes are not news; they show up in Continue watching.
  */
 export function detectChanges(item: LibraryItem, fresh: ProviderMetadata): UpdateEvent[] {
   const old = item.metadata;
@@ -51,14 +58,6 @@ export function detectChanges(item: LibraryItem, fresh: ProviderMetadata): Updat
       message: `${base.title}: a new season is listed (now ${fresh.totalSeasons} seasons).`,
     });
   }
-  if ((fresh.totalEpisodes ?? 0) > (old.totalEpisodes ?? 0)) {
-    events.push({
-      ...base,
-      id: createLocalId(),
-      kind: 'new-episode',
-      message: `${base.title}: new episode(s) available (now ${fresh.totalEpisodes} episodes).`,
-    });
-  }
   return events;
 }
 
@@ -84,7 +83,7 @@ async function mapPool<T, R>(items: T[], limit: number, fn: (item: T) => Promise
  */
 export async function refreshLibrary(
   repo: LibraryRepository,
-  registry: ProviderRegistry,
+  tmdb: Pick<TmdbProvider, 'getDetails'>,
   options: RefreshOptions,
 ): Promise<RefreshResult> {
   const all = await repo.all();
@@ -92,7 +91,9 @@ export async function refreshLibrary(
     (item) =>
       item.provider !== 'manual' &&
       item.providerId &&
-      (options.force || isStale(item.lastProviderRefreshAt, options.ttlHours)),
+      (options.force ||
+        (item.metadata.metadataVersion ?? 0) < METADATA_VERSION ||
+        isStale(item.lastProviderRefreshAt, options.ttlHours)),
   );
 
   let refreshed = 0;
@@ -101,16 +102,9 @@ export async function refreshLibrary(
 
   await mapPool(candidates, options.concurrency ?? 3, async (item) => {
     try {
-      const provider = registry.providerFor(item.mediaType);
-      const fresh = await provider.getDetails(item.providerId!, item.mediaType);
+      const fresh = await tmdb.getDetails(item.providerId!, item.mediaType, item.metadata);
       const events = detectChanges(item, fresh);
-      const merged: ProviderMetadata = {
-        ...item.metadata,
-        ...fresh,
-        genres: fresh.genres.length ? fresh.genres : item.metadata.genres,
-        posterUrl: fresh.posterUrl ?? item.metadata.posterUrl,
-        backdropUrl: fresh.backdropUrl ?? item.metadata.backdropUrl,
-      };
+      const merged = mergeMetadata(item.metadata, fresh);
       await repo.patchMetadata(item.localId, merged, new Date().toISOString());
       allEvents.push(...events);
       refreshed += 1;

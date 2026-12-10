@@ -1,36 +1,12 @@
 import { createLocalId } from '../utils/id';
+import { todayIsoDate } from '../utils/time';
 import type {
-  GameData,
-  GamePlayState,
   LibraryItem,
   MediaType,
   ProviderMetadata,
   ProviderSource,
   TrackingState,
 } from './types';
-import { preferredPlatform, playStateToOwnership, playStateToTracking } from './game';
-
-export const MEDIA_LABELS: Record<MediaType, string> = {
-  tv: 'TV Shows',
-  movie: 'Movies',
-  game: 'Games',
-};
-
-export const TRACKING_LABELS: Record<TrackingState, string> = {
-  planned: 'Planned',
-  active: 'In progress',
-  paused: 'Paused',
-  completed: 'Completed',
-  dropped: 'Dropped',
-};
-
-export const TRACKING_STATES: TrackingState[] = [
-  'planned',
-  'active',
-  'paused',
-  'completed',
-  'dropped',
-];
 
 export interface NewItemInput {
   mediaType: MediaType;
@@ -38,82 +14,62 @@ export interface NewItemInput {
   providerId?: string;
   metadata: ProviderMetadata;
   trackingState?: TrackingState;
-  game?: Partial<GameData>;
-  playState?: GamePlayState;
 }
 
 /** Builds a fully-formed LibraryItem with sensible defaults for a new entry. */
 export function buildLibraryItem(input: NewItemInput): LibraryItem {
   const now = new Date().toISOString();
-  const playState =
-    input.mediaType === 'game' ? (input.playState ?? input.game?.playState) : undefined;
-  const trackingState =
-    playState !== undefined ? playStateToTracking(playState) : (input.trackingState ?? 'planned');
-
-  const item: LibraryItem = {
+  return {
     localId: createLocalId(),
     mediaType: input.mediaType,
     provider: input.provider ?? 'manual',
     providerId: input.providerId,
     metadata: input.metadata,
-    trackingState,
+    trackingState: input.trackingState ?? 'planned',
     favorite: false,
     tags: [],
     addedAt: now,
     lastActivityAt: now,
     activityLog: [{ at: now, kind: 'added' }],
-    lastProviderRefreshAt: input.provider && input.provider !== 'manual' ? now : undefined,
+    // Search results are partial; only a details call counts as a refresh.
+    lastProviderRefreshAt: input.metadata.metadataVersion ? now : undefined,
   };
-
-  if (input.mediaType === 'game') {
-    const resolvedPlay =
-      input.playState ??
-      input.game?.playState ??
-      (input.game?.ownershipState === 'not-owned'
-        ? 'wishlist'
-        : input.trackingState === 'active'
-          ? 'playing'
-          : input.trackingState === 'paused'
-            ? 'on-hold'
-            : input.trackingState === 'completed'
-              ? 'beaten'
-              : input.trackingState === 'dropped'
-                ? 'dropped'
-                : 'backlog');
-    item.trackingState = playStateToTracking(resolvedPlay);
-    item.game = {
-      ownershipState: input.game?.ownershipState ?? playStateToOwnership(resolvedPlay),
-      playMode: input.game?.playMode ?? input.metadata.suggestedPlayMode ?? 'unknown',
-      playState: resolvedPlay,
-      platform: input.game?.platform ?? preferredPlatform(input.metadata.platforms),
-      hoursPlayed: input.game?.hoursPlayed,
-      manualExpectedHours: input.game?.manualExpectedHours,
-      lengthEstimate: input.game?.lengthEstimate,
-    };
-  }
-
-  return item;
 }
 
 /**
- * Merges refreshed provider metadata into an item WITHOUT touching any
- * user-owned data (progress, notes, rating, status, tags, manual overrides).
+ * Folds refreshed provider metadata over the old one. Arrays and images that
+ * TMDB momentarily returns empty keep their previous value.
  */
-export function mergeProviderMetadata(item: LibraryItem, fresh: ProviderMetadata): LibraryItem {
+export function mergeMetadata(old: ProviderMetadata, fresh: ProviderMetadata): ProviderMetadata {
   return {
-    ...item,
-    metadata: { ...item.metadata, ...fresh },
-    lastProviderRefreshAt: new Date().toISOString(),
+    ...old,
+    ...fresh,
+    genres: fresh.genres.length ? fresh.genres : old.genres,
+    overview: fresh.overview || old.overview,
+    posterUrl: fresh.posterUrl ?? old.posterUrl,
+    backdropUrl: fresh.backdropUrl ?? old.backdropUrl,
   };
 }
 
-/** True when the library search query matches title, original title, or tags. */
+function fold(text: string): string {
+  return text.toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '');
+}
+
+/** True when the search query matches the title or original title. */
 export function matchesLibraryQuery(item: LibraryItem, query: string): boolean {
-  const q = query.trim().toLowerCase();
+  const q = fold(query.trim());
   if (!q) return true;
   return (
-    item.metadata.title.toLowerCase().includes(q) ||
-    (item.metadata.originalTitle?.toLowerCase().includes(q) ?? false) ||
-    item.tags.some((t) => t.toLowerCase().includes(q))
+    fold(item.metadata.title).includes(q) || fold(item.metadata.originalTitle ?? '').includes(q)
   );
+}
+
+/** Not out yet, judged by the date today rather than by when it was last refreshed. */
+export function isUpcoming(
+  metadata: Pick<ProviderMetadata, 'releaseDate' | 'releaseState' | 'metadataVersion'>,
+  today = todayIsoDate(),
+): boolean {
+  if (metadata.releaseDate) return metadata.releaseDate > today;
+  // TMDB knows the title but has no date: it is announced, not released.
+  return metadata.releaseState === 'upcoming' || Boolean(metadata.metadataVersion);
 }

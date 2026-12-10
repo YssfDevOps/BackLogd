@@ -1,68 +1,40 @@
-import type { GamePlayState, MediaType, PlayMode, TrackingState } from './types';
-import type { DurationBucket } from './picker';
+import type { MediaType } from './types';
+import { STATUSES, type Status } from './status';
 
-export type SortKey = 'added' | 'activity' | 'title' | 'rating' | 'release' | 'hours';
-export type TvShelf = 'all' | 'watching' | 'waiting';
-export type LayoutMode = 'grid' | 'list';
+export const SORT_KEYS = ['activity', 'added', 'title', 'release', 'rating'] as const;
+export type SortKey = (typeof SORT_KEYS)[number];
 
 export interface LibraryPrefs {
-  layout: LayoutMode;
   sort: SortKey;
-  statusFilter: TrackingState | GamePlayState | 'all';
-  tvShelf: TvShelf;
-  ownershipFilter: 'all' | 'owned' | 'not-owned';
-  playModeFilter: PlayMode | 'all';
-  releaseFilter: 'all' | 'released' | 'upcoming';
-  duration: DurationBucket;
+  status: Status | 'all';
 }
 
-export const DEFAULT_LIBRARY_PREFS: LibraryPrefs = {
-  layout: 'grid',
-  sort: 'added',
-  statusFilter: 'all',
-  tvShelf: 'all',
-  ownershipFilter: 'all',
-  playModeFilter: 'all',
-  releaseFilter: 'all',
-  duration: 'all',
-};
+export const DEFAULT_LIBRARY_PREFS: LibraryPrefs = { sort: 'activity', status: 'all' };
 
 function keyFor(mediaType: MediaType): string {
   return `backlogd-library-prefs-${mediaType}`;
 }
 
-function asLayout(value: unknown): LayoutMode {
-  return value === 'list' ? 'list' : 'grid';
-}
-
-/** Load per-library sort/filter/layout. Falls back to the old global layout key only on a first-ever visit. */
+/** Loads the sort and status tab of one library, ignoring values from older versions. */
 export function loadLibraryPrefs(mediaType: MediaType): LibraryPrefs {
   try {
-    const raw = localStorage.getItem(keyFor(mediaType));
-    if (raw) {
-      const parsed = JSON.parse(raw) as Partial<LibraryPrefs>;
-      return { ...DEFAULT_LIBRARY_PREFS, ...parsed, layout: asLayout(parsed.layout) };
-    }
-    const hasTyped = (['tv', 'movie', 'game'] as const).some((type) =>
-      Boolean(localStorage.getItem(keyFor(type))),
-    );
-    if (!hasTyped) {
-      const legacy = localStorage.getItem('backlogd-library-layout');
-      if (legacy === 'list' || legacy === 'grid') {
-        return { ...DEFAULT_LIBRARY_PREFS, layout: legacy };
-      }
-    }
+    const parsed = JSON.parse(localStorage.getItem(keyFor(mediaType)) ?? '{}') as Record<
+      string,
+      unknown
+    >;
+    return {
+      sort: SORT_KEYS.find((key) => key === parsed.sort) ?? DEFAULT_LIBRARY_PREFS.sort,
+      status: STATUSES.find((key) => key === parsed.status) ?? DEFAULT_LIBRARY_PREFS.status,
+    };
   } catch {
-    /* ignore quota / private mode */
+    return { ...DEFAULT_LIBRARY_PREFS };
   }
-  return { ...DEFAULT_LIBRARY_PREFS };
 }
 
 export function saveLibraryPrefs(mediaType: MediaType, prefs: LibraryPrefs): void {
   try {
     localStorage.setItem(keyFor(mediaType), JSON.stringify(prefs));
-    localStorage.setItem('backlogd-library-layout', prefs.layout);
   } catch {
-    /* ignore */
+    /* private mode */
   }
 }

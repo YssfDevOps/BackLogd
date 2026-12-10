@@ -1,178 +1,156 @@
-import type { GamePlayState, LibraryItem, MediaType, TrackingState } from './types';
-import { TRACKING_STATES } from './media';
-import { deriveGamePlayState, deriveOwnership, GAME_PLAY_STATES } from './game';
-import { minutesInvested } from './progress';
-import { estimatedHours } from './picker';
-import { isQueued } from './queue';
-import { activityHeatmap, type HeatDay } from './activity';
+import type { LibraryItem } from './types';
+import { airedCount, lastAired, lastWatched, minutesUpTo, watchedCount } from './episodes';
+import { deriveStatus } from './status';
+import { todayIsoDate } from '../utils/time';
 
-export interface GenreCount {
-  genre: string;
-  count: number;
+export interface TimeRow {
+  item: LibraryItem;
+  minutes: number;
 }
 
-export interface MonthCount {
-  /** YYYY-MM */
-  month: string;
-  /** Short human label, e.g. "Mar". */
-  label: string;
-  count: number;
+export interface GenreRow {
+  genre: string;
+  minutes: number;
+}
+
+export interface WeekRow {
+  /** Monday, YYYY-MM-DD. */
+  start: string;
+  episodes: number;
+  movies: number;
+  minutes: number;
 }
 
 export interface LibraryStats {
-  total: number;
-  byType: Record<MediaType, number>;
-  byTracking: Record<TrackingState, number>;
-  byGamePlay: Record<GamePlayState, number>;
-  completed: number;
-  backlog: number;
-  gamesBeaten: number;
-  gamesOwned: number;
-  gamesWanted: number;
-  favorites: number;
-  gameHoursPlayed: number;
-  hoursInvested: number;
-  hoursByType: Record<MediaType, number>;
-  backlogHours: number;
-  rewatchTotal: number;
-  queued: number;
-  averageRating?: number;
-  ratingBuckets: { score: number; count: number }[];
-  topGenres: GenreCount[];
-  completionsByMonth: MonthCount[];
-  heatmap: HeatDay[];
+  tvMinutes: number;
+  movieMinutes: number;
+  episodes: number;
+  movies: number;
+  /** Titles ordered by time spent. */
+  topTitles: TimeRow[];
+  genres: GenreRow[];
+  /** What is already out and still unwatched in titles not dropped. */
+  backlogMinutes: number;
+  backlogTitles: number;
+  /** Titles with progress whose length TMDB does not know (yet). */
+  missingRuntime: LibraryItem[];
+  weeks: WeekRow[];
+  hasActivity: boolean;
 }
 
-const MONTH_LABELS = [
-  'Jan',
-  'Feb',
-  'Mar',
-  'Apr',
-  'May',
-  'Jun',
-  'Jul',
-  'Aug',
-  'Sep',
-  'Oct',
-  'Nov',
-  'Dec',
-];
+/**
+ * Ticking off more than this at once is catching the library up with the past,
+ * not an evening on the sofa, so it stays out of the weekly chart.
+ */
+export const MAX_SITTING = 12;
 
-function monthKey(date: Date): string {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
-}
+const WEEKS = 12;
 
-/** Builds the trailing `count` months (chronological) ending with `now`. */
-function trailingMonths(now: Date, count: number): { month: string; label: string }[] {
-  const months: { month: string; label: string }[] = [];
-  for (let i = count - 1; i >= 0; i--) {
-    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-    months.push({ month: monthKey(d), label: MONTH_LABELS[d.getMonth()] });
+/** Minutes the user has spent on a title, rewatches included. */
+export function minutesWatched(item: LibraryItem): number | undefined {
+  const rewatches = item.rewatchCount ?? 0;
+  if (item.mediaType === 'movie') {
+    if (item.trackingState !== 'completed') return 0;
+    const runtime = item.metadata.runtimeMinutes;
+    return runtime ? runtime * (1 + rewatches) : undefined;
   }
-  return months;
+  const watched = lastWatched(item);
+  if (!watched && !rewatches) return 0;
+  const current = minutesUpTo(item, watched);
+  if (current === undefined) return undefined;
+  return current + rewatches * (minutesUpTo(item, lastAired(item)) ?? 0);
 }
 
-/** Computes derived library statistics. Pure and time-injectable for testing. */
+function remainingMinutes(item: LibraryItem, today: string): number {
+  const status = deriveStatus(item, today);
+  if (status === 'dropped' || status === 'finished' || status === 'up-to-date') return 0;
+  if (item.mediaType === 'movie') {
+    const out = item.metadata.releaseDate && item.metadata.releaseDate <= today;
+    return out ? (item.metadata.runtimeMinutes ?? 0) : 0;
+  }
+  const aired = minutesUpTo(item, lastAired(item, today)) ?? 0;
+  return Math.max(0, aired - (minutesUpTo(item, lastWatched(item)) ?? 0));
+}
+
+function mondayOf(date: Date): string {
+  const d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+  return todayIsoDate(d);
+}
+
+function weeklyActivity(items: LibraryItem[], now: Date): WeekRow[] {
+  const rows: WeekRow[] = Array.from({ length: WEEKS }, (_, i) => ({
+    start: mondayOf(
+      new Date(now.getFullYear(), now.getMonth(), now.getDate() - (WEEKS - 1 - i) * 7),
+    ),
+    episodes: 0,
+    movies: 0,
+    minutes: 0,
+  }));
+  const byStart = new Map(rows.map((row) => [row.start, row]));
+  for (const item of items) {
+    for (const entry of item.activityLog ?? []) {
+      const row = byStart.get(mondayOf(new Date(entry.at)));
+      if (!row) continue;
+      if (entry.kind === 'watched' && (entry.episodes ?? 0) <= MAX_SITTING) {
+        row.episodes += entry.episodes ?? 0;
+        row.minutes += entry.minutes ?? 0;
+      } else if (
+        item.mediaType === 'movie' &&
+        (entry.kind === 'completed' || entry.kind === 'rewatch')
+      ) {
+        row.movies += 1;
+        row.minutes += item.metadata.runtimeMinutes ?? 0;
+      }
+    }
+  }
+  return rows;
+}
+
 export function computeStats(items: LibraryItem[], now: Date = new Date()): LibraryStats {
-  const byType: Record<MediaType, number> = { tv: 0, movie: 0, game: 0 };
-  const byTracking = Object.fromEntries(TRACKING_STATES.map((s) => [s, 0])) as Record<
-    TrackingState,
-    number
-  >;
-  const byGamePlay = Object.fromEntries(GAME_PLAY_STATES.map((s) => [s, 0])) as Record<
-    GamePlayState,
-    number
-  >;
-
-  const genreTally = new Map<string, number>();
-  let favorites = 0;
-  let gameHoursPlayed = 0;
-  let minutes = 0;
-  let queued = 0;
-  let rewatchTotal = 0;
-  let backlogMinutes = 0;
-  const hoursByTypeMinutes: Record<MediaType, number> = { tv: 0, movie: 0, game: 0 };
-  const ratingBuckets = Array.from({ length: 10 }, (_, i) => ({ score: i + 1, count: 0 }));
-  let ratingSum = 0;
-  let ratingCount = 0;
-
-  const months = trailingMonths(now, 6);
-  const monthCounts = new Map(months.map((m) => [m.month, 0]));
+  const today = todayIsoDate(now);
+  const stats: LibraryStats = {
+    tvMinutes: 0,
+    movieMinutes: 0,
+    episodes: 0,
+    movies: 0,
+    topTitles: [],
+    genres: [],
+    backlogMinutes: 0,
+    backlogTitles: 0,
+    missingRuntime: [],
+    weeks: weeklyActivity(items, now),
+    hasActivity: false,
+  };
+  stats.hasActivity = stats.weeks.some((w) => w.episodes + w.movies > 0);
+  const genreMinutes = new Map<string, number>();
 
   for (const item of items) {
-    byType[item.mediaType] += 1;
-    byTracking[item.trackingState] += 1;
-    if (item.mediaType === 'game') byGamePlay[deriveGamePlayState(item)] += 1;
-    if (item.favorite) favorites += 1;
-    if (isQueued(item)) queued += 1;
-    const invested = minutesInvested(item);
-    minutes += invested;
-    hoursByTypeMinutes[item.mediaType] += invested;
-    rewatchTotal += item.rewatchCount ?? 0;
-    const planned =
-      item.mediaType === 'game'
-        ? deriveGamePlayState(item) === 'backlog'
-        : item.trackingState === 'planned';
-    if (planned) {
-      const hrs = estimatedHours(item);
-      if (hrs) backlogMinutes += hrs * 60;
+    const minutes = minutesWatched(item);
+    if (minutes === undefined) stats.missingRuntime.push(item);
+    if (item.mediaType === 'tv') {
+      stats.episodes += watchedCount(item) + (item.rewatchCount ?? 0) * airedCount(item, today);
+      stats.tvMinutes += minutes ?? 0;
+    } else {
+      if (item.trackingState === 'completed') stats.movies += 1 + (item.rewatchCount ?? 0);
+      stats.movieMinutes += minutes ?? 0;
     }
-    if (item.mediaType === 'game' && item.game?.hoursPlayed) {
-      gameHoursPlayed += item.game.hoursPlayed;
+    if (minutes) {
+      stats.topTitles.push({ item, minutes });
+      for (const genre of item.metadata.genres) {
+        genreMinutes.set(genre, (genreMinutes.get(genre) ?? 0) + minutes);
+      }
     }
-    if (typeof item.personalRating === 'number') {
-      ratingSum += item.personalRating;
-      ratingCount += 1;
-      const bucket = Math.min(10, Math.max(1, Math.round(item.personalRating)));
-      ratingBuckets[bucket - 1].count += 1;
-    }
-    for (const genre of item.metadata.genres) {
-      genreTally.set(genre, (genreTally.get(genre) ?? 0) + 1);
-    }
-    if (item.completedAt) {
-      const key = item.completedAt.slice(0, 7); // YYYY-MM
-      if (monthCounts.has(key)) monthCounts.set(key, (monthCounts.get(key) ?? 0) + 1);
+    const left = remainingMinutes(item, today);
+    if (left > 0) {
+      stats.backlogMinutes += left;
+      stats.backlogTitles += 1;
     }
   }
 
-  const topGenres = [...genreTally.entries()]
-    .map(([genre, count]) => ({ genre, count }))
-    .sort((a, b) => b.count - a.count || a.genre.localeCompare(b.genre))
-    .slice(0, 8);
-
-  return {
-    total: items.length,
-    byType,
-    byTracking,
-    byGamePlay,
-    completed: byTracking.completed,
-    backlog: items.filter((item) =>
-      item.mediaType === 'game'
-        ? deriveGamePlayState(item) === 'backlog'
-        : item.trackingState === 'planned',
-    ).length,
-    gamesBeaten: byGamePlay.beaten + byGamePlay.completionist,
-    gamesOwned: items.filter(
-      (item) => item.mediaType === 'game' && deriveOwnership(item) === 'owned',
-    ).length,
-    gamesWanted: items.filter(
-      (item) => item.mediaType === 'game' && deriveOwnership(item) === 'not-owned',
-    ).length,
-    favorites,
-    gameHoursPlayed,
-    hoursInvested: Math.round((minutes / 60) * 10) / 10,
-    hoursByType: {
-      tv: Math.round((hoursByTypeMinutes.tv / 60) * 10) / 10,
-      movie: Math.round((hoursByTypeMinutes.movie / 60) * 10) / 10,
-      game: Math.round((hoursByTypeMinutes.game / 60) * 10) / 10,
-    },
-    backlogHours: Math.round((backlogMinutes / 60) * 10) / 10,
-    rewatchTotal,
-    queued,
-    averageRating: ratingCount > 0 ? ratingSum / ratingCount : undefined,
-    ratingBuckets,
-    topGenres,
-    completionsByMonth: months.map((m) => ({ ...m, count: monthCounts.get(m.month) ?? 0 })),
-    heatmap: activityHeatmap(items, now),
-  };
+  stats.topTitles.sort((a, b) => b.minutes - a.minutes);
+  stats.genres = [...genreMinutes]
+    .map(([genre, minutes]) => ({ genre, minutes }))
+    .sort((a, b) => b.minutes - a.minutes);
+  return stats;
 }

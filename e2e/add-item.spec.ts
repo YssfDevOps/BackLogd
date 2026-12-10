@@ -1,45 +1,33 @@
 import { test, expect } from '@playwright/test';
 
 test.describe('BackLogd core flow', () => {
-  test('add a custom movie and confirm it persists across reload', async ({ page }) => {
+  test('add a movie by hand, mark it watched, and keep it across reloads', async ({ page }) => {
     await page.goto('/');
     await expect(page.getByText('Your library is empty')).toBeVisible();
 
-    // Go to the Add page and create a custom entry (no API key required).
-    await page.getByRole('link', { name: /Add your first title/i }).click();
-    await expect(page.getByText('Search & Add', { exact: true })).toBeVisible();
+    await page.getByRole('link', { name: 'Find something to watch' }).click();
+    await page.getByRole('button', { name: 'Add by hand' }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByRole('button', { name: 'Movie' }).click();
+    await dialog.getByLabel('Title').fill('Blade Runner 2049');
+    await dialog.getByRole('button', { name: 'Add to library' }).click();
 
-    await page.getByLabel('Title *').fill('Blade Runner 2049');
-    await page.getByLabel('Genres (optional)').fill('Sci-Fi, Drama');
-    await page.getByRole('button', { name: 'Add to library' }).click();
+    // Lands on the new title.
+    await expect(page.getByRole('heading', { name: 'Blade Runner 2049' })).toBeVisible();
+    await page.getByRole('button', { name: 'Mark as watched' }).click();
+    await page.getByRole('radio', { name: '4.5 out of 5 stars' }).click();
+    await expect(page.getByRole('radio', { name: '4.5 out of 5 stars' })).toBeChecked();
 
-    await expect(page.getByText(/Added custom entry/i)).toBeVisible();
-
-    // It should appear in the Movies library.
-    await page.getByRole('link', { name: 'Movies' }).click();
-    await expect(page.getByText('Blade Runner 2049')).toBeVisible();
-
-    // Reload the page: IndexedDB should retain the item.
     await page.reload();
-    await page.getByRole('link', { name: 'Movies' }).click();
-    await expect(page.getByText('Blade Runner 2049')).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Status: Watched/ })).toBeVisible();
+    await expect(page.getByRole('radio', { name: '4.5 out of 5 stars' })).toBeChecked();
 
-    // Open detail and edit personal status + rating.
-    await page.getByRole('button', { name: /Open Blade Runner 2049/i }).click();
-    await expect(page.getByRole('dialog')).toBeVisible();
-    await page.getByRole('button', { name: 'Status' }).click();
-    await page.getByRole('option', { name: 'Completed' }).click();
-    await page.getByRole('tab', { name: 'Details' }).click();
-    await page.getByLabel('Rating').fill('9');
-    await page.getByRole('button', { name: 'Close details' }).click();
-
-    // Reload again and confirm the edit persisted.
-    await page.reload();
+    // Removing it can be undone.
+    await page.getByRole('button', { name: 'More options' }).click();
+    await page.getByRole('menuitem', { name: 'Remove from library' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Remove' }).click();
+    await page.getByRole('button', { name: 'Undo' }).click();
     await page.getByRole('link', { name: 'Movies' }).click();
-    await page.getByRole('button', { name: /Open Blade Runner 2049/i }).click();
-    await page.getByRole('tab', { name: 'Details' }).click();
-    await expect(page.getByLabel('Rating')).toHaveValue('9');
-    await page.getByRole('tab', { name: 'Progress' }).click();
-    await expect(page.getByRole('button', { name: 'Status' })).toContainText('Completed');
+    await expect(page.getByRole('link', { name: /Blade Runner 2049/ })).toBeVisible();
   });
 });

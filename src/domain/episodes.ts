@@ -1,72 +1,211 @@
-/** How many episode chips fit on one title-card page without scrolling. */
-export const EPISODE_PAGE_SIZE = 24;
+import type { LibraryItem, ProviderMetadata, ScheduledEpisode, SeasonInfo } from './types';
+import { todayIsoDate } from '../utils/time';
 
-export function episodePageCount(total: number, size = EPISODE_PAGE_SIZE): number {
-  return Math.max(1, Math.ceil(Math.max(0, total) / size));
+/**
+ * Everything that counts episodes lives here, so cards, the title page, the
+ * calendar and statistics can never disagree with each other.
+ */
+
+export interface EpisodeRef {
+  season: number;
+  episode: number;
 }
 
-export function sliceEpisodePage<T>(items: T[], page: number, size = EPISODE_PAGE_SIZE): T[] {
-  const start = Math.max(0, page) * size;
-  return items.slice(start, start + size);
+type HasMetadata = { metadata: ProviderMetadata };
+
+export function compareEpisodes(a: EpisodeRef, b: EpisodeRef): number {
+  return a.season - b.season || a.episode - b.episode;
 }
 
-/** 0-based page that contains a 1-based display episode number. */
-export function episodePageForNumber(displayNumber: number, size = EPISODE_PAGE_SIZE): number {
-  return Math.max(0, Math.floor((Math.max(1, displayNumber) - 1) / size));
+/** Real seasons in order. Specials (season 0) are never tracked. */
+export function realSeasons(metadata: ProviderMetadata): SeasonInfo[] {
+  return (metadata.seasonEpisodeCounts ?? [])
+    .filter((s) => s.season > 0 && s.episodes > 0)
+    .sort((a, b) => a.season - b.season);
 }
 
-export function episodePageRange(
-  page: number,
-  total: number,
-  size = EPISODE_PAGE_SIZE,
-): { start: number; end: number } {
-  const start = page * size + 1;
-  const end = Math.min(total, (page + 1) * size);
-  return { start, end };
+/** The last episode the user has seen, or undefined when they have not started. */
+export function lastWatched(item: Pick<LibraryItem, 'progress'>): EpisodeRef | undefined {
+  const season = item.progress?.seasonNumber;
+  const episode = item.progress?.episodeNumber;
+  if (!season || !episode) return undefined;
+  return { season, episode };
 }
 
-/** Place an episode peek so it never covers the originating chip (still or compact). */
-export function placeEpisodePop(
-  chip: { top: number; left: number; width: number; height: number },
-  popW: number,
-  popH: number,
-  viewW: number,
-  viewH: number,
-  pad = 12,
-  gap = 12,
-): { top: number; left: number } {
-  const chipRight = chip.left + chip.width;
-  const chipBottom = chip.top + chip.height;
-  let left = chip.left + chip.width / 2 - popW / 2;
-  left = Math.min(Math.max(pad, left), Math.max(pad, viewW - popW - pad));
+function scheduleOf(metadata: ProviderMetadata): ScheduledEpisode[] {
+  return (metadata.schedule ?? []).filter((e) => e.season > 0);
+}
 
-  const above = chip.top - popH - gap;
-  const below = chipBottom + gap;
-  let top: number;
-  if (above >= pad) top = above;
-  else if (below + popH <= viewH - pad) top = below;
-  else if (chip.top >= viewH - chipBottom) top = Math.max(pad, above);
-  else top = below;
-
-  const intersects =
-    left < chipRight && left + popW > chip.left && top < chipBottom && top + popH > chip.top;
-  if (intersects) {
-    top = above >= 0 ? above : below;
+/**
+ * The most recent episode that is out *today*. Uses the stored schedule, so a
+ * weekly show moves on by itself between refreshes.
+ */
+export function lastAired(
+  { metadata }: HasMetadata,
+  today = todayIsoDate(),
+): EpisodeRef | undefined {
+  let best: EpisodeRef | undefined;
+  const consider = (ref: EpisodeRef) => {
+    if (!best || compareEpisodes(ref, best) > 0) best = ref;
+  };
+  if (metadata.lastAiredSeason && metadata.lastAiredSeason > 0) {
+    consider({ season: metadata.lastAiredSeason, episode: metadata.lastAiredEpisode ?? 1 });
   }
-  return { top, left };
+  for (const entry of scheduleOf(metadata)) {
+    if (entry.airDate <= today) consider({ season: entry.season, episode: entry.episode });
+  }
+  if (
+    metadata.nextEpisodeAirDate &&
+    metadata.nextEpisodeAirDate <= today &&
+    metadata.nextEpisodeSeason &&
+    metadata.nextEpisodeNumber
+  ) {
+    consider({ season: metadata.nextEpisodeSeason, episode: metadata.nextEpisodeNumber });
+  }
+  if (best) return best;
+  // Custom titles and old data: assume everything listed is out.
+  if (metadata.releaseState === 'upcoming') return undefined;
+  const last = realSeasons(metadata).at(-1);
+  return last ? { season: last.season, episode: last.episodes } : undefined;
 }
 
-export function pointNearRect(
-  x: number,
-  y: number,
-  rect: { top: number; left: number; width: number; height: number } | undefined,
-  slop = 10,
-): boolean {
-  if (!rect) return false;
+/** The next dated episode that is still to come. */
+export function nextDated(
+  { metadata }: HasMetadata,
+  today = todayIsoDate(),
+): ScheduledEpisode | undefined {
+  const upcoming = scheduleOf(metadata)
+    .filter((e) => e.airDate > today)
+    .sort((a, b) => a.airDate.localeCompare(b.airDate) || compareEpisodes(a, b));
+  if (upcoming[0]) return upcoming[0];
+  if (
+    metadata.nextEpisodeAirDate &&
+    metadata.nextEpisodeAirDate > today &&
+    metadata.nextEpisodeSeason
+  ) {
+    return {
+      season: metadata.nextEpisodeSeason,
+      episode: metadata.nextEpisodeNumber ?? 1,
+      airDate: metadata.nextEpisodeAirDate,
+      name: metadata.nextEpisodeName,
+    };
+  }
+  if (metadata.nextSeasonAirDate && metadata.nextSeasonAirDate > today) {
+    return {
+      season: metadata.nextSeasonNumber ?? (metadata.lastAiredSeason ?? 0) + 1,
+      episode: 1,
+      airDate: metadata.nextSeasonAirDate,
+    };
+  }
+  return undefined;
+}
+
+/** How many episodes there are from the start up to and including `ref`. */
+export function countUpTo({ metadata }: HasMetadata, ref: EpisodeRef | undefined): number {
+  if (!ref) return 0;
+  const seasons = realSeasons(metadata);
+  if (seasons.length === 0) return ref.episode;
+  let total = 0;
+  for (const row of seasons) {
+    if (row.season < ref.season) total += row.episodes;
+    // Trust the reference over a stale season count (a show that just grew).
+    else if (row.season === ref.season) total += ref.episode;
+  }
+  return total;
+}
+
+export function watchedCount(item: LibraryItem): number {
+  return countUpTo(item, lastWatched(item));
+}
+
+export function airedCount(item: LibraryItem, today = todayIsoDate()): number {
+  return countUpTo(item, lastAired(item, today));
+}
+
+/** The episode that follows `ref` in the season list, aired or not. */
+export function episodeAfter(
+  { metadata }: HasMetadata,
+  ref: EpisodeRef | undefined,
+): EpisodeRef | undefined {
+  const seasons = realSeasons(metadata);
+  if (!ref) return { season: seasons[0]?.season ?? 1, episode: 1 };
+  if (seasons.length === 0) return { season: ref.season, episode: ref.episode + 1 };
+  const current = seasons.find((s) => s.season === ref.season);
+  if (current && ref.episode < current.episodes) {
+    return { season: ref.season, episode: ref.episode + 1 };
+  }
+  const next = seasons.find((s) => s.season > ref.season);
+  return next ? { season: next.season, episode: 1 } : undefined;
+}
+
+/** The episode that comes before `ref`; undefined means "nothing watched". */
+export function episodeBefore({ metadata }: HasMetadata, ref: EpisodeRef): EpisodeRef | undefined {
+  if (ref.episode > 1) return { season: ref.season, episode: ref.episode - 1 };
+  const previous = realSeasons(metadata)
+    .filter((s) => s.season < ref.season)
+    .at(-1);
+  return previous ? { season: previous.season, episode: previous.episodes } : undefined;
+}
+
+/** The episode to watch now: the first unwatched one that is already out. */
+export function nextToWatch(item: LibraryItem, today = todayIsoDate()): EpisodeRef | undefined {
+  const next = episodeAfter(item, lastWatched(item));
+  if (!next) return undefined;
+  const aired = lastAired(item, today);
+  if (!aired) {
+    // Nothing known about airing (custom shows): let the user keep counting.
+    return realSeasons(item.metadata).length === 0 && item.metadata.releaseState !== 'upcoming'
+      ? next
+      : undefined;
+  }
+  return compareEpisodes(next, aired) <= 0 ? next : undefined;
+}
+
+export function isWatched(item: Pick<LibraryItem, 'progress'>, ref: EpisodeRef): boolean {
+  const last = lastWatched(item);
+  return Boolean(last && compareEpisodes(ref, last) <= 0);
+}
+
+function average(values: number[]): number | undefined {
+  const known = values.filter((v) => v > 0);
+  if (known.length === 0) return undefined;
+  return known.reduce((sum, v) => sum + v, 0) / known.length;
+}
+
+/** Typical episode length, or undefined when TMDB has no idea. */
+export function typicalRuntime({ metadata }: HasMetadata): number | undefined {
   return (
-    x >= rect.left - slop &&
-    x <= rect.left + rect.width + slop &&
-    y >= rect.top - slop &&
-    y <= rect.top + rect.height + slop
+    average(Object.values(metadata.episodeRuntimes ?? {}).flat()) ??
+    (metadata.runtimeMinutes || undefined)
   );
+}
+
+export function episodeRuntime(item: HasMetadata, ref: EpisodeRef): number | undefined {
+  const season = item.metadata.episodeRuntimes?.[ref.season];
+  return season?.[ref.episode - 1] || average(season ?? []) || typicalRuntime(item);
+}
+
+/** Minutes from the first episode through `ref`, episode by episode. */
+export function minutesUpTo(item: HasMetadata, ref: EpisodeRef | undefined): number | undefined {
+  if (!ref) return 0;
+  if (typicalRuntime(item) === undefined) return undefined;
+  let total = 0;
+  const seasons = realSeasons(item.metadata);
+  const rows = seasons.length ? seasons : [{ season: ref.season, episodes: ref.episode }];
+  for (const row of rows) {
+    if (row.season > ref.season) continue;
+    const count = row.season === ref.season ? ref.episode : row.episodes;
+    for (let episode = 1; episode <= count; episode++) {
+      total += episodeRuntime(item, { season: row.season, episode }) ?? 0;
+    }
+  }
+  return total;
+}
+
+/** 0–100 over what has aired, so a show you are up to date with reads as full. */
+export function progressPercent(item: LibraryItem, today = todayIsoDate()): number | undefined {
+  if (item.mediaType === 'movie') return undefined;
+  const aired = airedCount(item, today);
+  if (aired <= 0) return undefined;
+  return Math.min(100, Math.round((watchedCount(item) / aired) * 100));
 }

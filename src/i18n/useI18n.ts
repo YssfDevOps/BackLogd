@@ -1,16 +1,9 @@
-import { useCallback } from 'react';
+import { useMemo } from 'react';
 import { useSettings } from '../context/SettingsContext';
-import { t, bcp47, type MessageKey, type MessageVars } from './messages';
+import { createFormat } from './format';
 
+/** Translations plus every date, duration and status label, in one language. */
 export function useI18n() {
   const { settings } = useSettings();
-  const translate = useCallback(
-    (key: MessageKey, vars?: MessageVars) => t(settings.locale, key, vars),
-    [settings.locale],
-  );
-  return {
-    locale: settings.locale,
-    lang: bcp47(settings.locale),
-    t: translate,
-  };
+  return useMemo(() => createFormat(settings.locale), [settings.locale]);
 }

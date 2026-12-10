@@ -4,72 +4,51 @@ import { db } from '../db/database';
 import { libraryRepository } from '../db/repository';
 import { refreshLibrary, type RefreshResult } from '../services/refresh';
 import { useSettings } from '../context/SettingsContext';
+import { REFRESH_TTL_HOURS } from '../domain/types';
 
 // Module-level guard so the automatic refresh runs at most once per app load
 // (React StrictMode intentionally double-invokes effects in development).
 let startedAutoRefresh = false;
 
-export function useUpdates(limit = 30) {
-  return useLiveQuery(
-    () => db.updates.orderBy('createdAt').reverse().limit(limit).toArray(),
-    [limit],
-  );
-}
-
-/** Home What's new: only items the user has not dismissed yet. */
-export function useUnseenUpdates(limit = 8) {
+/** News the user has not dismissed yet, newest first. */
+export function useNews(limit = 6) {
   return useLiveQuery(async () => {
-    const unseen = await db.updates.filter((u) => !u.seen).toArray();
+    const unseen = await db.updates
+      .filter((u) => !u.seen && (u.kind === 'released' || u.kind === 'new-season'))
+      .toArray();
     return unseen.sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, limit);
   }, [limit]);
 }
 
-export function useUnseenUpdateCount(): number {
-  return useLiveQuery(() => db.updates.filter((u) => !u.seen).count(), []) ?? 0;
-}
-
 /** Kicks off a TTL-bounded background metadata refresh once, on first load. */
 export function useAutoRefresh(): void {
-  const { settings, registry, loading } = useSettings();
+  const { tmdb, loading } = useSettings();
   useEffect(() => {
     if (loading || startedAutoRefresh) return;
-    if (typeof navigator !== 'undefined' && !navigator.onLine) return;
-    if (!registry.tmdb.isConfigured() && !registry.rawg.isConfigured()) return;
+    if (!navigator.onLine || !tmdb.isConfigured()) return;
     startedAutoRefresh = true;
-    refreshLibrary(libraryRepository, registry, { ttlHours: settings.refreshTtlHours }).catch(
-      () => {
-        // Refresh is best-effort; the library keeps working with cached data.
-      },
-    );
-  }, [loading, registry, settings.refreshTtlHours]);
+    refreshLibrary(libraryRepository, tmdb, { ttlHours: REFRESH_TTL_HOURS }).catch(() => {
+      // Refresh is best-effort; the library keeps working with cached data.
+    });
+  }, [loading, tmdb]);
 }
 
-/** Manual "refresh everything now" action for the Settings screen. */
+/** Manual "update everything now" action for Settings. */
 export function useManualRefresh() {
-  const { settings, registry } = useSettings();
+  const { tmdb } = useSettings();
   const [running, setRunning] = useState(false);
-  const [result, setResult] = useState<RefreshResult | null>(null);
 
-  const run = useCallback(async () => {
+  const run = useCallback(async (): Promise<RefreshResult> => {
     setRunning(true);
     try {
-      const res = await refreshLibrary(libraryRepository, registry, {
-        ttlHours: settings.refreshTtlHours,
+      return await refreshLibrary(libraryRepository, tmdb, {
+        ttlHours: REFRESH_TTL_HOURS,
         force: true,
       });
-      setResult(res);
     } finally {
       setRunning(false);
     }
-  }, [registry, settings.refreshTtlHours]);
+  }, [tmdb]);
 
-  return { run, running, result };
-}
-
-export function markUpdatesSeen(): Promise<void> {
-  return libraryRepository.markUpdatesSeen();
-}
-
-export function clearUpdates(): Promise<void> {
-  return libraryRepository.clearUpdates();
+  return { run, running };
 }

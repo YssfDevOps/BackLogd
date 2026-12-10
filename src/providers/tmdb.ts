@@ -5,17 +5,30 @@ import {
   type RelatedMovieCandidate,
 } from '../domain/animeMovies';
 import { COUR_CHUNK, slicesFromEpisodeGaps } from '../domain/animeSeasons';
-import type { MediaType, ProviderMetadata, RelatedTitle, SeasonSlice } from '../domain/types';
-import { pickWatchProviderNames, regionFromLocale } from '../domain/watchProviders';
+import { hasEnded } from '../domain/status';
 import {
-  ProviderError,
-  type EpisodeInfo,
-  type MetadataProvider,
-  type ProviderSearchResult,
-} from './types';
+  METADATA_VERSION,
+  type MediaType,
+  type ProviderMetadata,
+  type RelatedTitle,
+  type ScheduledEpisode,
+  type SeasonSlice,
+} from '../domain/types';
+import {
+  pickWatchProviders,
+  regionFromLocale,
+  type TmdbWatchProvidersPayload,
+} from '../domain/watchProviders';
+import { addDaysIso, todayIsoDate } from '../utils/time';
+import { ProviderError, type EpisodeInfo, type ProviderSearchResult, type SagaInfo } from './types';
 
 const API_BASE = 'https://api.themoviedb.org/3';
 const IMAGE_BASE = 'https://image.tmdb.org/t/p';
+
+/** TMDB accepts at most 20 appended sub-requests per call. */
+const MAX_APPEND = 20;
+/** How far back the calendar remembers episodes. */
+const SCHEDULE_PAST_DAYS = 62;
 
 interface TmdbSearchItem {
   id: number;
@@ -50,18 +63,10 @@ interface TmdbSearchItem {
     name?: string | null;
     air_date?: string | null;
     episode_count?: number;
+    poster_path?: string | null;
   }[];
-  'watch/providers'?: {
-    results?: Record<
-      string,
-      {
-        flatrate?: { provider_name?: string }[];
-        rent?: { provider_name?: string }[];
-        buy?: { provider_name?: string }[];
-        ads?: { provider_name?: string }[];
-      }
-    >;
-  };
+  media_type?: string;
+  'watch/providers'?: TmdbWatchProvidersPayload;
 }
 
 interface TmdbEpisode {
@@ -71,6 +76,11 @@ interface TmdbEpisode {
   name?: string;
   overview?: string;
   still_path?: string | null;
+  runtime?: number | null;
+}
+
+interface TmdbSeason {
+  episodes?: TmdbEpisode[];
 }
 
 type TmdbGenreKind = 'movie' | 'tv';
@@ -79,10 +89,7 @@ type TmdbGenreKind = 'movie' | 'tv';
  * TMDB provider for movies and TV. Accepts either a v3 API key (sent as the
  * `api_key` query param) or a v4 read access token (sent as a Bearer header).
  */
-export class TmdbProvider implements MetadataProvider {
-  readonly name = 'TMDB';
-  readonly supports: MediaType[] = ['movie', 'tv'];
-
+export class TmdbProvider {
   /** Cache of TMDB genre id → name maps, fetched lazily per kind. */
   private genreCache: Partial<Record<TmdbGenreKind, Record<number, string>>> = {};
 
@@ -153,7 +160,7 @@ export class TmdbProvider implements MetadataProvider {
     genreLookup?: Record<number, string>,
   ): ProviderMetadata {
     const releaseDate = mediaType === 'movie' ? item.release_date : item.first_air_date;
-    const released = releaseDate ? new Date(releaseDate).getTime() <= Date.now() : undefined;
+    const released = releaseDate ? releaseDate <= todayIsoDate() : undefined;
 
     // Detail responses include a `genres` array of names; search responses only
     // include `genre_ids`, which we map through the fetched genre list.
@@ -163,8 +170,13 @@ export class TmdbProvider implements MetadataProvider {
         .map((id) => genreLookup?.[id])
         .filter((name): name is string => Boolean(name));
 
-    const lastAired = item.last_episode_to_air ?? undefined;
-    const nextAired = item.next_episode_to_air ?? undefined;
+    // Specials (season 0) never count as "the latest episode".
+    const lastAired = item.last_episode_to_air?.season_number
+      ? item.last_episode_to_air
+      : undefined;
+    const nextAired = item.next_episode_to_air?.season_number
+      ? item.next_episode_to_air
+      : undefined;
 
     // Find the earliest real season (ignoring specials, season 0) beyond the
     // last aired one — this powers "Waiting for Season N" even when TMDB has no
@@ -180,11 +192,11 @@ export class TmdbProvider implements MetadataProvider {
       originalTitle: item.original_title ?? item.original_name,
       overview: item.overview,
       posterUrl: item.poster_path ? `${IMAGE_BASE}/w342${item.poster_path}` : undefined,
-      backdropUrl: item.backdrop_path ? `${IMAGE_BASE}/w780${item.backdrop_path}` : undefined,
+      backdropUrl: item.backdrop_path ? `${IMAGE_BASE}/w1280${item.backdrop_path}` : undefined,
       genres,
       releaseDate: releaseDate || undefined,
       releaseState: released === undefined ? 'unknown' : released ? 'released' : 'upcoming',
-      runtimeMinutes: item.runtime ?? item.episode_run_time?.[0],
+      runtimeMinutes: item.runtime || item.episode_run_time?.[0] || undefined,
       totalSeasons: item.number_of_seasons,
       totalEpisodes: item.number_of_episodes,
       showStatus: item.status,
@@ -205,12 +217,13 @@ export class TmdbProvider implements MetadataProvider {
         ? `${IMAGE_BASE}/w342${item.belongs_to_collection.poster_path}`
         : undefined,
       seasonEpisodeCounts: (item.seasons ?? [])
-        .filter((s) => typeof s.episode_count === 'number' && s.episode_count > 0)
+        .filter((s) => s.season_number > 0 && (s.episode_count ?? 0) > 0)
         .map((s) => ({
           season: s.season_number,
           episodes: s.episode_count as number,
           name: s.name ?? undefined,
           airDate: s.air_date ?? undefined,
+          posterUrl: s.poster_path ? `${IMAGE_BASE}/w342${s.poster_path}` : undefined,
         })),
     };
   }
@@ -239,18 +252,22 @@ export class TmdbProvider implements MetadataProvider {
     const raw: RelatedMovieCandidate[] = [];
     for (const query of queries) {
       try {
-        const data = await this.request<{ results: TmdbSearchItem[] }>(
-          this.authenticatedUrl('/search/movie', {
-            query,
-            include_adult: 'false',
-            page: '1',
-          }),
-          signal,
-        );
-        for (const item of data.results ?? []) {
-          if (seen.has(item.id)) continue;
-          seen.add(item.id);
-          raw.push(this.toRelatedCandidate(item));
+        // Long-running franchises (One Piece, Conan) do not fit on one page.
+        for (let page = 1, pages = 1; page <= Math.min(pages, 3); page++) {
+          const data = await this.request<{ results: TmdbSearchItem[]; total_pages?: number }>(
+            this.authenticatedUrl('/search/movie', {
+              query,
+              include_adult: 'false',
+              page: String(page),
+            }),
+            signal,
+          );
+          pages = data.total_pages ?? 1;
+          for (const item of data.results ?? []) {
+            if (seen.has(item.id)) continue;
+            seen.add(item.id);
+            raw.push(this.toRelatedCandidate(item));
+          }
         }
       } catch {
         // Related movies are optional.
@@ -259,27 +276,102 @@ export class TmdbProvider implements MetadataProvider {
     return pickRelatedAnimeMovies(metadata, raw).map(relatedTitleFromCandidate);
   }
 
-  private async animeSeasonSlices(
-    tvId: string,
+  /** Splits mega-seasons using the episodes we just fetched; keeps old splits otherwise. */
+  private seasonSlices(
     metadata: ProviderMetadata,
-    signal?: AbortSignal,
-  ): Promise<SeasonSlice[] | undefined> {
-    const real = (metadata.seasonEpisodeCounts ?? []).filter((s) => s.season > 0);
-    const mega = real.filter((s) => s.episodes > COUR_CHUNK);
-    if (mega.length === 0) return undefined;
-    const onlyMega = real.length === 1;
-    const slices: SeasonSlice[] = [];
-    for (const season of mega) {
-      try {
-        const episodes = await this.getSeasonEpisodes(tvId, season.season, signal);
-        slices.push(
-          ...slicesFromEpisodeGaps(season.season, episodes, onlyMega ? 'renumber' : 'part'),
+    fetched: Map<number, EpisodeInfo[]>,
+    previous: SeasonSlice[] | undefined,
+  ): SeasonSlice[] {
+    const real = metadata.seasonEpisodeCounts ?? [];
+    return real
+      .filter((s) => s.episodes > COUR_CHUNK)
+      .flatMap((season) => {
+        const episodes = fetched.get(season.season);
+        if (!episodes) return (previous ?? []).filter((s) => s.tmdbSeason === season.season);
+        return slicesFromEpisodeGaps(
+          season.season,
+          episodes,
+          real.length === 1 ? 'renumber' : 'part',
         );
-      } catch {
-        // Keep the TMDB season list when the episode call fails.
+      });
+  }
+
+  /** Fetches several seasons with as few calls as TMDB allows. */
+  private async getSeasons(
+    tvId: string,
+    seasons: number[],
+    signal?: AbortSignal,
+  ): Promise<Map<number, EpisodeInfo[]>> {
+    const out = new Map<number, EpisodeInfo[]>();
+    for (let i = 0; i < seasons.length; i += MAX_APPEND) {
+      const batch = seasons.slice(i, i + MAX_APPEND);
+      const url = this.authenticatedUrl(`/tv/${tvId}`, {
+        append_to_response: batch.map((n) => `season/${n}`).join(','),
+      });
+      const data = await this.request<Record<string, unknown>>(url, signal);
+      for (const n of batch) {
+        const season = data[`season/${n}`] as TmdbSeason | undefined;
+        if (season?.episodes) out.set(n, this.toEpisodes(season, n));
       }
     }
-    return slices.length > 0 ? slices : undefined;
+    return out;
+  }
+
+  /**
+   * Adds what the show endpoint leaves out: the length of every episode and the
+   * full air-date schedule. Seasons that are over and already known are skipped,
+   * so a routine refresh of a long show costs one extra call at most.
+   */
+  private async withEpisodes(
+    tvId: string,
+    metadata: ProviderMetadata,
+    previous: ProviderMetadata | undefined,
+  ): Promise<ProviderMetadata> {
+    const known = previous?.episodeRuntimes ?? {};
+    const current = metadata.lastAiredSeason ?? 0;
+    const ended = hasEnded(metadata);
+    const wanted = (metadata.seasonEpisodeCounts ?? [])
+      .filter((s) => {
+        const complete = known[s.season]?.length === s.episodes && known[s.season].every(Boolean);
+        return !complete || (!ended && s.season >= current);
+      })
+      .map((s) => s.season);
+
+    const fetched = wanted.length > 0 ? await this.getSeasons(tvId, wanted) : new Map();
+    const episodeRuntimes: Record<number, number[]> = {};
+    for (const { season } of metadata.seasonEpisodeCounts ?? []) {
+      const episodes: EpisodeInfo[] | undefined = fetched.get(season);
+      if (!episodes) {
+        if (known[season]) episodeRuntimes[season] = known[season];
+        continue;
+      }
+      const runtimes: number[] = [];
+      for (const ep of episodes) runtimes[ep.episodeNumber - 1] = ep.runtimeMinutes ?? 0;
+      episodeRuntimes[season] = Array.from(runtimes, (minutes) => minutes ?? 0);
+    }
+
+    const since = addDaysIso(-SCHEDULE_PAST_DAYS);
+    const schedule: ScheduledEpisode[] = (previous?.schedule ?? []).filter(
+      (e) => !fetched.has(e.season) && e.airDate >= since,
+    );
+    for (const episodes of fetched.values() as Iterable<EpisodeInfo[]>) {
+      for (const ep of episodes) {
+        if (!ep.airDate || ep.airDate < since) continue;
+        schedule.push({
+          season: ep.seasonNumber,
+          episode: ep.episodeNumber,
+          airDate: ep.airDate,
+          name: ep.name,
+        });
+      }
+    }
+
+    return {
+      ...metadata,
+      episodeRuntimes,
+      schedule: schedule.sort((a, b) => a.season - b.season || a.episode - b.episode),
+      seasonSlices: this.seasonSlices(metadata, fetched, previous?.seasonSlices),
+    };
   }
 
   async search(
@@ -287,7 +379,6 @@ export class TmdbProvider implements MetadataProvider {
     mediaType: MediaType,
     signal?: AbortSignal,
   ): Promise<ProviderSearchResult[]> {
-    if (mediaType === 'game') return [];
     const kind: TmdbGenreKind = mediaType === 'movie' ? 'movie' : 'tv';
     const path = mediaType === 'movie' ? '/search/movie' : '/search/tv';
     const url = this.authenticatedUrl(path, { query, include_adult: 'false', page: '1' });
@@ -295,50 +386,121 @@ export class TmdbProvider implements MetadataProvider {
       this.request<{ results: TmdbSearchItem[] }>(url, signal),
       this.genreMap(kind, signal),
     ]);
-    return data.results.map((item) => ({
-      providerId: String(item.id),
-      provider: 'tmdb' as const,
-      mediaType,
-      metadata: this.toMetadata(item, mediaType, genreLookup),
-    }));
+    return data.results.map((item) => this.toResult(item, mediaType, genreLookup));
   }
 
-  async getDetails(providerId: string, mediaType: MediaType): Promise<ProviderMetadata> {
+  private toResult(
+    item: TmdbSearchItem,
+    mediaType: MediaType,
+    genreLookup?: Record<number, string>,
+  ): ProviderSearchResult {
+    return {
+      providerId: String(item.id),
+      provider: 'tmdb',
+      mediaType,
+      metadata: this.toMetadata(item, mediaType, genreLookup),
+    };
+  }
+
+  /** Movies and shows together, in TMDB’s own relevance order. */
+  async searchAll(query: string, signal?: AbortSignal): Promise<ProviderSearchResult[]> {
+    return this.mixed('/search/multi', { query, include_adult: 'false', page: '1' }, signal);
+  }
+
+  async trending(signal?: AbortSignal): Promise<ProviderSearchResult[]> {
+    return this.mixed('/trending/all/week', {}, signal);
+  }
+
+  private async mixed(
+    path: string,
+    params: Record<string, string>,
+    signal?: AbortSignal,
+  ): Promise<ProviderSearchResult[]> {
+    const [data, tv, movie] = await Promise.all([
+      this.request<{ results: TmdbSearchItem[] }>(this.authenticatedUrl(path, params), signal),
+      this.genreMap('tv', signal),
+      this.genreMap('movie', signal),
+    ]);
+    return data.results
+      .filter((item) => item.media_type === 'tv' || item.media_type === 'movie')
+      .map((item) =>
+        this.toResult(item, item.media_type as MediaType, item.media_type === 'tv' ? tv : movie),
+      );
+  }
+
+  /** Every part of a saga in release order; undated parts go last. */
+  async getSaga(collectionId: string): Promise<SagaInfo> {
+    const id = collectionId.replace(/^tmdb-col:/, '');
+    const data = await this.request<{
+      name?: string;
+      backdrop_path?: string | null;
+      parts?: TmdbSearchItem[];
+    }>(this.authenticatedUrl(`/collection/${id}`, {}));
+    return {
+      name: data.name ?? '',
+      backdropUrl: data.backdrop_path ? `${IMAGE_BASE}/w1280${data.backdrop_path}` : undefined,
+      parts: (data.parts ?? [])
+        .map((part) => this.toResult(part, 'movie'))
+        .sort((a, b) =>
+          (a.metadata.releaseDate ?? '9999').localeCompare(b.metadata.releaseDate ?? '9999'),
+        ),
+    };
+  }
+
+  /** True when TMDB accepts the key. Throws when it cannot be reached. */
+  async checkKey(): Promise<boolean> {
+    try {
+      await this.request(this.authenticatedUrl('/configuration', {}));
+      return true;
+    } catch (err) {
+      if (err instanceof ProviderError && err.kind === 'unauthorized') return false;
+      throw err;
+    }
+  }
+
+  /**
+   * Full metadata for one title. Pass what is already stored so finished
+   * seasons are not downloaded again.
+   */
+  async getDetails(
+    providerId: string,
+    mediaType: MediaType,
+    previous?: ProviderMetadata,
+  ): Promise<ProviderMetadata> {
     const path = mediaType === 'movie' ? `/movie/${providerId}` : `/tv/${providerId}`;
     const url = this.authenticatedUrl(path, { append_to_response: 'watch/providers' });
     const item = await this.request<TmdbSearchItem>(url);
-    const metadata = this.toMetadata(item, mediaType);
+    let metadata = this.toMetadata(item, mediaType);
     const region =
       this.region?.trim().toUpperCase() ||
       (typeof navigator !== 'undefined' ? regionFromLocale(navigator.language) : 'US');
-    const watchProviders = pickWatchProviderNames(item['watch/providers'], region);
-    let collectionIndex = metadata.collectionIndex;
+    const services = pickWatchProviders(item['watch/providers'], region);
+    metadata.watchProviders = services.map((s) => s.name);
+    metadata.watchProviderLogos = Object.fromEntries(
+      services
+        .filter((s) => s.logoPath)
+        .map((s) => [s.name, `${IMAGE_BASE}/w92${s.logoPath}`] as const),
+    );
+
     if (mediaType === 'movie' && item.belongs_to_collection?.id) {
       try {
         const col = await this.request<{ parts?: { id: number }[] }>(
           this.authenticatedUrl(`/collection/${item.belongs_to_collection.id}`, {}),
         );
         const idx = col.parts?.findIndex((part) => part.id === item.id);
-        if (idx !== undefined && idx >= 0) collectionIndex = idx;
+        if (idx !== undefined && idx >= 0) metadata.collectionIndex = idx;
       } catch {
         // Watch order is optional — fall back to release date.
       }
     }
-    let seasonSlices = metadata.seasonSlices;
-    let relatedTitles = metadata.relatedTitles;
     if (mediaType === 'tv') {
-      seasonSlices = (await this.animeSeasonSlices(providerId, metadata)) ?? seasonSlices;
+      metadata = await this.withEpisodes(providerId, metadata, previous);
       if (isAnimeMetadata(metadata)) {
-        relatedTitles = await this.relatedAnimeMovies(metadata);
+        const related = await this.relatedAnimeMovies(metadata);
+        metadata.relatedTitles = related.length ? related : previous?.relatedTitles;
       }
     }
-    return {
-      ...metadata,
-      ...(watchProviders.length > 0 ? { watchProviders } : {}),
-      ...(collectionIndex !== undefined ? { collectionIndex } : {}),
-      ...(seasonSlices?.length ? { seasonSlices } : {}),
-      ...(relatedTitles?.length ? { relatedTitles } : {}),
-    };
+    return { ...metadata, metadataVersion: METADATA_VERSION };
   }
 
   /** Fetches the episode list (numbers, titles, air dates) for one TV season. */
@@ -348,8 +510,11 @@ export class TmdbProvider implements MetadataProvider {
     signal?: AbortSignal,
   ): Promise<EpisodeInfo[]> {
     const url = this.authenticatedUrl(`/tv/${tvId}/season/${seasonNumber}`, {});
-    const data = await this.request<{ episodes?: TmdbEpisode[] }>(url, signal);
-    return (data.episodes ?? [])
+    return this.toEpisodes(await this.request<TmdbSeason>(url, signal), seasonNumber);
+  }
+
+  private toEpisodes(season: TmdbSeason, seasonNumber: number): EpisodeInfo[] {
+    return (season.episodes ?? [])
       .filter((e) => typeof e.episode_number === 'number')
       .map((e) => ({
         seasonNumber: e.season_number ?? seasonNumber,
@@ -357,7 +522,8 @@ export class TmdbProvider implements MetadataProvider {
         name: e.name ?? `Episode ${e.episode_number}`,
         airDate: e.air_date ?? undefined,
         overview: e.overview,
-        stillUrl: e.still_path ? `${IMAGE_BASE}/w300${e.still_path}` : undefined,
+        runtimeMinutes: e.runtime || undefined,
+        stillUrl: e.still_path ? `${IMAGE_BASE}/w780${e.still_path}` : undefined,
       }));
   }
 }

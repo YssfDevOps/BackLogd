@@ -1,78 +1,38 @@
 # Architecture
 
-BackLogd is a **local-first, static Progressive Web App**. The library lives in
-the browser's IndexedDB. External metadata is fetched from provider APIs using
-keys the user supplies at runtime. The only server-side piece is an **optional
-local Vite proxy** for IGDB time-to-beat (`/api/igdb/time-to-beat`) so the Twitch
-client secret never reaches the browser.
+BackLogd is a static, local-first PWA. The library lives in IndexedDB and metadata comes from TMDB, with a key the user enters in Settings. There is no backend.
 
-The codebase is organized in clear layers so any developer can find their way
-around quickly. Dependencies point **inward**: UI depends on hooks/services,
-which depend on the domain and data layers, which depend on nothing app-specific.
+Dependencies point inward:
 
 ```
-UI (pages, components)
-        │  React, presentation only
-        ▼
-hooks / context / services      ← orchestration, side effects
-        │
-        ▼
-domain (types + pure logic)     ← framework-agnostic business rules
-        │
-        ▼
-db (Dexie repository)  +  providers (TMDB/RAWG adapters)
-        │                         │
-     IndexedDB                External APIs
+pages, components        presentation
+hooks, context, services orchestration and side effects
+domain                   types and pure rules, no React
+db, providers            IndexedDB and TMDB
 ```
 
-## Directory guide
+| Path                                                                      | What lives there                                                                                                                                                              |
+| ------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/domain/episodes.ts`                                                  | Everything that counts episodes: what is watched, what has aired, what is next, how long it takes. Cards, pages, calendar and statistics all use it, so they cannot disagree. |
+| `src/domain/status.ts`                                                    | The status people see, derived from the episodes and the stored `trackingState`.                                                                                              |
+| `src/domain/progress.ts`                                                  | What each action changes. Returns a `Partial<LibraryItem>`.                                                                                                                   |
+| `src/domain/animeSeasons.ts`, `animeMovies.ts`                            | Splits TMDB mega-seasons into the seasons people know, and builds the watch order.                                                                                            |
+| `src/domain/calendar.ts`, `stats.ts`, `watchProviders.ts`, `franchise.ts` | One module per screen that needs rules.                                                                                                                                       |
+| `src/db/`                                                                 | `database.ts` is the versioned Dexie schema (add a `.version(n)` block, never edit an old one). `repository.ts` is the only way in.                                           |
+| `src/providers/tmdb.ts`                                                   | TMDB adapter. Raw API shapes do not leave this file.                                                                                                                          |
+| `src/services/refresh.ts`                                                 | Background refresh: limited by age and concurrency, one failure never stops the rest.                                                                                         |
+| `src/hooks/useTitleActions.ts`                                            | Every change a user can make to a title, with its message and Undo.                                                                                                           |
+| `src/i18n/`                                                               | `messages.ts` holds every string as `[English, Spanish]`; `format.ts` turns dates, durations and episodes into text.                                                          |
+| `src/styles/global.css`                                                   | Design tokens and all styles.                                                                                                                                                 |
 
-| Path              | Responsibility                                                                                                                                                                                                                                                                                                                                                                                     |
-| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/domain/`     | Framework-agnostic types and **pure logic**. `types.ts` (data model, splitting provider-owned vs. user-owned fields), `media.ts` (item builders + `mergeProviderMetadata` + library search), `progress.ts` (TV/movie progress transitions), `tvStatus.ts` (derives "waiting for next episode/season"), `picker.ts` (backlog picker + estimated-hours buckets), `stats.ts`. All easily unit-tested. |
-| `src/db/`         | Persistence. `database.ts` defines the **versioned** Dexie schema (bump a new `.version(n)` block, never edit an old one). `repository.ts` is the storage abstraction the app depends on instead of Dexie directly.                                                                                                                                                                                |
-| `src/providers/`  | External metadata behind interfaces (`MetadataProvider`, `GameLengthProvider`). `tmdb.ts`, `rawg.ts`, `gameLength.ts` (IGDB via a user-owned proxy), and `registry.ts` which builds the active set from settings. Raw API shapes never leak past this layer.                                                                                                                                       |
-| `src/services/`   | Cross-cutting orchestration. `refresh.ts` runs the TTL-bounded, concurrency-limited, offline-safe metadata refresh and computes update events.                                                                                                                                                                                                                                                     |
-| `src/context/`    | React context. `SettingsContext` loads/saves settings and exposes the provider registry.                                                                                                                                                                                                                                                                                                           |
-| `src/hooks/`      | Reactive glue. `useLibrary` (live queries + item mutations), `useRefresh` (auto/manual refresh + update badges), `useOnlineStatus`.                                                                                                                                                                                                                                                                |
-| `src/components/` | Reusable UI: `Layout`, `LogoMark`, `MediaCard`, `DetailPanel`, `TypeLaunch`, `Metric`, `Select`, `ErrorBoundary`, `CommandPalette`.                                                                                                                                                                                                                                                                |
-| `src/pages/`      | Route screens: `Dashboard`, `LibraryPage`, `AddPage`, `UpcomingPage`, `CollectionsPage`, `StatsPage`, `SettingsPage`.                                                                                                                                                                                                                                                                              |
-| `src/utils/`      | Small pure helpers: `id`, `time`, `backup` (JSON export/import + validation), `commands` (palette), `text` (word-safe truncate).                                                                                                                                                                                                                                                                   |
-| `src/styles/`     | Design tokens + global styles (`global.css`).                                                                                                                                                                                                                                                                                                                                                      |
-| `e2e/`            | Playwright end-to-end specs.                                                                                                                                                                                                                                                                                                                                                                       |
-| `scripts/`        | Build-time tooling (e.g. `generate-icons.mjs`).                                                                                                                                                                                                                                                                                                                                                    |
+## Decisions worth knowing
 
-## Key design decisions
+- **Provider data and user data are separate.** A refresh only writes `metadata`; progress, ratings, notes and dates are never touched.
+- **Progress is linear.** `progress` stores the last episode watched, in TMDB numbering. Display seasons are only a view over it.
+- **Episodes are stored with the title.** `getDetails` asks for the seasons in the same call (`append_to_response=season/1,season/2…`) and keeps each episode’s length and the dated schedule. Finished seasons are not downloaded again.
+- **`METADATA_VERSION`** makes every title refresh once when the stored details gain a field. Raise it instead of migrating the database.
+- **Old data stays readable.** Fields that are no longer shown (`favorite`, `priority`, `tags`) and game entries from earlier versions are left in the database and ignored.
 
-- **Provider-owned vs. user-owned data are separated** in `LibraryItem`. Metadata
-  refreshes only touch provider fields (`mergeProviderMetadata` / `repository.patchMetadata`),
-  so user progress, notes, ratings, tags, and manual overrides are never lost.
-- **The UI depends on abstractions.** Storage goes through `LibraryRepository`;
-  external data goes through the provider interfaces. Either could be swapped
-  (e.g. a different DB, or a `HowLongToBeatProvider`) without touching the UI.
-- **Business rules are pure functions** in `domain/` (progress transitions,
-  `deriveTvStatus`, backup validation, change detection), which keeps them
-  trivially testable and keeps components declarative.
-- **The database schema is explicitly versioned** to support forward migrations.
-- **Secrets stay client-side.** API keys live only in the browser (or `VITE_*`
-  env for local dev) and are excluded from backups; the IGDB integration is
-  designed to run through a user-owned server-side proxy.
+## Tests
 
-## Data flow example — adding a title
-
-1. `AddPage` calls `registry.search()` → the relevant `MetadataProvider`.
-2. On add, it fetches full details (`getDetails`) so genres/runtime/airing info
-   auto-fill, builds a `LibraryItem` via `buildLibraryItem`, and persists it with
-   `LibraryRepository`.
-3. `useLiveQuery` pushes the new item into every screen reactively.
-4. On next launch, `useAutoRefresh` refreshes stale items; `detectChanges`
-   records `UpdateEvent`s surfaced as "What's new" plus a nav badge.
-
-## Testing
-
-- **Unit/component** (Vitest + Testing Library, jsdom, `fake-indexeddb`): domain
-  logic, the repository, providers (mocked `fetch`), and the add flow.
-- **End-to-end** (Playwright): the critical add → persist → edit journey against
-  a production build.
-
-See the root `README.md` for setup and scripts.
+Vitest covers the domain, repository, TMDB adapter (with a stubbed `fetch`), refresh and copies. Playwright covers adding, marking, reloading, removing and undoing against a production build.

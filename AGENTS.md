@@ -2,30 +2,25 @@
 
 ## Cursor Cloud specific instructions
 
-BackLogd is a local-first Vite + React PWA. Library data lives in IndexedDB (`backlogd`); there is no backend.
+BackLogd is a local-first Vite + React PWA for shows and movies. Library data lives in IndexedDB (`backlogd`); there is no backend. Read `docs/ARCHITECTURE.md` for the layers and `docs/product-spec.md` for what each screen is for.
 
-- Dev server: `npm run dev` on port `5173` (`vite --host`). Demo against that origin with a hard refresh — a leftover Playwright preview on `4173` can serve a stale service worker.
-- Standard commands are in `package.json` and `README.md`: `npm run typecheck`, `npm run lint`, `npm run format:check`, `npm run test`, `npm run build`.
-- Optional TMDB / RAWG keys live in Settings (or `VITE_TMDB_API_KEY` / `VITE_RAWG_API_KEY` for local demos). Never commit `.env` or keys.
-- Nav under 860px is an off-canvas sidebar (hamburger in the mobile top bar). Library sort, filters, and grid vs list are stored per media type in `localStorage` key `backlogd-library-prefs-${mediaType}` (legacy `backlogd-library-layout` is still written as a fallback).
-- Theme is `settings.theme` (`dark` | `light`) applied as `document.documentElement.dataset.theme`. Accent is resolved per theme via `accentDark` / `accentLight` (falls back to `settings.accent`) as `dataset.accent` (`sky` | `teal` | `indigo` | `violet` | `cyan` — never gold). Light-theme CSS recipes for each accent are independent of dark. Density is `settings.density` (`comfortable` | `compact`) as `dataset.density`. Locale is `settings.locale` (`system` | `en` | `es`) via `document.documentElement.lang` and `src/i18n/messages.ts`. Toggle theme from the sidebar or Settings → Appearance.
-- Search / Add defaults to **All** (one box across TV, movies, and games) plus the existing type tiles. Home also has a library-wide search. Duplicate titles (same type + year + normalized name) can be merged in Settings.
-- Upcoming is a Monday-first **month/week calendar** with a list fallback. Round nav buttons sit in the calendar header.
-- TV Progress: season pills wrap (never a horizontal scroller). Anime cours when detected; mega-seasons like Jujutsu Kaisen split on long air-date gaps into Season 1/2/3 without changing stored TMDB S/E progress. Weekly dumps with no gap (Black Clover’s 132) chunk at 51 episodes **from the season count even before episode air dates load**, then leftover TMDB seasons are relabeled sequentially. Episode chips **page in 24s** and the grid is a 6-column layout that **fills remaining rail height** — the last row must never be clipped. Hover/focus peek is a **fade** (never `popin` translate) portaled above/below the chip so the still cannot cover it; unreleased/no-still peeks stay compact. **Watched up to here**, specials toggle sits beside the season pills (`settings.hideSpecials`). Share a poster PNG from Details. Game library/Recent/shelf posters are always **2:3** like TV and movies (Steam `library_600x900`, skip `hero_capsule`). Search/Add game thumbs stay **16:9** cinematic stills. Anime **Watch order** (season → theatrical movie → later seasons, Add — never auto-add) lives on **Details** as wrapping chips, not on Progress.
-- Shelves include **Sets** (TMDB collections / RAWG series, watch-in-order via `collectionIndex` then release date) and **smart shelves** (Unreleased, Anime, Dropped this year, Finished this year, Waiting). Upcoming **Today** dims when the viewed month/week does not include today. A quiet install chip (`InstallBanner`) sits under the offline banner — never a blocking overlay.
-- Firefox/Safari: layout uses `100dvh` plus `env(safe-area-inset-*)`; backdrop blur has `-webkit-backdrop-filter`; sticky hover lifts are disabled under `(hover: none)`. Steam/RAWG images use `referrerPolicy="no-referrer"`. Custom `Select` menus portal to `document.body` (Add-page Planned must not overlay the next result).
-- Up next / Favorite buttons are removed from the UI. Domain fields `priority` and `favorite` still exist for old data. Diary and Surprise Me pages are removed; `activityLog` still feeds the Statistics finish calendar.
-- TMDB `getDetails` requests `append_to_response=watch/providers`. Region comes from Settings `watchProviderRegion` or the browser locale. Display/filter names are canonicalized (Apple TV, Prime Video, Max, Disney+).
-- Home **Waiting** names the next **display** season (Jujutsu Kaisen after Season 3 → Season 4), not TMDB’s raw season number. Poster chips use the short `Season N` label on their own row under card-meta — never wrap “Waiting for Season 3 · date TBA” into the fact line. The title-card waiting banner uses the long copy without TBA.
-- TV / Movies library shelves: All · Watching · Waiting (TV only). `?shelf=watching|waiting|owned|want` is consumed on load, then stripped from the URL.
-- Statistics uses the same type tiles, then paired **insight cards** (Progress|Time, Games|Ratings, months|calendar, genres full width). Do not dump a flat stat-grid of every number.
-- Logo is a sky-to-blue tile with a light “B” (`LogoMark` uses unique gradient ids). It must stay visible in both themes. PWA/install PNGs in `public/icons/` are generated from that same mark (`node scripts/generate-icons.mjs`) — do not leave the old bookmark/play raster. Nav/section icons are stroke-only (`src/components/icons.tsx`).
-- Title-card close sits in the Progress/Details header row. Do not absolutely position it over the tabs.
-- Skip to content targets `#main-content`. Under 860px the off-canvas nav is `inert` while closed so hamburger links are not in the tab order. Details overlay is z-index 70 (above the mobile sidebar), the command palette is 90, and portaled Select/episode peeks are 100. Desktop/tablet sidebar can collapse to an icon rail (`localStorage` `backlogd-sidebar-collapsed`); the off-canvas menu always shows labels and hides the collapse toggle.
-- Poster cards show title + two facts + status only. List view needs extra padding between the poster and the title/meta — do not hug the image.
-- Title details: cinema still on the left. The right rail has **Progress** and **Details** tabs and **must not scroll**. TV Progress is status + a one-line now-strip (long episode titles truncate so Next/Catch up stay put) + wrapping season pills + the episode grid. Unreleased episodes use a dashed, sky-tinted chip (not yellow). Watch order is on Details. Game Progress is ownership, play state, hours, expected hours, **notes**, and a short synopsis. Game Details is rating/tags, play mode/platform, studio/Metacritic/RAWG, store links, and share/refresh/remove. TV/movie notes stay on Details. Do not show Added/Updated.
-- Search / Add uses the same type tiles as Home plus an **All** tile, a search field with icon, and list-style result cards. Manual add sits in a panel under the results.
-- Product spec lives at `docs/product-spec.md`. One-click launchers are `scripts/Start-BackLogd.bat` and `scripts/start-backlogd.sh`.
-- Shelves (`/collections`) splits **franchise sets**, **#tag shelves**, and **grouped streaming services**. Detail-panel tag chips deep-link to `/collections?tag=`; collection chips go to `/collections?set=`.
-- Home **What's new** shows unseen items only. **Got it** deletes the feed (`clearUpdates`). Refresh also prunes IndexedDB to the newest 24 updates so the list cannot grow forever.
-- Do not put large radial washes on `body` while `html/body` are `height: 100%` — that paints a faded square that appears to follow scroll. Keep page backgrounds flat (`--bg-0`) and let the document grow with content.
+- Dev server: `npm run dev` on port `5173`. Checks: `npm run typecheck`, `npm run lint`, `npm run format:check`, `npm run test`, `npm run build`. A leftover preview on `4173` can serve a stale service worker.
+- The TMDB key lives in Settings (or `VITE_TMDB_API_KEY` for local demos). Never commit `.env`, keys or a library copy.
+- **Never lose user data.** Keep old databases and copies readable. A refresh writes `metadata` only. Fields that are not shown (`favorite`, `priority`, `tags`) and old game rows stay in storage.
+- **Games and specials (season 0) are gone on purpose.** Do not bring them back.
+- Count episodes only through `src/domain/episodes.ts`, and read the status through `deriveStatus`. Do not compare `trackingState` in the UI to decide whether a show is being watched or up to date.
+- Progress is stored in TMDB numbering. Show it through `f.code(item, ref)`, which maps mega-seasons (Jujutsu Kaisen, Black Clover) to the seasons people know.
+- The calendar uses `metadata.schedule` (all dated episodes). `nextEpisode*` is only a fallback for titles not refreshed yet.
+- Raise `METADATA_VERSION` when `getDetails` starts storing something new, so every title refreshes once.
+- All text goes in `src/i18n/messages.ts` as `[English, Spanish]`. Sentence case, no middle dots between facts, no arrows in links.
+- Changes to a title go through `useTitleActions`, which shows the message and Undo.
+
+### Interface
+
+- Tokens are at the top of `src/styles/global.css`. Dark is true black, light is `#f5f5f7`. `--accent` is only for progress, selection, links and today. The theme is `data-theme` on `<html>`.
+- The same five places are a floating bar on top, and a tab bar at the bottom under 800px. Search, statistics and settings are always at the top right.
+- `Hero` is always dark, in both themes, and must not clip: its menus open over the page.
+- Episode viewer: pointing at a number previews it, clicking keeps it. Its lines have fixed heights so that nothing on the page moves. Never go back to popovers over the grid.
+- Season tabs up to 6 seasons, a menu beyond that. Watch order is a `Shelf`, so it can be any length.
+- Check both themes, 390px and 1440px, and the long cases: Supernatural (15 seasons), My Hero Academia (seasons and movies), Black Clover (mega-season).
+- The logo is in `LogoMark.tsx`, `public/favicon.svg` and `scripts/generate-icons.mjs`; change all three and run the script.

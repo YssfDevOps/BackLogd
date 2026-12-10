@@ -4,18 +4,12 @@
       <stop offset="0" stop-color="#38bdf8"/>
       <stop offset="1" stop-color="#1d4ed8"/>
     </linearGradient>
-    <radialGradient id="glow" cx="50%" cy="40%" r="50%">
-      <stop offset="0" stop-color="#38bdf8" stop-opacity="0.22"/>
-      <stop offset="1" stop-color="#070b14" stop-opacity="0"/>
-    </radialGradient>
   </defs>
-  <rect width="960" height="280" rx="28" fill="#0b1220"/>
-  <rect width="960" height="280" rx="28" fill="url(#glow)"/>
-  <g transform="translate(72 78)">
-    <rect width="88" height="88" rx="22" fill="url(#sky)"/>
-    <path fill="#f8fafc" d="M22 20h22c16 0 26 8 26 20 0 8-5 14-13 17l16 17H55l-13-14h-4v14H22V20zm10 10v16h13c7 0 11-3 11-8s-4-8-11-8H32z"/>
+  <rect width="960" height="280" rx="28" fill="#000"/>
+  <g transform="translate(72 90) scale(.1953)">
+    <rect width="512" height="512" rx="120" fill="url(#sky)"/>
+    <path fill="#f8fafc" fill-rule="evenodd" d="M160 112H280C340 112 376 140 376 186C376 217 360 239 332 249C368 258 390 284 390 320C390 370 350 400 286 400H160ZM216 158V231H272C302 231 318 218 318 194C318 170 302 158 272 158ZM216 276V354H280C312 354 330 341 330 315C330 290 312 276 280 276Z"/>
   </g>
-  <text x="188" y="118" fill="#f4f7fb" font-family="Inter, system-ui, sans-serif" font-size="52" font-weight="700" letter-spacing="-1.5">BackLogd</text>
-  <text x="188" y="158" fill="#94a3b8" font-family="Inter, system-ui, sans-serif" font-size="20">Watch. Play. Track. Local-first.</text>
-  <rect x="188" y="186" width="168" height="6" rx="3" fill="url(#sky)"/>
+  <text x="204" y="140" fill="#fff" font-family="-apple-system, Inter, system-ui, sans-serif" font-size="56" font-weight="700" letter-spacing="-2">BackLogd</text>
+  <text x="206" y="178" fill="#a1a1a6" font-family="-apple-system, Inter, system-ui, sans-serif" font-size="21">Your shows and movies, on your device.</text>
 </svg>

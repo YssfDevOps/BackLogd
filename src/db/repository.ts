@@ -16,11 +16,7 @@ export class LibraryRepository {
   constructor(private readonly database: BackLogdDatabase = db) {}
 
   async all(): Promise<LibraryItem[]> {
-    return this.database.items.toArray();
-  }
-
-  async byType(mediaType: MediaType): Promise<LibraryItem[]> {
-    return this.database.items.where('mediaType').equals(mediaType).toArray();
+    return this.database.items.where('mediaType').anyOf('tv', 'movie').toArray();
   }
 
   async get(localId: string): Promise<LibraryItem | undefined> {
@@ -29,6 +25,19 @@ export class LibraryRepository {
 
   async add(item: LibraryItem): Promise<string> {
     return this.database.items.add(item);
+  }
+
+  /** Puts an item back exactly as it was (undo). */
+  async restore(item: LibraryItem): Promise<void> {
+    await this.database.items.put(item);
+  }
+
+  /** Swaps the whole library in one transaction: it all lands or nothing changes. */
+  async replaceAll(items: LibraryItem[]): Promise<void> {
+    await this.database.transaction('rw', this.database.items, async () => {
+      await this.database.items.clear();
+      await this.database.items.bulkPut(items);
+    });
   }
 
   /** Updates only user-owned fields; provider metadata is patched separately. */
@@ -78,7 +87,7 @@ export class LibraryRepository {
 
   // ----- update events -----
 
-  /** Newest-first cap so What's new cannot grow forever in IndexedDB. */
+  /** Newest-first cap so the news list cannot grow forever. */
   static readonly MAX_STORED_UPDATES = 24;
 
   async addUpdates(events: UpdateEvent[]): Promise<void> {
@@ -97,21 +106,7 @@ export class LibraryRepository {
     return all.sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, limit);
   }
 
-  async unseenUpdates(limit = 8): Promise<UpdateEvent[]> {
-    const unseen = await this.database.updates.filter((u) => !u.seen).toArray();
-    return unseen.sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, limit);
-  }
-
-  async unseenUpdateCount(): Promise<number> {
-    return this.database.updates.filter((u) => !u.seen).count();
-  }
-
-  async markUpdatesSeen(): Promise<void> {
-    const unseen = await this.database.updates.filter((u) => !u.seen).toArray();
-    await this.database.updates.bulkPut(unseen.map((u) => ({ ...u, seen: true })));
-  }
-
-  /** Removes every What's new item after the user dismisses the feed. */
+  /** Removes the news once the user dismisses it. */
   async clearUpdates(): Promise<void> {
     await this.database.updates.clear();
   }
