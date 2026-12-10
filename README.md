@@ -24,6 +24,8 @@ Keep track of the shows and movies you watch. Your library lives in your browser
 - **Each title has its own page** with every season and episode, the order to watch an anime’s seasons and movies, your rating and your notes.
 - **Calendar** with every scheduled episode and release, not only the next one.
 - **Collections** groups your titles by streaming service and by movie saga, including the parts you are missing.
+- **Discover** suggests movies and shows from what you like, with the best of each kind, great sagas and titles from other countries. Tick off what you saw years ago to make it better.
+- **Sync** keeps the same library on your computer and your phone, for free, in a private repository of your own GitHub account.
 - **Statistics** count the real length of every episode you have seen.
 - Anything you mark, change or remove can be undone.
 
@@ -43,6 +45,8 @@ The library belongs to the address you open: the one at localhost and the one on
 ## Your data
 
 Everything is stored in IndexedDB in your browser. **Settings → Save a copy** downloads a JSON file with your titles, progress, ratings and notes; **Restore a copy** brings it back, adding what is missing or replacing everything. Keys are never part of a copy.
+
+To have the same library on several devices, and a backup of every day, follow the three steps in **Settings → Sync between devices**. It needs a private GitHub repository called `backlogd-data` and a key that can only open that repository.
 
 ## Development
 

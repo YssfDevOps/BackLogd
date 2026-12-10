@@ -20,7 +20,11 @@ export interface NewItemInput {
 export function buildLibraryItem(input: NewItemInput): LibraryItem {
   const now = new Date().toISOString();
   return {
-    localId: createLocalId(),
+    // The same title gets the same id on every device, so syncing recognises it.
+    localId:
+      input.provider === 'tmdb' && input.providerId
+        ? `tmdb-${input.mediaType}-${input.providerId}`
+        : createLocalId(),
     mediaType: input.mediaType,
     provider: input.provider ?? 'manual',
     providerId: input.providerId,

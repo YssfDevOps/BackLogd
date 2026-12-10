@@ -1,8 +1,10 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Ambient } from '../components/Ambient';
 import { Dialog } from '../components/Dialog';
 import { Segmented } from '../components/Segmented';
 import { Select } from '../components/Select';
+import { SettingRow as Row } from '../components/SettingRow';
+import { SyncSection } from '../components/SyncSection';
 import { useSettings } from '../context/SettingsContext';
 import { useToast } from '../context/ToastContext';
 import { libraryRepository } from '../db/repository';
@@ -10,6 +12,7 @@ import { findDuplicateGroups, mergeLibraryItems, preferKeep } from '../domain/du
 import type { LocaleId, ThemeId } from '../domain/types';
 import { useAllItems } from '../hooks/useLibrary';
 import { useManualRefresh } from '../hooks/useRefresh';
+import { useSyncLink } from '../hooks/useSync';
 import { useI18n } from '../i18n/useI18n';
 import {
   applyImport,
@@ -25,18 +28,6 @@ const REGIONS = [
   ...['GB', 'IE', 'IT', 'JP', 'MA', 'MX', 'NL', 'NO', 'PE', 'PL', 'PT', 'SE', 'US', 'UY', 'VE'],
 ];
 
-function Row({ label, hint, children }: { label: string; hint?: ReactNode; children: ReactNode }) {
-  return (
-    <li className="setting">
-      <div>
-        <span className="setting-label">{label}</span>
-        {hint ? <span className="setting-hint">{hint}</span> : null}
-      </div>
-      <div className="setting-control">{children}</div>
-    </li>
-  );
-}
-
 export function SettingsPage() {
   const { settings, updateSettings, tmdb } = useSettings();
   const f = useI18n();
@@ -47,6 +38,8 @@ export function SettingsPage() {
   const fileRef = useRef<HTMLInputElement>(null);
   const [incoming, setIncoming] = useState<BackupFile>();
   const [erasing, setErasing] = useState(false);
+
+  const link = useSyncLink();
 
   const duplicates = findDuplicateGroups(items);
   const lastUpdate = items
@@ -127,11 +120,16 @@ export function SettingsPage() {
   const erase = async () => {
     const before = items;
     setErasing(false);
+    // Erasing is about this device: without the connection it cannot reach the others.
+    await libraryRepository.clearSync();
     await libraryRepository.clearAll();
     await libraryRepository.clearUpdates();
     toast(t('erased'), {
       label: t('undo'),
-      run: () => void libraryRepository.replaceAll(before),
+      run: () =>
+        void libraryRepository
+          .replaceAll(before)
+          .then(() => (link ? libraryRepository.saveSync(link) : undefined)),
     });
   };
 
@@ -205,6 +203,8 @@ export function SettingsPage() {
         </ul>
       </section>
 
+      <SyncSection onVersion={setIncoming} />
+
       <section>
         <h2>{t('yourData')}</h2>
         <ul className="setting-group">
@@ -253,7 +253,7 @@ export function SettingsPage() {
             </Row>
           ) : null}
         </ul>
-        <p className="setting-note">{t('yourDataHint')}</p>
+        <p className="setting-note">{t(link ? 'yourDataSynced' : 'yourDataHint')}</p>
       </section>
 
       <p className="setting-note">{t('credits')}</p>
@@ -307,7 +307,7 @@ export function SettingsPage() {
           </>
         }
       >
-        <p>{t('eraseBody', { n: items.length })}</p>
+        <p>{t(link ? 'eraseBodySynced' : 'eraseBody', { n: items.length })}</p>
       </Dialog>
     </div>
   );

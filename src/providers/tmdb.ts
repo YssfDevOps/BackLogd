@@ -20,7 +20,13 @@ import {
   type TmdbWatchProvidersPayload,
 } from '../domain/watchProviders';
 import { addDaysIso, todayIsoDate } from '../utils/time';
-import { ProviderError, type EpisodeInfo, type ProviderSearchResult, type SagaInfo } from './types';
+import {
+  ProviderError,
+  type EpisodeInfo,
+  type ProviderSearchResult,
+  type SagaInfo,
+  type SagaResult,
+} from './types';
 
 const API_BASE = 'https://api.themoviedb.org/3';
 const IMAGE_BASE = 'https://image.tmdb.org/t/p';
@@ -66,6 +72,8 @@ interface TmdbSearchItem {
     poster_path?: string | null;
   }[];
   media_type?: string;
+  vote_average?: number;
+  vote_count?: number;
   'watch/providers'?: TmdbWatchProvidersPayload;
 }
 
@@ -399,16 +407,118 @@ export class TmdbProvider {
       provider: 'tmdb',
       mediaType,
       metadata: this.toMetadata(item, mediaType, genreLookup),
+      score: item.vote_average || undefined,
+      votes: item.vote_count || undefined,
+      genreIds: item.genre_ids ?? item.genres?.map((g) => g.id),
+      language: item.original_language,
+    };
+  }
+
+  /** A list made with TMDB's own filters, several pages at once. */
+  async discover(
+    mediaType: MediaType,
+    query: Record<string, string>,
+    pages: number,
+  ): Promise<ProviderSearchResult[]> {
+    const genres = await this.genreMap(mediaType);
+    const first = Number(query.page ?? 1);
+    const lists = await Promise.all(
+      Array.from({ length: pages }, (_, i) =>
+        this.request<{ results?: TmdbSearchItem[] }>(
+          this.authenticatedUrl(`/discover/${mediaType}`, {
+            include_adult: 'false',
+            ...query,
+            page: String(first + i),
+          }),
+        ),
+      ),
+    );
+    return lists
+      .flatMap((list) => list.results ?? [])
+      .map((item) => this.toResult(item, mediaType, genres));
+  }
+
+  /** What people who liked this title also liked. */
+  async recommendations(providerId: string, mediaType: MediaType): Promise<ProviderSearchResult[]> {
+    const [genres, data] = await Promise.all([
+      this.genreMap(mediaType),
+      this.request<{ results?: (TmdbSearchItem & { media_type?: string })[] }>(
+        this.authenticatedUrl(`/${mediaType}/${providerId}/recommendations`, {}),
+      ),
+    ]);
+    return (data.results ?? [])
+      .filter((item) => !item.media_type || item.media_type === mediaType)
+      .map((item) => this.toResult(item, mediaType, genres));
+  }
+
+  /** Only an exact name will do: there are fan collections for everything. */
+  async findSaga(name: string): Promise<SagaResult | undefined> {
+    const data = await this.request<{
+      results?: { id: number; name?: string; poster_path?: string | null }[];
+    }>(this.authenticatedUrl('/search/collection', { query: name }));
+    const found = data.results?.find((c) => c.name?.toLowerCase() === name.toLowerCase());
+    return found?.poster_path
+      ? {
+          id: `tmdb-col:${found.id}`,
+          name: (found.name ?? name).replace(/ Collection$/i, ''),
+          posterUrl: `${IMAGE_BASE}/w342${found.poster_path}`,
+        }
+      : undefined;
+  }
+
+  /** TMDB filters keywords by id. Names it does not know are skipped. */
+  async keywordIds(names: string[]): Promise<number[]> {
+    const ids = await Promise.all(
+      names.map(async (name) => {
+        try {
+          const data = await this.request<{ results?: { id: number; name: string }[] }>(
+            this.authenticatedUrl('/search/keyword', { query: name }),
+          );
+          return data.results?.find((k) => k.name.toLowerCase() === name)?.id;
+        } catch {
+          return undefined;
+        }
+      }),
+    );
+    return ids.filter((id): id is number => id !== undefined);
+  }
+
+  /** Enough to decide whether to watch it, in a single request. */
+  async getPreview(
+    providerId: string,
+    mediaType: MediaType,
+    signal?: AbortSignal,
+  ): Promise<ProviderSearchResult> {
+    const item = await this.request<TmdbSearchItem>(
+      this.authenticatedUrl(`/${mediaType}/${providerId}`, {
+        append_to_response: 'watch/providers',
+      }),
+      signal,
+    );
+    const result = this.toResult(item, mediaType);
+    return { ...result, metadata: { ...result.metadata, ...this.servicesOf(item) } };
+  }
+
+  private servicesOf(
+    item: TmdbSearchItem,
+  ): Pick<ProviderMetadata, 'watchProviders' | 'watchProviderLogos'> {
+    const region =
+      this.region?.trim().toUpperCase() ||
+      (typeof navigator !== 'undefined' ? regionFromLocale(navigator.language) : 'US');
+    const services = pickWatchProviders(item['watch/providers'], region);
+    return {
+      watchProviders: services.map((s) => s.name),
+      watchProviderLogos: Object.fromEntries(
+        services
+          .filter((s) => s.logoPath)
+          .map((s) => [s.name, `${IMAGE_BASE}/w92${s.logoPath}`] as const),
+      ),
     };
   }
 
   /** Movies and shows together, in TMDB’s own relevance order. */
   async searchAll(query: string, signal?: AbortSignal): Promise<ProviderSearchResult[]> {
     return this.mixed('/search/multi', { query, include_adult: 'false', page: '1' }, signal);
-  }
-
-  async trending(signal?: AbortSignal): Promise<ProviderSearchResult[]> {
-    return this.mixed('/trending/all/week', {}, signal);
   }
 
   private async mixed(
@@ -470,17 +580,10 @@ export class TmdbProvider {
     const path = mediaType === 'movie' ? `/movie/${providerId}` : `/tv/${providerId}`;
     const url = this.authenticatedUrl(path, { append_to_response: 'watch/providers' });
     const item = await this.request<TmdbSearchItem>(url);
-    let metadata = this.toMetadata(item, mediaType);
-    const region =
-      this.region?.trim().toUpperCase() ||
-      (typeof navigator !== 'undefined' ? regionFromLocale(navigator.language) : 'US');
-    const services = pickWatchProviders(item['watch/providers'], region);
-    metadata.watchProviders = services.map((s) => s.name);
-    metadata.watchProviderLogos = Object.fromEntries(
-      services
-        .filter((s) => s.logoPath)
-        .map((s) => [s.name, `${IMAGE_BASE}/w92${s.logoPath}`] as const),
-    );
+    let metadata: ProviderMetadata = {
+      ...this.toMetadata(item, mediaType),
+      ...this.servicesOf(item),
+    };
 
     if (mediaType === 'movie' && item.belongs_to_collection?.id) {
       try {

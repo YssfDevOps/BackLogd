@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate, useNavigationType, useSearchParams } from 'react-router-dom';
 import { Ambient } from '../components/Ambient';
 import { Dialog } from '../components/Dialog';
+import { Discover } from '../components/Discover';
 import { ownedBy, ResultCard, SettingsPrompt } from '../components/ResultCard';
 import { Segmented } from '../components/Segmented';
 import { Shelf } from '../components/Shelf';
@@ -11,6 +12,7 @@ import { useSettings } from '../context/SettingsContext';
 import { libraryRepository } from '../db/repository';
 import { buildLibraryItem, matchesLibraryQuery } from '../domain/media';
 import type { MediaType } from '../domain/types';
+import { useKeptState } from '../hooks/useKeptState';
 import { useAllItems } from '../hooks/useLibrary';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { useI18n } from '../i18n/useI18n';
@@ -36,28 +38,30 @@ export function SearchPage() {
   const [query, setQuery] = useState(params.get('q') ?? '');
   const [answer, setAnswer] = useState(lastAnswer);
   const [error, setError] = useState<string>();
+  const [mediaType, setMediaType] = useKeptState<MediaType>('type', 'movie');
   const [manual, setManual] = useState(false);
+  // Not on a phone, where the keyboard would cover what there is to discover, nor when
+  // coming back, where it would scroll away from the place the user left.
+  const arriving = useNavigationType() !== 'POP';
+  const focusSearch = arriving && window.matchMedia?.('(hover: hover)').matches;
   const term = query.trim();
   const canSearch = tmdb.isConfigured() && online;
 
-  // An empty box asks for what is popular; typing asks for matches.
   useEffect(() => {
-    if (!canSearch) return undefined;
+    if (!canSearch || !term) return undefined;
     const controller = new AbortController();
-    const timer = window.setTimeout(
-      () => {
-        setError(undefined);
-        (term ? tmdb.searchAll(term, controller.signal) : tmdb.trending(controller.signal))
-          .then((results) => {
-            lastAnswer = { q: term, results };
-            setAnswer(lastAnswer);
-          })
-          .catch((err: unknown) => {
-            if (!controller.signal.aborted) setError(err instanceof Error ? err.message : '');
-          });
-      },
-      term ? TYPING_DELAY_MS : 0,
-    );
+    const timer = window.setTimeout(() => {
+      setError(undefined);
+      tmdb
+        .searchAll(term, controller.signal)
+        .then((results) => {
+          lastAnswer = { q: term, results };
+          setAnswer(lastAnswer);
+        })
+        .catch((err: unknown) => {
+          if (!controller.signal.aborted) setError(err instanceof Error ? err.message : '');
+        });
+    }, TYPING_DELAY_MS);
     return () => {
       window.clearTimeout(timer);
       controller.abort();
@@ -78,16 +82,31 @@ export function SearchPage() {
 
   return (
     <div className="page">
-      <Ambient src={fresh[0]?.metadata.backdropUrl ?? fresh[0]?.metadata.posterUrl} />
-      <h1>{t('navSearch')}</h1>
+      {term ? (
+        <Ambient src={fresh[0]?.metadata.backdropUrl ?? fresh[0]?.metadata.posterUrl} />
+      ) : null}
+      <header className="section-head">
+        <h1>{t('discover')}</h1>
+        {term || !canSearch ? null : (
+          <Segmented
+            label={t('manualType')}
+            value={mediaType}
+            onChange={setMediaType}
+            options={[
+              { value: 'movie', label: t('navMovies') },
+              { value: 'tv', label: t('navTv') },
+            ]}
+          />
+        )}
+      </header>
       <div className="search-box">
         <SearchIcon />
         <input
           type="search"
-          autoFocus
+          autoFocus={focusSearch}
           value={query}
           placeholder={t('searchPlaceholder')}
-          aria-label={t('navSearch')}
+          aria-label={t('searchPlaceholder')}
           onChange={(e) => type(e.target.value)}
         />
       </div>
@@ -105,6 +124,8 @@ export function SearchPage() {
         <SettingsPrompt />
       ) : !online ? (
         <p className="muted">{t('searchOffline')}</p>
+      ) : !term ? (
+        <Discover key={mediaType} mediaType={mediaType} />
       ) : error ? (
         <p className="muted" role="alert">
           {error}
@@ -112,7 +133,7 @@ export function SearchPage() {
       ) : current && fresh.length > 0 ? (
         <section>
           <header className="section-head">
-            <h2>{t(term ? 'searchResults' : 'trending')}</h2>
+            <h2>{t('searchResults')}</h2>
           </header>
           <ul className="poster-grid results">
             {fresh.map((result) => (
@@ -124,7 +145,7 @@ export function SearchPage() {
             ))}
           </ul>
         </section>
-      ) : current && term && mine.length === 0 ? (
+      ) : current && mine.length === 0 ? (
         <div className="empty">
           <h2>{t('noResults', { q: term })}</h2>
           <p>{t('noResultsHint')}</p>

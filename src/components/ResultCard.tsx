@@ -8,6 +8,7 @@ import type { ProviderSearchResult } from '../providers/types';
 import { releaseYear } from '../utils/time';
 import { AddIcon, CheckIcon } from './icons';
 import { Poster } from './Poster';
+import { PreviewDialog } from './PreviewDialog';
 import { TitleCard } from './TitleCard';
 
 interface Props {
@@ -21,6 +22,7 @@ export function ResultCard({ result, owned }: Props) {
   const { t } = useI18n();
   const { add } = useTitleActions();
   const [busy, setBusy] = useState(false);
+  const [open, setOpen] = useState(false);
   if (owned) return <TitleCard item={owned} />;
 
   const { title, posterUrl, releaseDate } = result.metadata;
@@ -30,7 +32,7 @@ export function ResultCard({ result, owned }: Props) {
   };
   return (
     <li className="title-card result-card" aria-busy={busy}>
-      <div className="title-card-static tilt-area">
+      <button type="button" className="tilt-area" onClick={() => setOpen(true)}>
         <span className="title-card-art tilt">
           <Poster src={posterUrl} title={title} className="poster" />
         </span>
@@ -39,7 +41,8 @@ export function ResultCard({ result, owned }: Props) {
           <span>{t(result.mediaType)}</span>
           <span>{releaseYear(releaseDate)}</span>
         </span>
-      </div>
+      </button>
+      {open ? <PreviewDialog result={result} onClose={() => setOpen(false)} /> : null}
       <div className="result-actions">
         <button
           type="button"

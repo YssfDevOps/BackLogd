@@ -84,6 +84,10 @@ export function createFormat(localeId: LocaleId | undefined) {
     return text.charAt(0).toUpperCase() + text.slice(1);
   };
 
+  /** Someone else’s rating, 0–10 with one decimal. */
+  const score = (value: number): string =>
+    value.toLocaleString(lang, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
   const duration = (minutes: number): string => {
     const total = Math.round(minutes);
     const h = Math.floor(total / 60);
@@ -171,6 +175,7 @@ export function createFormat(localeId: LocaleId | undefined) {
     inlineDate,
     dayHeading,
     duration,
+    score,
     count,
     status,
     code,

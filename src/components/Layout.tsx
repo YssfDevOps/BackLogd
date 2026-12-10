@@ -9,6 +9,7 @@ import {
 } from 'react-router-dom';
 import { useAutoRefresh } from '../hooks/useRefresh';
 import { useSlidingPill, useTilt } from '../hooks/useMotion';
+import { useAutoSync, useSyncLink } from '../hooks/useSync';
 import { useToday } from '../hooks/useToday';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { useI18n } from '../i18n/useI18n';
@@ -51,6 +52,8 @@ const TOOLS: NavItem[] = [
 export function Layout() {
   const today = useToday();
   useAutoRefresh(today);
+  useAutoSync();
+  const syncProblem = useSyncLink()?.problem;
   const online = useOnlineStatus();
   const { t } = useI18n();
   const navigate = useNavigate();
@@ -116,6 +119,9 @@ export function Layout() {
           {TOOLS.map(({ to, label, Icon }) => (
             <NavLink key={to} to={to} viewTransition aria-label={t(label)} title={t(label)}>
               <Icon />
+              {to === '/settings' && syncProblem ? (
+                <span className="tool-alert" role="img" aria-label={t('syncStopped')} />
+              ) : null}
             </NavLink>
           ))}
         </div>

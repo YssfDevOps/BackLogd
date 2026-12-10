@@ -1,6 +1,6 @@
 # Product
 
-BackLogd answers three questions: what do I watch now, where was I, and what is coming. Shows and movies only.
+BackLogd answers four questions: what do I watch now, where was I, what is coming, and what could I watch next. Shows and movies only.
 
 ## Principles
 
@@ -31,10 +31,10 @@ A finished show goes back to Watching when a new season airs.
 - **Title**: next episode, status, seasons, episode numbers with a fixed viewer below them, watch order for anime, information, rating, notes.
 - **Calendar**: month and agenda, with every scheduled episode. On a computer the month fills the window and only the agenda scrolls.
 - **Collections**: by streaming service (one entry per service, whatever the plan or reseller) and by saga.
-- **Search**: the library first, then TMDB. `Ctrl K` or `/` opens it.
+- **Discover**: suggestions from what the user likes, the best rated of each kind, great sagas and other countries, movies first. No sitcoms, reality or American politics in the lists. A title opens what it is about and where to watch it. Typing searches: the library first, then TMDB. `Ctrl K` or `/` opens it.
 - **Statistics**: time watched, where it went, what is left, the last 12 weeks.
-- **Settings**: theme, language, TMDB key, country, copies.
+- **Settings**: theme, language, TMDB key, country, sync between devices with earlier versions, copies.
 
 ## Not part of it
 
-Games, specials (season 0), accounts, social features, recommendations.
+Games, specials (season 0), accounts of our own, social features, notifications.

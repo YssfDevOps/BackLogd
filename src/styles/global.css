@@ -848,7 +848,8 @@ button.tilt-area {
 }
 
 /* A name cut in half says less than one on two lines. */
-.poster-grid .card-title {
+.poster-grid .card-title,
+.seen-grid .card-title {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -969,6 +970,9 @@ button.tilt-area {
   width: 100%;
   min-height: 36px;
   font-size: 0.875rem;
+}
+
+.button:is(.add-later, .add-seen) {
   background: color-mix(in srgb, var(--tone) 20%, transparent);
   color: var(--tone);
 }
@@ -982,7 +986,7 @@ button.tilt-area {
 }
 
 @media (hover: hover) {
-  .result-actions .button:hover:not(:disabled) {
+  .button:is(.add-later, .add-seen):hover:not(:disabled) {
     background: var(--tone);
     color: var(--bg);
   }
@@ -2908,7 +2912,227 @@ input::-webkit-search-cancel-button {
   color: var(--danger);
 }
 
+.sync-steps {
+  display: grid;
+  gap: 12px;
+  counter-reset: step;
+}
+
+.sync-steps li {
+  position: relative;
+  padding-left: 38px;
+  counter-increment: step;
+}
+
+.sync-steps li::before {
+  content: counter(step);
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--fill);
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.sync-steps span {
+  display: block;
+  color: var(--label-2);
+  font-size: 0.875rem;
+  text-wrap: pretty;
+}
+
+.versions {
+  max-height: 44vh;
+  margin-inline: -10px;
+  overflow-y: auto;
+}
+
+.versions button {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 10px;
+  align-items: center;
+  border-radius: 10px;
+  font-weight: 600;
+}
+
+.versions .muted {
+  font-weight: 400;
+}
+
+.versions button:hover {
+  background: var(--fill);
+}
+
+.tools a {
+  position: relative;
+}
+
+.tool-alert {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--danger);
+}
+
+/* ---------- Discover ---------- */
+
+.seen-prompt {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 16px 20px;
+}
+
+.seen-prompt h2 {
+  font-size: 1.0625rem;
+}
+
+.seen-prompt p {
+  color: var(--label-2);
+  font-size: 0.9375rem;
+  text-wrap: pretty;
+}
+
+.seen-prompt .button {
+  flex: none;
+}
+
+.shelf-waiting {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: clamp(128px, 12vw, 162px);
+  gap: 18px;
+  margin-top: 40px;
+  overflow: hidden;
+  animation: waiting 1.4s ease-in-out infinite alternate;
+}
+
+@keyframes waiting {
+  to {
+    opacity: 0.45;
+  }
+}
+
+.discover-foot {
+  text-align: center;
+}
+
 /* ---------- Dialogs and messages ---------- */
+
+.dialog.dialog-preview {
+  width: min(560px, calc(100vw - 32px));
+}
+
+.preview-art {
+  order: -1;
+  aspect-ratio: 16 / 9;
+  margin: -26px -26px 4px;
+  background: var(--fill);
+}
+
+.preview-art img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.preview-score strong {
+  color: var(--label);
+}
+
+/* Room for the services from the start, so the buttons do not jump. */
+.preview-services {
+  min-height: 72px;
+}
+
+.preview-services h3 {
+  margin-bottom: 8px;
+  font-size: 0.9375rem;
+}
+
+.preview-services p {
+  color: var(--label-2);
+}
+
+.preview-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.dialog.dialog-seen {
+  width: min(920px, calc(100vw - 32px));
+}
+
+.dialog-seen .dialog-body {
+  height: calc(100dvh - 48px);
+}
+
+.dialog-seen .segmented {
+  align-self: flex-start;
+}
+
+.seen-scroll {
+  flex: 1;
+  min-height: 0;
+  margin-inline: -26px;
+  padding: 6px 26px 16px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.seen-scroll h3 {
+  margin: 4px 0 12px;
+}
+
+.seen-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 16px 12px;
+  margin-bottom: 24px;
+}
+
+.seen-choice {
+  display: block;
+  width: 100%;
+  text-align: left;
+}
+
+.seen-choice .card-title {
+  margin-top: 6px;
+  font-size: 0.875rem;
+}
+
+.seen-choice .art {
+  transition: opacity 0.2s;
+}
+
+.seen-choice[aria-pressed='true'] .title-card-art {
+  outline: 3px solid var(--new);
+  outline-offset: 2px;
+}
+
+.seen-choice[aria-pressed='true'] .art {
+  opacity: 0.55;
+}
+
+.seen-choice:disabled {
+  opacity: 0.5;
+}
 
 .dialog {
   width: min(440px, calc(100vw - 32px));
@@ -3442,6 +3666,20 @@ input::-webkit-search-cancel-button {
 }
 
 @media (max-width: 480px) {
+  .seen-prompt {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+
+  .seen-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .dialog-preview .button {
+    padding-inline: 8px;
+  }
+
   .poster-grid.results {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

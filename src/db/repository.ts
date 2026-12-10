@@ -1,4 +1,8 @@
+import type { Table } from 'dexie';
 import { db, type BackLogdDatabase } from './database';
+import type { Marks } from '../domain/marks';
+import { fingerprint, type SyncBase } from '../domain/sync';
+import type { SyncProblem } from '../providers/github';
 import {
   DEFAULT_SETTINGS,
   type AppSettings,
@@ -7,6 +11,32 @@ import {
   type ProviderMetadata,
   type UpdateEvent,
 } from '../domain/types';
+
+/**
+ * The connection with the shared copy. It sits in the same database as the
+ * library on purpose: if the browser ever drops one it drops both, so missing
+ * titles cannot be mistaken for deleted ones.
+ */
+export interface SyncLink {
+  id: 'sync';
+  token: string;
+  /** owner/name */
+  repo: string;
+  base?: SyncBase;
+  marksPrint?: string;
+  lastSyncAt?: string;
+  problem?: SyncProblem;
+}
+
+interface MarksRow {
+  id: 'marks';
+  marks: Marks;
+}
+
+interface Snapshot {
+  items: LibraryItem[];
+  marks: Marks;
+}
 
 /**
  * Repository / service layer over IndexedDB. The UI depends on this abstraction
@@ -120,6 +150,67 @@ export class LibraryRepository {
 
   async saveSettings(settings: AppSettings): Promise<void> {
     await this.database.settings.put({ ...settings, id: 'app' });
+  }
+
+  // ----- other rows of the settings table, each under its own id -----
+
+  private get rows(): Table<SyncLink | MarksRow, string> {
+    return this.database.settings as unknown as Table<SyncLink | MarksRow, string>;
+  }
+
+  async getMarks(): Promise<Marks> {
+    return ((await this.rows.get('marks')) as MarksRow | undefined)?.marks ?? {};
+  }
+
+  async setMarks(changes: Marks): Promise<void> {
+    await this.database.transaction('rw', this.database.settings, async () => {
+      await this.rows.put({ id: 'marks', marks: { ...(await this.getMarks()), ...changes } });
+    });
+  }
+
+  async getSync(): Promise<SyncLink | undefined> {
+    return (await this.rows.get('sync')) as SyncLink | undefined;
+  }
+
+  async saveSync(link: SyncLink): Promise<void> {
+    await this.rows.put(link);
+  }
+
+  async clearSync(): Promise<void> {
+    await this.rows.delete('sync');
+  }
+
+  /** Does nothing if the user disconnected, or changed the key, in the meantime. */
+  async patchSync(token: string, changes: Partial<SyncLink>): Promise<void> {
+    await this.database.transaction('rw', this.database.settings, async () => {
+      const link = await this.getSync();
+      if (link?.token === token) await this.rows.put({ ...link, ...changes });
+    });
+  }
+
+  /** Replaces the library with what `merge` makes of it, writing only what changes. */
+  async mergeInto(
+    token: string,
+    merge: (items: LibraryItem[], marks: Marks, base: SyncBase | undefined) => Snapshot,
+  ): Promise<Snapshot | undefined> {
+    const { items, settings } = this.database;
+    return this.database.transaction('rw', items, settings, async () => {
+      const link = await this.getSync();
+      if (link?.token !== token) return undefined;
+      const before = await this.all();
+      const marks = await this.getMarks();
+      const after = merge(before, marks, link.base);
+      const kept = new Set(after.items.map((i) => i.localId));
+      const known = new Map(before.map((i) => [i.localId, fingerprint(i)]));
+      const gone = before.map((i) => i.localId).filter((id) => !kept.has(id));
+      if (gone.length > 0) await items.bulkDelete(gone);
+      const changed = after.items.filter((i) => known.get(i.localId) !== fingerprint(i));
+      if (changed.length > 0) await items.bulkPut(changed);
+      if (fingerprint(marks) !== fingerprint(after.marks)) {
+        await this.rows.put({ id: 'marks', marks: after.marks });
+      }
+      return after;
+    });
   }
 }
 

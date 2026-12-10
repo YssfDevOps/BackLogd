@@ -1,6 +1,6 @@
 # Architecture
 
-BackLogd is a static, local-first PWA. The library lives in IndexedDB and metadata comes from TMDB, with a key the user enters in Settings. There is no backend.
+BackLogd is a static, local-first PWA. The library lives in IndexedDB and metadata comes from TMDB, with a key the user enters in Settings. There is no backend. If the user connects it, a private GitHub repository of theirs holds a shared copy of the library.
 
 Dependencies point inward:
 
@@ -31,6 +31,8 @@ db, providers            IndexedDB and TMDB
 - **Progress is linear.** `progress` stores the last episode watched, in TMDB numbering. Display seasons are only a view over it.
 - **Episodes are stored with the title.** `getDetails` asks for the seasons in the same call (`append_to_response=season/1,season/2…`) and keeps each episode’s length and the dated schedule. Finished seasons are not downloaded again.
 - **`METADATA_VERSION`** makes every title refresh once when the stored details gain a field. Raise it instead of migrating the database.
+- **Sync is a three-way merge.** Each device remembers a fingerprint of every title as it was at the last sync (`base`). A title that differs from `base` on one side takes that side; on both sides, the latest change. Missing titles were deleted only if the other side has not touched them. Saving names the version it read, so two devices cannot overwrite each other: the second one merges again.
+- **Discover never stores suggestions.** It asks TMDB for recommendations from up to 12 titles the user liked and for lists of well rated titles, and filters them locally.
 - **Old data stays readable.** Fields that are no longer shown (`favorite`, `priority`, `tags`) and game entries from earlier versions are left in the database and ignored.
 
 ## Tests

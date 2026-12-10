@@ -12,7 +12,7 @@ const MESSAGES = {
   navCollections: ['Collections', 'Colecciones'],
   navStats: ['Statistics', 'Estadísticas'],
   navSettings: ['Settings', 'Ajustes'],
-  navSearch: ['Search and add', 'Buscar y añadir'],
+  navSearch: ['Discover and search', 'Descubrir y buscar'],
   navMain: ['Main', 'Principal'],
   skipToContent: ['Skip to content', 'Ir al contenido'],
   offline: [
@@ -276,11 +276,68 @@ const MESSAGES = {
   showAll: ['Show more', 'Ver más'],
   showLess: ['Show less', 'Ver menos'],
 
+  // Discover
+  discover: ['Discover', 'Descubrir'],
+  homeDiscover: ['Movies you might like', 'Películas que te pueden gustar'],
+  rowForYou: ['For you', 'Para ti'],
+  rowForYouHint: ['From what you watch and what you like.', 'Según lo que ves y lo que te gusta.'],
+  rowBecause: ['Because you watched {title}', 'Porque has visto {title}'],
+  rowEssentials: ['Essentials', 'Imprescindibles'],
+  rowEssentialsHint: [
+    'The best rated, among those most people have seen.',
+    'Las mejor valoradas entre las que más gente ha visto.',
+  ],
+  rowRecent: ['The best of the last three years', 'Lo mejor de los últimos tres años'],
+  rowSagas: ['Great sagas', 'Grandes sagas'],
+  rowSagasHint: ['To watch from beginning to end.', 'Para ver de principio a fin.'],
+  rowCrime: ['Crime and mystery', 'Crimen y misterio'],
+  rowScifi: ['Science fiction', 'Ciencia ficción'],
+  rowAdventure: ['Action and adventure', 'Acción y aventuras'],
+  rowThriller: ['Thrillers', 'Thrillers'],
+  rowHistory: ['History and war', 'Historia y guerra'],
+  rowAnimation: ['Animation', 'Animación'],
+  rowWorld: ['From around the world', 'De todo el mundo'],
+  rowWorldHint: [
+    'Korea, France, Japan, Spain, Italy, Germany…',
+    'Corea, Francia, Japón, España, Italia, Alemania…',
+  ],
+  scoreOf: ['{n}/10', '{n}/10'],
+  scoreVotes: ['from {n} votes on TMDB', 'con {n} votos en TMDB'],
+  noOverview: ['No description yet.', 'Aún sin descripción.'],
+  noServices: [
+    'Not on any streaming service in your country right now.',
+    'Ahora mismo no está en ninguna plataforma en tu país.',
+  ],
+  servicesFailed: ['Couldn’t check.', 'No se ha podido comprobar.'],
+  seenBefore: ['Saw it a while ago', 'La vi hace tiempo'],
+  notInterested: ['Not interested', 'No me interesa'],
+  markedSeen: ['Noted: you’ve seen {title}', 'Anotado: ya has visto {title}'],
+  markedHidden: ['{title} won’t be suggested again', '{title} no volverá a salir'],
+  showHidden: ['Suggest the {n} I hid again', 'Volver a sugerir las {n} que oculté'],
+  seenPrompt: ['What have you already seen?', '¿Qué has visto ya?'],
+  seenPromptHint: [
+    'Tick off what you saw before using BackLogd and these suggestions get better.',
+    'Marca lo que viste antes de usar BackLogd y estas sugerencias mejorarán.',
+  ],
+  seenPromptAction: ['Choose', 'Elegir'],
+  seenDialogHint: [
+    'It only helps to suggest new things. Nothing is added to your library or your statistics.',
+    'Solo sirve para sugerirte cosas nuevas. No se añade nada a tu biblioteca ni a tus estadísticas.',
+  ],
+  seenSagas: ['Whole sagas', 'Sagas enteras'],
+  seenTitles: ['One by one', 'Una a una'],
+  done: ['Done', 'Listo'],
+  close: ['Close', 'Cerrar'],
+  tryAgain: ['Try again', 'Reintentar'],
+  discoverFailed: [
+    'Couldn’t load this. Check your connection.',
+    'No se ha podido cargar. Revisa tu conexión.',
+  ],
+
   // Search
   searchPlaceholder: ['Shows and movies', 'Series y películas'],
   searchLibrary: ['In your library', 'En tu biblioteca'],
   searchResults: ['Add to your library', 'Añadir a tu biblioteca'],
-  trending: ['Popular this week', 'Popular esta semana'],
   noResults: ['No results for “{q}”', 'Sin resultados para «{q}»'],
   noResultsHint: [
     'Check the spelling, try the original title, or add it by hand.',
@@ -342,10 +399,97 @@ const MESSAGES = {
   updating: ['Updating…', 'Actualizando…'],
   updateDone: ['{n} titles updated', '{n} títulos actualizados'],
   updatePartial: ['{n} of {total} titles updated', '{n} de {total} títulos actualizados'],
+  sync: ['Sync between devices', 'Sincronizar dispositivos'],
+  syncTitle: [
+    'Same library on your computer and phone',
+    'La misma biblioteca en el ordenador y el móvil',
+  ],
+  syncHint: [
+    'Free, in a private repository of your GitHub account. It also works as a backup.',
+    'Gratis, en un repositorio privado de tu cuenta de GitHub. También sirve de copia de seguridad.',
+  ],
+  syncStepRepo: ['Create the repository', 'Crea el repositorio'],
+  syncStepRepoHint: [
+    'Name it {name}, choose Private and press Create. Only the first time.',
+    'Llámalo {name}, elige Private y pulsa Create. Solo la primera vez.',
+  ],
+  syncStepKey: ['Create a key', 'Crea una clave'],
+  syncStepKeyHint: [
+    'Under Repository access, choose Only select repositories and pick {name}. Under Permissions, Contents must say Read and write.',
+    'En Repository access, elige Only select repositories y marca {name}. En Permissions, Contents tiene que estar en Read and write.',
+  ],
+  syncStepPaste: ['Paste it here', 'Pégala aquí'],
+  syncStepPasteHint: [
+    'Then paste the same key in BackLogd on your other device.',
+    'Después, pega la misma clave en BackLogd en tu otro dispositivo.',
+  ],
+  syncKey: ['GitHub key', 'Clave de GitHub'],
+  syncConnect: ['Connect', 'Conectar'],
+  syncConnecting: ['Connecting…', 'Conectando…'],
+  syncConnected: [
+    'Connected. Your library is safe on GitHub',
+    'Conectado. Tu biblioteca está a salvo en GitHub',
+  ],
+  syncKeyStays: [
+    'The key stays in this browser and is never part of a copy.',
+    'La clave se queda en este navegador y nunca forma parte de una copia.',
+  ],
+  syncOnHint: [
+    'Happens on its own whenever you change something or open the app.',
+    'Se hace sola cada vez que cambias algo o abres la app.',
+  ],
+  syncLast: ['Synced {date} at {time}', 'Sincronizado {date} a las {time}'],
+  syncNow: ['Sync', 'Sincronizar'],
+  syncing: ['Syncing…', 'Sincronizando…'],
+  syncDone: ['Everything is up to date', 'Todo está al día'],
+  syncStop: ['Disconnect this device', 'Desconectar este dispositivo'],
+  syncStopHint: [
+    'Nothing is deleted, here or on GitHub.',
+    'No se borra nada, ni aquí ni en GitHub.',
+  ],
+  syncStopAction: ['Disconnect', 'Desconectar'],
+  syncDisconnected: ['Device disconnected', 'Dispositivo desconectado'],
+  syncStopped: ['Sync has stopped', 'La sincronización se ha parado'],
+  syncBadKey: [
+    'GitHub doesn’t accept this key. Create a new one and connect again.',
+    'GitHub no acepta esta clave. Crea otra y vuelve a conectar.',
+  ],
+  syncNoRepo: [
+    'This key can’t see {name}. Check that it exists and that the key includes it.',
+    'Esta clave no ve {name}. Comprueba que existe y que la clave lo incluye.',
+  ],
+  syncPublic: [
+    '{name} is public, so anyone could read it. Make it private and try again.',
+    '{name} es público y cualquiera podría leerlo. Hazlo privado y prueba otra vez.',
+  ],
+  syncNoWrite: [
+    'This key can’t save to {name}. Contents must be set to Read and write.',
+    'Esta clave no puede guardar en {name}. Contents tiene que estar en Read and write.',
+  ],
+  syncNetwork: [
+    'Couldn’t reach GitHub. Try again in a moment.',
+    'No se ha podido conectar con GitHub. Prueba dentro de un momento.',
+  ],
+  syncBadFile: [
+    'The copy on GitHub can’t be read. Update the app, or restore an earlier version of the file there.',
+    'La copia de GitHub no se puede leer. Actualiza la app o recupera allí una versión anterior del archivo.',
+  ],
+  syncUnknown: ['Couldn’t sync. Try again.', 'No se ha podido sincronizar. Prueba otra vez.'],
+  versions: ['Earlier versions', 'Versiones anteriores'],
+  versionsHint: ['Bring back your library as it was.', 'Recupera tu biblioteca como estaba.'],
+  versionsSee: ['See', 'Ver'],
+  versionsPick: [
+    'Pick a day. You can still decide what to do with it.',
+    'Elige un día. Después decides qué hacer con esa versión.',
+  ],
   yourData: ['Your data', 'Tus datos'],
   yourDataHint: [
     'Your library lives only in this browser. Save a copy now and then.',
     'Tu biblioteca vive solo en este navegador. Guarda una copia de vez en cuando.',
+  ],
+  yourDataSynced: [
+    'Your library lives in this browser and in your GitHub repository.',
+    'Tu biblioteca está en este navegador y en tu repositorio de GitHub.',
   ],
   exportCopy: ['Save a copy', 'Guardar una copia'],
   exportHint: [
@@ -388,6 +532,10 @@ const MESSAGES = {
   eraseBody: [
     'Your {n} titles will be removed, with their progress and notes. Save a copy first.',
     'Se borrarán tus {n} títulos con su progreso y sus apuntes. Guarda antes una copia.',
+  ],
+  eraseBodySynced: [
+    'Your {n} titles will be removed from this device, and it will be disconnected. The copy on GitHub and your other devices stay as they are.',
+    'Se borrarán tus {n} títulos de este dispositivo, que quedará desconectado. La copia de GitHub y tus otros dispositivos se quedan como están.',
   ],
   erased: ['Library erased', 'Biblioteca borrada'],
   credits: [

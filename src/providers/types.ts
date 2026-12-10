@@ -6,6 +6,21 @@ export interface ProviderSearchResult {
   provider: 'tmdb';
   mediaType: MediaType;
   metadata: ProviderMetadata;
+  /** How TMDB users rate it, 0–10, and how many of them. Not stored with the title. */
+  score?: number;
+  votes?: number;
+  /** TMDB genre ids. */
+  genreIds?: number[];
+  /** ISO 639-1 */
+  language?: string;
+}
+
+/** A saga found by its name. */
+export interface SagaResult {
+  /** As in `collectionId`. */
+  id: string;
+  name: string;
+  posterUrl?: string;
 }
 
 /** A single TV episode's provider metadata. */

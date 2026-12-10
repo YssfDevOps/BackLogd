@@ -12,6 +12,9 @@ BackLogd is a local-first Vite + React PWA for shows and movies. Library data li
 - Progress is stored in TMDB numbering. Show it through `f.code(item, ref)`, which maps mega-seasons (Jujutsu Kaisen, Black Clover) to the seasons people know.
 - The calendar uses `metadata.schedule` (all dated episodes). `nextEpisode*` is only a fallback for titles not refreshed yet.
 - TMDB has one air date for the whole world (Dexter: Resurrection is Sunday there and Saturday in Spain). The user corrects it per show with `airDateShift`, a field of theirs that no refresh touches. Read air dates through `scheduleOf` or `localAirDate`, never from `metadata` directly, and never store a shifted date.
+- Sync (`src/domain/sync.ts`, `src/services/sync.ts`, `src/providers/github.ts`) keeps one file in the user's private `backlogd-data` repository and merges title by title against `base`, what each title looked like at the last sync. The connection and `base` must stay in the same database as the library: if `base` outlived it, lost titles would look deleted. Only user data counts as a change, never `metadata`. Erasing the library disconnects the device first. Never put the GitHub key in a copy.
+- Titles added from TMDB get the id `tmdb-<type>-<id>`, the same on every device. Older ones keep their random id.
+- Discover (`src/domain/discover.ts`) lives on the search page while the box is empty. What the user saw before the app, or does not want, is a mark (`src/domain/marks.ts`), not a library item: it must not reach the library or the statistics.
 - `src/utils/appUpdate.ts` registers the service worker and reloads open pages when a new version arrives, unless the user is typing.
 - Raise `METADATA_VERSION` when `getDetails` starts storing something new, so every title refreshes once.
 - All text goes in `src/i18n/messages.ts` as `[English, Spanish]`. Sentence case, no middle dots between facts, no arrows in links.

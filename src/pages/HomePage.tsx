@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { AgendaRow } from '../components/AgendaRow';
 import { ContinueCard } from '../components/ContinueCard';
+import { DiscoverCard } from '../components/DiscoverCard';
 import { LogoMark } from '../components/LogoMark';
 import { Shelf } from '../components/Shelf';
 import { Spotlight } from '../components/Spotlight';
@@ -14,6 +15,7 @@ import { isUpcoming } from '../domain/media';
 import { signalOf } from '../domain/signal';
 import { deriveStatus } from '../domain/status';
 import type { LibraryItem } from '../domain/types';
+import { useDiscover } from '../hooks/useDiscover';
 import { useAllItems } from '../hooks/useLibrary';
 import { useNews } from '../hooks/useRefresh';
 import { useI18n } from '../i18n/useI18n';
@@ -25,6 +27,7 @@ const START_LIMIT = 18;
 
 export function HomePage() {
   const items = useAllItems();
+  const ideas = useDiscover('movie', 'picks').rows?.[0]?.results ?? [];
   const news = useNews() ?? [];
   const f = useI18n();
   const { t } = f;
@@ -145,6 +148,14 @@ export function HomePage() {
           <Shelf title={t('homeStart')}>
             {data.start.map((item, index) => (
               <TitleCard key={item.localId} item={item} line={sizeLine(item, f)} index={index} />
+            ))}
+          </Shelf>
+        ) : null}
+
+        {ideas.length > 0 ? (
+          <Shelf title={t('homeDiscover')} href="/search">
+            {ideas.map((result) => (
+              <DiscoverCard key={result.providerId} result={result} />
             ))}
           </Shelf>
         ) : null}
