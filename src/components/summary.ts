@@ -1,7 +1,7 @@
 import type { LibraryItem } from '../domain/types';
 import type { CalendarEntry } from '../domain/calendar';
 import { tvDisplaySeasons } from '../domain/animeSeasons';
-import { releaseYear } from '../utils/time';
+import { releaseYear, todayIsoDate } from '../utils/time';
 import type { useI18n } from '../i18n/useI18n';
 import {
   airedCount,
@@ -11,9 +11,10 @@ import {
   lastWatched,
   nextDated,
   nextToWatch,
+  realSeasons,
   watchedCount,
 } from '../domain/episodes';
-import { deriveStatus } from '../domain/status';
+import { deriveStatus, hasEnded } from '../domain/status';
 import { isUpcoming } from '../domain/media';
 
 type Format = ReturnType<typeof useI18n>;
@@ -76,4 +77,39 @@ export function sizeLine(item: LibraryItem, f: Format): string {
 export function entryWatched(entry: CalendarEntry): boolean {
   if (entry.kind === 'release') return entry.item.trackingState === 'completed';
   return entry.episodes.every((episode) => isWatched(entry.item, episode));
+}
+
+/** The colour of a dated entry: seen, out and waiting, a premiere, or still to come. */
+export function entryTone(
+  entry: CalendarEntry,
+  today = todayIsoDate(),
+): 'seen' | 'new' | 'premiere' | 'soon' {
+  if (entryWatched(entry)) return 'seen';
+  if (entry.date <= today) return 'new';
+  return entry.kind === 'release' || entry.premiere ? 'premiere' : 'soon';
+}
+
+/** Where things stand with a title, in one sentence. */
+export function situationLine(item: LibraryItem, f: Format): string | undefined {
+  const isTv = item.mediaType === 'tv';
+  const status = deriveStatus(item);
+  const { metadata } = item;
+  if (isUpcoming(metadata)) {
+    return metadata.releaseDate
+      ? f.t('releasesOn', { date: f.inlineDate(metadata.releaseDate) })
+      : f.t('noDate');
+  }
+  if (status === 'finished' && item.completedAt) {
+    return f.t(isTv ? 'finishedOn' : 'watchedOn', { date: f.inlineDate(item.completedAt) });
+  }
+  if (!isTv || realSeasons(metadata).length === 0) return undefined;
+  if (nextToWatch(item)) return remainingLine(item, f);
+  if (status === 'finished') return undefined;
+  const back = returnLine(item, f) ?? (hasEnded(metadata) ? undefined : f.t('returnsUnknown'));
+  return [f.t('allCaughtUp'), back && `${back}.`].filter(Boolean).join(' ');
+}
+
+/** Old libraries stored a smaller backdrop; TMDB serves every size from one path. */
+export function largeImage(url: string): string {
+  return url.replace(/(image\.tmdb\.org\/t\/p\/)w\d+/, '$1w1280');
 }

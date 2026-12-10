@@ -20,6 +20,13 @@ export function Poster({ src, title, className = '', eager }: Props) {
           loading={eager ? 'eager' : 'lazy'}
           decoding="async"
           draggable={false}
+          // Fades in when it arrives; one that was already here shows at once.
+          ref={(img) => {
+            if (img?.complete) img.dataset.loaded = '';
+          }}
+          onLoad={(e) => {
+            e.currentTarget.dataset.loaded = '';
+          }}
           onError={() => setFailed(src)}
         />
       ) : (

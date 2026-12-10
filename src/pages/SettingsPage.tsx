@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { Ambient } from '../components/Ambient';
 import { Dialog } from '../components/Dialog';
 import { Segmented } from '../components/Segmented';
 import { Select } from '../components/Select';
@@ -136,6 +137,7 @@ export function SettingsPage() {
 
   return (
     <div className="page settings">
+      <Ambient src={items[0]?.metadata.backdropUrl} />
       <h1>{t('navSettings')}</h1>
 
       <section>

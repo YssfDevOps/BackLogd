@@ -10,6 +10,9 @@ const stroke = {
   strokeLinejoin: 'round' as const,
 };
 
+export const STAR_PATH =
+  'M12 2.6l2.9 5.9 6.5.95-4.7 4.58 1.1 6.47L12 17.44 6.2 20.5l1.1-6.47L2.6 9.45l6.5-.95z';
+
 function Icon({ children }: { children: ReactNode }) {
   return (
     <svg viewBox="0 0 24 24" aria-hidden="true" className="nav-icon">
@@ -138,5 +141,14 @@ export function AddIcon() {
     <Icon>
       <path {...stroke} strokeWidth={2} d="M12 6v12M6 12h12" />
     </Icon>
+  );
+}
+
+/** Solid, unlike the rest: an outline is not a rating. */
+export function StarIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" className="nav-icon">
+      <path fill="currentColor" d={STAR_PATH} />
+    </svg>
   );
 }

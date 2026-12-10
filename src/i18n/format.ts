@@ -1,4 +1,5 @@
 import type { LibraryItem, LocaleId, MediaType } from '../domain/types';
+import type { Signal } from '../domain/signal';
 import type { Status } from '../domain/status';
 import type { EpisodeRef } from '../domain/episodes';
 import type { CalendarEntry } from '../domain/calendar';
@@ -130,6 +131,30 @@ export function createFormat(localeId: LocaleId | undefined) {
     return value.startEpisode ? value.label : t('seasonN', { n: value.tmdbSeason });
   };
 
+  /** One word on a poster: “Nuevo”, “Mañana”, “Domingo”, “19 dic”. */
+  const signalWord = (signal: Signal): string => {
+    if (signal.kind === 'new') return t('badgeNew');
+    const text =
+      relativeDay(signal.date) ??
+      (signal.date < addDaysIso(7)
+        ? date(signal.date, { weekday: 'long' })
+        : date(signal.date, { day: 'numeric', month: 'short' }));
+    return text.charAt(0).toUpperCase() + text.slice(1);
+  };
+
+  const signalLabel = (signal: Signal, mediaType: MediaType): string => {
+    if (signal.kind === 'new') return t(mediaType === 'tv' ? 'badgeNewEpisode' : 'badgeOut');
+    const when = { date: inlineDate(signal.date) };
+    if (signal.kind === 'soon') return t('badgeSoon', when);
+    return t((signal.ref?.season ?? 1) > 1 ? 'badgeSeason' : 'releasesOn', when);
+  };
+
+  /** A day in two short lines: “dom” over “13”. */
+  const dateTile = (iso: string) => ({
+    top: iso === todayIsoDate() ? t('today') : date(iso, { weekday: 'short' }),
+    bottom: String(Number(iso.slice(-2))),
+  });
+
   const genre = (value: string): string => (lang === 'es' ? (GENRES_ES[value] ?? value) : value);
 
   return {
@@ -145,6 +170,9 @@ export function createFormat(localeId: LocaleId | undefined) {
     code,
     entry,
     season,
+    signalWord,
+    signalLabel,
+    dateTile,
     genre,
   };
 }

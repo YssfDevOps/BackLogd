@@ -86,7 +86,7 @@ export async function downloadShareCard(item: LibraryItem): Promise<void> {
   roundRect(ctx, 40, 780, width - 80, 250, 24);
   ctx.fill();
 
-  ctx.fillStyle = '#409cff';
+  ctx.fillStyle = '#ff6b4a';
   ctx.font = "600 22px 'Inter Variable', system-ui, sans-serif";
   ctx.fillText(`BackLogd`, 64, 828);
 
@@ -96,7 +96,7 @@ export async function downloadShareCard(item: LibraryItem): Promise<void> {
   titleLines.forEach((line, i) => ctx.fillText(line, 64, 888 + i * 48));
 
   const year = releaseYear(item.metadata.releaseDate);
-  const rating = item.personalRating != null ? ` · ${item.personalRating}/10` : '';
+  const rating = item.personalRating != null ? `   ★ ${item.personalRating / 2}` : '';
   ctx.fillStyle = '#98989d';
   ctx.font = "600 22px 'Inter Variable', system-ui, sans-serif";
   ctx.fillText(`${year}${rating}`, 64, 888 + titleLines.length * 48 + 8);

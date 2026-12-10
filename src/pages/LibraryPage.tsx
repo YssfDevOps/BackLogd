@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { Ambient } from '../components/Ambient';
 import { Select } from '../components/Select';
 import { TitleCard } from '../components/TitleCard';
 import { SearchIcon } from '../components/icons';
@@ -14,6 +15,7 @@ import { deriveStatus, STATUSES, type Status } from '../domain/status';
 import type { LibraryItem, MediaType } from '../domain/types';
 import { providersOf } from '../domain/watchProviders';
 import { useAllItems } from '../hooks/useLibrary';
+import { useSlidingPill } from '../hooks/useMotion';
 import type { MessageKey } from '../i18n/messages';
 import { useI18n } from '../i18n/useI18n';
 
@@ -77,6 +79,9 @@ export function LibraryPage({ mediaType }: { mediaType: MediaType }) {
     [tab, items, byStatus, query, genre, service, prefs.sort],
   );
 
+  const tabsRef = useRef<HTMLDivElement>(null);
+  useSlidingPill(tabsRef, `${tab}-${items?.length}`);
+
   if (items === undefined) return <div className="page" aria-busy />;
 
   const name = t(mediaType === 'tv' ? 'navTv' : 'navMovies');
@@ -105,8 +110,9 @@ export function LibraryPage({ mediaType }: { mediaType: MediaType }) {
 
   return (
     <div className="page">
+      <Ambient src={visible[0]?.metadata.backdropUrl ?? visible[0]?.metadata.posterUrl} />
       <h1>{name}</h1>
-      <div className="tabs" role="group" aria-label={name}>
+      <div ref={tabsRef} className="tabs pills" role="group" aria-label={name}>
         {tabs.map(({ key, label, n }) => (
           <button
             key={key}
@@ -114,6 +120,7 @@ export function LibraryPage({ mediaType }: { mediaType: MediaType }) {
             aria-pressed={tab === key}
             onClick={() => setPrefs((old) => ({ ...old, status: key }))}
           >
+            {key === 'all' ? null : <span className={`tab-dot tone-${key}`} aria-hidden />}
             {label} <span className="count">{n}</span>
           </button>
         ))}
@@ -162,9 +169,9 @@ export function LibraryPage({ mediaType }: { mediaType: MediaType }) {
       </div>
 
       {visible.length > 0 ? (
-        <ul className="poster-grid">
-          {visible.map((item) => (
-            <TitleCard key={item.localId} item={item} />
+        <ul key={tab} className="poster-grid arriving">
+          {visible.map((item, index) => (
+            <TitleCard key={item.localId} item={item} index={index} />
           ))}
         </ul>
       ) : (

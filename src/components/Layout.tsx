@@ -8,6 +8,7 @@ import {
   useNavigate,
 } from 'react-router-dom';
 import { useAutoRefresh } from '../hooks/useRefresh';
+import { useSlidingPill, useTilt } from '../hooks/useMotion';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { useI18n } from '../i18n/useI18n';
 import type { MessageKey } from '../i18n/messages';
@@ -52,7 +53,13 @@ export function Layout() {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const mainRef = useRef<HTMLElement>(null);
+  const placesRef = useRef<HTMLElement>(null);
+  const toolsRef = useRef<HTMLDivElement>(null);
   const [scrolled, setScrolled] = useState(false);
+
+  useTilt();
+  useSlidingPill(placesRef, pathname);
+  useSlidingPill(toolsRef, pathname);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 12);
@@ -68,7 +75,7 @@ export function Layout() {
       if (!shortcut && (typing || e.key !== '/')) return;
       if (document.querySelector('dialog[open]')) return;
       e.preventDefault();
-      void navigate('/search');
+      void navigate('/search', { viewTransition: true });
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -87,20 +94,21 @@ export function Layout() {
         {t('skipToContent')}
       </a>
       <header className={`topbar ${scrolled ? 'scrolled' : ''}`}>
-        <Link to="/" className="brand" aria-label="BackLogd">
-          <LogoMark size={28} />
+        <Link to="/" viewTransition className="brand" aria-label="BackLogd">
+          <LogoMark />
+          <span>BackLogd</span>
         </Link>
-        <nav className="places" aria-label={t('navMain')}>
+        <nav ref={placesRef} className="places pills" aria-label={t('navMain')}>
           {PLACES.map(({ to, label, Icon }) => (
-            <NavLink key={to} to={to} end={to === '/'}>
+            <NavLink key={to} to={to} viewTransition end={to === '/'}>
               <Icon />
               <span>{t(label)}</span>
             </NavLink>
           ))}
         </nav>
-        <div className="tools">
+        <div ref={toolsRef} className="tools pills">
           {TOOLS.map(({ to, label, Icon }) => (
-            <NavLink key={to} to={to} aria-label={t(label)} title={t(label)}>
+            <NavLink key={to} to={to} viewTransition aria-label={t(label)} title={t(label)}>
               <Icon />
             </NavLink>
           ))}

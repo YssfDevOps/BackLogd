@@ -83,9 +83,9 @@ export function SearchPage() {
           <header className="section-head">
             <h2>{t('searchLibrary')}</h2>
           </header>
-          <ul className="poster-grid">
-            {mine.map((item) => (
-              <TitleCard key={item.localId} item={item} />
+          <ul className="poster-grid arriving">
+            {mine.map((item, index) => (
+              <TitleCard key={item.localId} item={item} index={index} />
             ))}
           </ul>
         </section>

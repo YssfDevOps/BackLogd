@@ -4,7 +4,8 @@ BackLogd answers three questions: what do I watch now, where was I, and what is 
 
 ## Principles
 
-- The artwork brings the colour. The interface is black, white and grey; blue means progress, selection or today.
+- The artwork brings the atmosphere, and colour in the interface always means something: blue is progress, selection and today; green is out and not watched; orange is an episode on its way; pink is a premiere; yellow is your rating.
+- Compact: a page only scrolls when there is more to see.
 - One fact per title on a card: the one that matters right now.
 - The app works things out. Nobody should keep a status in sync by hand.
 - Any amount fits: 6 episodes or 300, 1 season or 15, an anime with 20 movies. Rows scroll sideways, grids grow down, nothing is cut off.
@@ -25,10 +26,10 @@ A finished show goes back to Watching when a new season airs.
 
 ## Screens
 
-- **Home**: the latest thing being watched with its next episode, the rest in progress, the next 14 days, the watchlist.
+- **Home**: up to six titles that matter now, one at a time (being watched, just out, about to arrive), then what is in progress next to the next dates, then the watchlist.
 - **Shows / Movies**: status tabs with counts, name filter, genre, service, order.
 - **Title**: next episode, status, seasons, episode numbers with a fixed viewer below them, watch order for anime, information, rating, notes.
-- **Calendar**: month and agenda, with every scheduled episode.
+- **Calendar**: month and agenda, with every scheduled episode. On a computer the month fills the window and only the agenda scrolls.
 - **Collections**: by streaming service (one entry per service, whatever the plan or reseller) and by saga.
 - **Search**: the library first, then TMDB. `Ctrl K` or `/` opens it.
 - **Statistics**: time watched, where it went, what is left, the last 12 weeks.

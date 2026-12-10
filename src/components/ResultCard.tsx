@@ -29,8 +29,10 @@ export function ResultCard({ result, owned }: Props) {
   };
   return (
     <li className="title-card result-card" aria-busy={busy}>
-      <div className="title-card-static">
-        <Poster src={posterUrl} title={title} className="poster" />
+      <div className="title-card-static tilt-area">
+        <span className="title-card-art tilt">
+          <Poster src={posterUrl} title={title} className="poster" />
+        </span>
         <span className="card-title">{title}</span>
         <span className="card-line">
           {t(result.mediaType)} {releaseYear(releaseDate)}

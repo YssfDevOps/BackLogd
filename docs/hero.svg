@@ -2,15 +2,21 @@
   <rect width="960" height="280" rx="28" fill="#000"/>
   <g transform="translate(212 80) scale(.234375)">
   <defs>
-    <linearGradient id="tile" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="512">
-      <stop offset="0" stop-color="#2f9bff"/>
-      <stop offset="1" stop-color="#0048c8"/>
+    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2c2c31"/>
+      <stop offset="1" stop-color="#050506"/>
+    </linearGradient>
+    <linearGradient id="dusk" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ff9f0a"/>
+      <stop offset="0.5" stop-color="#ff375f"/>
+      <stop offset="1" stop-color="#bf5af2"/>
     </linearGradient>
   </defs>
   <rect id="background" width="512" height="512" rx="116" fill="url(#tile)"/>
+  <rect id="rim" x="3" y="3" width="506" height="506" rx="113" fill="none" stroke="#fff" stroke-opacity="0.16" stroke-width="6"/>
   <g id="glyph">
-    <path fill="#fff" d="M172 88H272A90 90 0 0 1 343.4 232.9A12 12 0 0 0 345.9 250A96 96 0 0 1 290 424H172A44 44 0 0 1 128 380V132A44 44 0 0 1 172 88Z"/>
-    <path fill="url(#tile)" stroke="url(#tile)" stroke-width="32" stroke-linejoin="round" d="M214 196L302 256L214 316Z"/>
+    <path fill="#fff" d="M140 104H302A70 70 0 0 1 302 244H140A20 20 0 0 1 120 224V124A20 20 0 0 1 140 104Z"/>
+    <path fill="url(#dusk)" d="M140 266H332A71 71 0 0 1 332 408H140A20 20 0 0 1 120 388V286A20 20 0 0 1 140 266Z"/>
   </g>
   </g>
   <text x="362" y="142" fill="#fff" font-family="-apple-system, Inter, Segoe UI, sans-serif" font-size="64" font-weight="700" letter-spacing="-2">BackLogd</text>

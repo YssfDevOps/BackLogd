@@ -18,7 +18,8 @@ Keep track of the shows and movies you watch. Your library lives in your browser
 
 ## What it does
 
-- **Home** shows what you are watching, the next episode to tick off, and what comes out in the next two weeks.
+- **Home** shows what you are watching, the next episode to tick off, and what comes out next.
+- **Colours tell you what is new**: green for an episode that is out, orange for one on its way, pink for a premiere.
 - **Shows and Movies** are sorted by status. The status follows from the episodes you mark: watching, up to date, finished.
 - **Each title has its own page** with every season and episode, the order to watch an anime’s seasons and movies, your rating and your notes.
 - **Calendar** with every scheduled episode and release, not only the next one.

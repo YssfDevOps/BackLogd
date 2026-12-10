@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Badge } from '../components/Badge';
 import { Dialog } from '../components/Dialog';
 import { EpisodeBrowser, ManualProgress } from '../components/EpisodeBrowser';
 import { Hero } from '../components/Hero';
@@ -8,14 +9,15 @@ import { Poster } from '../components/Poster';
 import { StarRating } from '../components/StarRating';
 import { WatchOrder } from '../components/WatchOrder';
 import { CheckIcon, ChevronDownIcon, EllipsisIcon } from '../components/icons';
-import { remainingLine, returnLine } from '../components/summary';
+import { situationLine } from '../components/summary';
 import { useToast } from '../context/ToastContext';
 import { isAnime } from '../domain/anime';
 import { tvDisplaySeasons } from '../domain/animeSeasons';
 import { nextToWatch, progressPercent, realSeasons, typicalRuntime } from '../domain/episodes';
 import { isUpcoming } from '../domain/media';
 import { setTrackingState, startRewatch } from '../domain/progress';
-import { deriveStatus, hasEnded } from '../domain/status';
+import { signalOf } from '../domain/signal';
+import { deriveStatus } from '../domain/status';
 import type { LibraryItem, TrackingState } from '../domain/types';
 import { providersOf } from '../domain/watchProviders';
 import { useItem } from '../hooks/useLibrary';
@@ -116,6 +118,7 @@ function Title({ item }: { item: LibraryItem }) {
   const isTv = item.mediaType === 'tv';
   const status = deriveStatus(item);
   const next = isTv ? nextToWatch(item) : undefined;
+  const signal = signalOf(item);
   const upcoming = isUpcoming(metadata);
   const percent =
     isTv && (status === 'watching' || status === 'paused') ? progressPercent(item) : undefined;
@@ -129,22 +132,6 @@ function Title({ item }: { item: LibraryItem }) {
       document.title = previous;
     };
   }, [metadata.title]);
-
-  const situation = (): string | undefined => {
-    if (upcoming) {
-      return metadata.releaseDate
-        ? t('releasesOn', { date: f.inlineDate(metadata.releaseDate) })
-        : t('noDate');
-    }
-    if (status === 'finished' && item.completedAt) {
-      return t(isTv ? 'finishedOn' : 'watchedOn', { date: f.inlineDate(item.completedAt) });
-    }
-    if (!isTv || !hasEpisodes) return undefined;
-    if (next) return remainingLine(item, f);
-    if (status === 'finished') return undefined;
-    const back = returnLine(item, f) ?? (hasEnded(metadata) ? undefined : t('returnsUnknown'));
-    return [t('allCaughtUp'), back && `${back}.`].filter(Boolean).join(' ');
-  };
 
   const canAdvance = isTv ? Boolean(next) : status !== 'finished' && !upcoming;
   const seasonCount = tvDisplaySeasons(item).length;
@@ -210,7 +197,42 @@ function Title({ item }: { item: LibraryItem }) {
 
   return (
     <>
-      <Hero metadata={metadata}>
+      <Hero
+        metadata={metadata}
+        badge={signal ? <Badge signal={signal} mediaType={item.mediaType} long /> : null}
+        aside={
+          <>
+            <div>
+              <h2>{t('yourRating')}</h2>
+              <StarRating
+                value={item.personalRating}
+                onChange={(personalRating) => void change(item, { personalRating })}
+              />
+            </div>
+            {services.length > 0 ? (
+              <div>
+                <h2>{t('whereToWatch')}</h2>
+                <ul className="services">
+                  {services.map((name) => (
+                    <li key={name}>
+                      <Link
+                        className="service"
+                        viewTransition
+                        to={`/collections/platform/${encodeURIComponent(name)}`}
+                      >
+                        {metadata.watchProviderLogos?.[name] ? (
+                          <img src={metadata.watchProviderLogos[name]} alt="" />
+                        ) : null}
+                        {name}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+          </>
+        }
+      >
         <p className="facts">
           {facts.map((fact) => (
             <span key={fact}>{fact}</span>
@@ -241,7 +263,7 @@ function Title({ item }: { item: LibraryItem }) {
               <span style={{ width: `${percent}%` }} />
             </span>
           ) : null}
-          <p className="hero-line">{situation()}</p>
+          <p className="hero-line">{situationLine(item, f)}</p>
         </div>
       </Hero>
 
@@ -267,7 +289,7 @@ function Title({ item }: { item: LibraryItem }) {
         ) : null}
 
         <section className="about">
-          <div className="about-main">
+          <div className="about-main panel">
             {metadata.overview || facts.length > 0 ? <h2>{t('about')}</h2> : null}
             {metadata.overview ? <p className="overview">{metadata.overview}</p> : null}
             <dl>
@@ -309,33 +331,8 @@ function Title({ item }: { item: LibraryItem }) {
                 </div>
               ) : null}
             </dl>
-            {services.length > 0 ? (
-              <div className="services">
-                <h3>{t('whereToWatch')}</h3>
-                <ul>
-                  {services.map((name) => (
-                    <li key={name}>
-                      <Link
-                        className="service"
-                        to={`/collections/platform/${encodeURIComponent(name)}`}
-                      >
-                        {metadata.watchProviderLogos?.[name] ? (
-                          <img src={metadata.watchProviderLogos[name]} alt="" />
-                        ) : null}
-                        {name}
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ) : null}
           </div>
-          <div className="about-mine">
-            <h2>{t('yourRating')}</h2>
-            <StarRating
-              value={item.personalRating}
-              onChange={(personalRating) => void change(item, { personalRating })}
-            />
+          <div className="about-mine panel">
             <Notes item={item} />
           </div>
         </section>
@@ -390,7 +387,7 @@ function Notes({ item }: { item: LibraryItem }) {
 
   return (
     <label className="notes">
-      <span>{t('notes')}</span>
+      <h2>{t('notes')}</h2>
       <textarea
         rows={4}
         value={text}

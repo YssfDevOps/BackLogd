@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { useParams } from 'react-router-dom';
+import { Ambient } from '../components/Ambient';
 import { TitleCard } from '../components/TitleCard';
 import { deriveStatus, isPending } from '../domain/status';
 import { providersOf } from '../domain/watchProviders';
@@ -25,6 +26,7 @@ export function PlatformPage() {
 
   return (
     <div className="page">
+      <Ambient src={(pending[0] ?? rest[0])?.metadata.backdropUrl} />
       <header>
         <h1>{name}</h1>
         <p className="muted">{count(pending.length + rest.length, 'titlesOne', 'titlesMany')}</p>
@@ -38,9 +40,9 @@ export function PlatformPage() {
             <header className="section-head">
               <h2>{title}</h2>
             </header>
-            <ul className="poster-grid">
-              {list.map((item) => (
-                <TitleCard key={item.localId} item={item} />
+            <ul className="poster-grid arriving">
+              {list.map((item, index) => (
+                <TitleCard key={item.localId} item={item} index={index} />
               ))}
             </ul>
           </section>

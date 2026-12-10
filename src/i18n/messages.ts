@@ -81,6 +81,16 @@ const MESSAGES = {
   emptyAction: ['Find something to watch', 'Buscar algo que ver'],
   emptyImport: ['Restore a copy', 'Restaurar una copia'],
 
+  homeNow: ['Right now', 'Ahora mismo'],
+  slidePrev: ['Previous title', 'Título anterior'],
+  slideNext: ['Next title', 'Título siguiente'],
+  badgeNew: ['New', 'Nuevo'],
+  badgeNewEpisode: ['New episode out', 'Nuevo episodio disponible'],
+  badgeOut: ['Out now', 'Ya estrenada'],
+  badgeSoon: ['New episode {date}', 'Nuevo episodio {date}'],
+  badgeSeason: ['New season {date}', 'Nueva temporada {date}'],
+  details: ['Details', 'Ver ficha'],
+
   // Progress
   markEpisode: ['Mark {code} watched', 'Marcar {code} como visto'],
   markedEpisode: ['{title}: {code} watched', '{title}: {code} visto'],
@@ -180,6 +190,9 @@ const MESSAGES = {
   ],
   moreCount: ['{n} more', '{n} más'],
   release: ['Release', 'Estreno'],
+  legendNew: ['Out, not watched', 'Disponible'],
+  legendSoon: ['Coming', 'Próximo episodio'],
+  legendSeen: ['Watched', 'Visto'],
   premiere: ['Season premiere', 'Estreno de temporada'],
   finale: ['Season finale', 'Final de temporada'],
 

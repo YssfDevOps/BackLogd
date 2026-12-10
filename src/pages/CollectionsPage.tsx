@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
+import { Ambient } from '../components/Ambient';
 import { Poster } from '../components/Poster';
 import { franchiseSets } from '../domain/franchise';
 import { isPending } from '../domain/status';
@@ -17,6 +18,7 @@ export function CollectionsPage() {
 
   return (
     <div className="page">
+      <Ambient src={sagas[0]?.items[0]?.metadata.backdropUrl ?? items[0]?.metadata.backdropUrl} />
       <h1>{t('navCollections')}</h1>
 
       <section>
@@ -33,6 +35,7 @@ export function CollectionsPage() {
               <li key={platform.name}>
                 <Link
                   className="platform"
+                  viewTransition
                   to={`/collections/platform/${encodeURIComponent(platform.name)}`}
                 >
                   {platform.logoUrl ? (
@@ -67,8 +70,14 @@ export function CollectionsPage() {
         <ul className="poster-grid">
           {sagas.map((saga) => (
             <li key={saga.id} className="title-card">
-              <Link to={`/collections/saga/${encodeURIComponent(saga.id)}`}>
-                <Poster src={saga.posterUrl} title={saga.name} className="poster" />
+              <Link
+                className="tilt-area"
+                viewTransition
+                to={`/collections/saga/${encodeURIComponent(saga.id)}`}
+              >
+                <span className="title-card-art tilt">
+                  <Poster src={saga.posterUrl} title={saga.name} className="poster" />
+                </span>
                 <span className="card-title">{saga.name}</span>
                 <span className="card-line">
                   {count(saga.items.length, 'moviesOne', 'moviesMany')}

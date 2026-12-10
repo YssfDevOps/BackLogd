@@ -17,10 +17,14 @@ BackLogd is a local-first Vite + React PWA for shows and movies. Library data li
 
 ### Interface
 
-- Tokens are at the top of `src/styles/global.css`. Dark is true black, light is `#f5f5f7`. `--accent` is only for progress, selection, links and today. The theme is `data-theme` on `<html>`.
+- Tokens are at the top of `src/styles/global.css`. Dark is true black, light is `#f5f5f7`. Colour always means something: blue is progress, selection and today, green is out and not watched, orange is an episode with a date, pink is a premiere, yellow is a rating. Use the `tone-*` classes, which set `--tone`. `signalOf` in `src/domain/signal.ts` decides which one a title gets. The theme is `data-theme` on `<html>`.
 - The same five places are a floating bar on top, and a tab bar at the bottom under 800px. Search, statistics and settings are always at the top right.
+- `Ambient` puts the blurred artwork of the page behind it. Content sits on `.panel`.
+- Motion lives in `src/hooks/useMotion.ts` (poster tilt, sliding pill, counting, parallax) and in view transitions: links between pages take `viewTransition`. Everything stops with reduced motion. Never give `view-transition-name` to the parent of something with `backdrop-filter`: the blur is lost.
+- A page only scrolls when it has more to show. From 1041px wide the calendar is exactly as tall as the window and only its list scrolls; `CalendarPage` works out how many titles fit in a day from the same heights as the CSS.
 - `Hero` is always dark, in both themes, and must not clip: its menus open over the page.
 - Episode viewer: pointing at a number previews it, clicking keeps it. Its lines have fixed heights so that nothing on the page moves. Never go back to popovers over the grid.
 - Season tabs up to 6 seasons, a menu beyond that. Watch order is a `Shelf`, so it can be any length.
 - Check both themes, 390px and 1440px, and the long cases: Supernatural (15 seasons), My Hero Academia (seasons and movies), Black Clover (mega-season).
-- The logo is `public/favicon.svg`. Change it there and run `npm run icons`; raise the `v2` in the icon names (script, `vite.config.ts`, `index.html`), or installed apps keep the old icon.
+- The user uses Firefox: check there too, not only in Chromium.
+- The logo is `public/favicon.svg`, two screens stacked into a B; `LogoMark` draws the same paths without the tile. Change both and run `npm run icons`; raise the `v3` in the icon names (script, `vite.config.ts`, `index.html`), or installed apps keep the old icon.

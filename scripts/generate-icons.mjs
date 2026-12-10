@@ -10,7 +10,7 @@ const outDir = new URL('../public/icons/', import.meta.url);
 mkdirSync(outDir, { recursive: true });
 
 // iOS and Android cut their own corners, so those icons fill the whole square.
-const square = svg.replace('rx="116"', '');
+const square = svg.replace('rx="116"', '').replace(/<rect id="rim"[^>]*>/, '');
 const maskable = square.replace(
   '<g id="glyph">',
   '<g id="glyph" transform="translate(256 256) scale(.84) translate(-256 -256)">',
@@ -18,7 +18,7 @@ const maskable = square.replace(
 
 // Installed apps only notice a new icon when its address changes: raise the
 // version here and in vite.config.ts and index.html when the logo changes.
-const VERSION = 'v2';
+const VERSION = 'v3';
 const targets = [
   [`icon-${VERSION}-32.png`, 32, svg],
   [`icon-${VERSION}-48.png`, 48, svg],

@@ -1,8 +1,10 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { Ambient } from '../components/Ambient';
 import { Poster } from '../components/Poster';
 import { computeStats, type GenreRow, type WeekRow } from '../domain/stats';
 import { useAllItems } from '../hooks/useLibrary';
+import { useCountUp } from '../hooks/useMotion';
 import { useI18n } from '../i18n/useI18n';
 
 const TOP_LIMIT = 8;
@@ -14,9 +16,10 @@ export function StatsPage() {
   const { t, duration, count, lang } = useI18n();
   const [expanded, setExpanded] = useState(false);
   const stats = useMemo(() => computeStats(items ?? [], new Date()), [items]);
+  const total = stats.tvMinutes + stats.movieMinutes;
+  const counted = useCountUp(total);
   if (items === undefined) return <div className="page" aria-busy />;
 
-  const total = stats.tvMinutes + stats.movieMinutes;
   if (total === 0 && stats.episodes === 0 && stats.movies === 0) {
     return (
       <div className="page">
@@ -34,37 +37,40 @@ export function StatsPage() {
 
   return (
     <div className="page">
-      <header className="stats-lead">
-        <h1>{t('statsTime')}</h1>
-        <p className="stats-total">{duration(total)}</p>
-        {days >= 2 ? (
-          <p className="muted">
-            {t('statsDays', { n: days.toLocaleString(lang, { maximumFractionDigits: 0 }) })}
-          </p>
-        ) : null}
-      </header>
-
+      <Ambient src={stats.topTitles[0]?.item.metadata.backdropUrl} />
+      <h1>{t('navStats')}</h1>
       <dl className="stats-split">
-        <div>
-          <dt>{t('navTv')}</dt>
+        <div className="panel stats-lead">
+          <dt>{t('statsTime')}</dt>
+          <dd className="stats-total" aria-label={duration(total)}>
+            {duration(counted)}
+          </dd>
+          {days >= 2 ? (
+            <dd className="muted">
+              {t('statsDays', { n: days.toLocaleString(lang, { maximumFractionDigits: 0 }) })}
+            </dd>
+          ) : null}
+        </div>
+        <div className="panel">
+          <dt className="tone-watching">{t('navTv')}</dt>
           <dd>{duration(stats.tvMinutes)}</dd>
           <dd className="muted">{count(stats.episodes, 'episodesOne', 'episodesMany')}</dd>
         </div>
-        <div>
-          <dt>{t('navMovies')}</dt>
+        <div className="panel">
+          <dt className="tone-premiere">{t('navMovies')}</dt>
           <dd>{duration(stats.movieMinutes)}</dd>
           <dd className="muted">{count(stats.movies, 'moviesOne', 'moviesMany')}</dd>
         </div>
         {stats.backlogMinutes > 0 ? (
-          <div>
-            <dt>{t('statsBacklog')}</dt>
+          <div className="panel">
+            <dt className="tone-soon">{t('statsBacklog')}</dt>
             <dd>{duration(stats.backlogMinutes)}</dd>
             <dd className="muted">{t('statsBacklogBody', { n: stats.backlogTitles })}</dd>
           </div>
         ) : null}
       </dl>
 
-      <section>
+      <section className="panel">
         <header className="section-head">
           <div>
             <h2>{t('statsTop')}</h2>
@@ -84,7 +90,7 @@ export function StatsPage() {
         <ol className="time-list">
           {top.map(({ item, minutes }) => (
             <li key={item.localId}>
-              <Link to={`/title/${item.localId}`}>
+              <Link to={`/title/${item.localId}`} viewTransition>
                 <Poster
                   src={item.metadata.posterUrl}
                   title={item.metadata.title}
@@ -107,7 +113,7 @@ export function StatsPage() {
       </section>
 
       <div className="stats-pair">
-        <section>
+        <section className="panel">
           <header className="section-head">
             <div>
               <h2>{t('statsWeeks')}</h2>
@@ -116,7 +122,7 @@ export function StatsPage() {
           </header>
           {stats.hasActivity ? <Weeks weeks={stats.weeks} /> : null}
         </section>
-        <section>
+        <section className="panel">
           <header className="section-head">
             <div>
               <h2>{t('statsGenres')}</h2>

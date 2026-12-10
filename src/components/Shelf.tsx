@@ -57,7 +57,7 @@ export function Shelf({ title, hint, href, children, size = 'poster', startAtCur
           {hint ? <p>{hint}</p> : null}
         </div>
         {href ? (
-          <Link to={href} className="text-link">
+          <Link to={href} viewTransition className="text-link">
             {t('seeAll')}
           </Link>
         ) : null}

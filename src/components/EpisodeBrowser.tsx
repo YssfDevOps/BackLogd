@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import type { LibraryItem } from '../domain/types';
 import type { EpisodeInfo } from '../providers/types';
 import {
@@ -13,11 +13,14 @@ import {
   isWatched,
   lastAired,
   lastWatched,
+  nextDated,
   nextToWatch,
   type EpisodeRef,
 } from '../domain/episodes';
+import { signalOf } from '../domain/signal';
 import { unwatchFrom, watchUpTo } from '../domain/progress';
 import { useSettings } from '../context/SettingsContext';
+import { useSlidingPill } from '../hooks/useMotion';
 import { useTitleActions } from '../hooks/useTitleActions';
 import { useI18n } from '../i18n/useI18n';
 import { CheckIcon } from './icons';
@@ -70,6 +73,8 @@ export function EpisodeBrowser({ item, seasonId, onSeasonChange }: Props) {
     (focus ? displaySeasonForProgress(seasons, focus.season, focus.episode) : undefined) ??
     seasons[0];
   const tmdbSeason = season?.tmdbSeason ?? 1;
+  const tabsRef = useRef<HTMLDivElement>(null);
+  useSlidingPill(tabsRef, season?.id ?? '');
 
   useEffect(() => {
     if (item.provider !== 'tmdb' || !item.providerId || !tmdb.isConfigured()) return undefined;
@@ -88,6 +93,8 @@ export function EpisodeBrowser({ item, seasonId, onSeasonChange }: Props) {
 
   const numbers = episodesIn(item, season, loaded[tmdbSeason]);
   const aired = lastAired(item);
+  const signal = signalOf(item);
+  const dated = nextDated(item);
   const infoOf = (episode: number) =>
     loaded[tmdbSeason]?.find((e) => e.episodeNumber === episode) ??
     item.metadata.schedule?.find((e) => e.season === tmdbSeason && e.episode === episode);
@@ -150,7 +157,7 @@ export function EpisodeBrowser({ item, seasonId, onSeasonChange }: Props) {
   };
 
   return (
-    <section className="episodes">
+    <section className="episodes panel">
       <header className="section-head">
         <div>
           <h2>{t('episodes')}</h2>
@@ -172,7 +179,7 @@ export function EpisodeBrowser({ item, seasonId, onSeasonChange }: Props) {
           options={seasons.map((s) => ({ value: s.id, label: f.season(s) }))}
         />
       ) : seasons.length > 1 ? (
-        <div className="tabs" role="group" aria-label={t('season')}>
+        <div ref={tabsRef} className="tabs pills" role="group" aria-label={t('season')}>
           {seasons.map((s) => (
             <button
               key={s.id}
@@ -193,6 +200,9 @@ export function EpisodeBrowser({ item, seasonId, onSeasonChange }: Props) {
             const seen = isWatched(item, ref);
             const isNext = Boolean(next && compareEpisodes(next, ref) === 0);
             const out = isOut(ref);
+            const fresh =
+              signal?.kind === 'new' && signal.ref && compareEpisodes(signal.ref, ref) === 0;
+            const coming = dated && compareEpisodes(dated, ref) === 0;
             const state = seen
               ? t('stateWatched')
               : isNext
@@ -205,10 +215,13 @@ export function EpisodeBrowser({ item, seasonId, onSeasonChange }: Props) {
               .filter(Boolean)
               .join(', ');
             return (
-              <li key={episode}>
+              <li
+                key={episode}
+                style={{ '--i': Math.min(episode - numbers[0], 40) } as CSSProperties}
+              >
                 <button
                   type="button"
-                  className={`episode ${seen ? 'seen' : ''} ${isNext ? 'next' : ''} ${out ? '' : 'unaired'}`}
+                  className={`episode ${seen ? 'seen' : ''} ${isNext ? 'next' : ''} ${out ? '' : 'unaired'} ${fresh ? 'fresh' : ''} ${coming ? 'coming' : ''}`}
                   aria-label={label}
                   aria-pressed={compareEpisodes(shown, ref) === 0}
                   onMouseEnter={() => setPreview(ref)}
@@ -234,7 +247,7 @@ export function EpisodeBrowser({ item, seasonId, onSeasonChange }: Props) {
             <h3>
               {shownNumber}. {shownInfo?.name || t('episodeN', { n: shownNumber })}
             </h3>
-            <p className="facts">
+            <p className={`facts ${shownOut ? '' : 'tone-soon'}`}>
               <span>
                 {shownInfo?.airDate
                   ? shownOut
