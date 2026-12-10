@@ -4,6 +4,7 @@ import { nextToWatch, progressPercent } from '../domain/episodes';
 import { signalOf } from '../domain/signal';
 import type { LibraryItem } from '../domain/types';
 import { prefersReducedMotion, useParallax } from '../hooks/useMotion';
+import { useKeptState } from '../hooks/useKeptState';
 import { useTitleActions } from '../hooks/useTitleActions';
 import { useI18n } from '../i18n/useI18n';
 import { Ambient } from './Ambient';
@@ -19,7 +20,7 @@ export function Spotlight({ items }: { items: LibraryItem[] }) {
   const { t } = f;
   const { advance } = useTitleActions();
   const ref = useParallax();
-  const [shownId, setShownId] = useState(items[0]?.localId);
+  const [shownId, setShownId] = useKeptState('spotlight', items[0]?.localId);
   const [held, setHeld] = useState(false);
   const [still] = useState(prefersReducedMotion);
   const touchX = useRef(0);

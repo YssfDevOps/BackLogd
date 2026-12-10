@@ -97,7 +97,9 @@ export function WatchOrder({ item, onPickSeason }: Props) {
                 {body}
               </button>
             ) : movie ? (
-              <Link to={`/title/${movie.localId}`}>{body}</Link>
+              <Link to={`/title/${movie.localId}`} viewTransition>
+                {body}
+              </Link>
             ) : (
               <>
                 <div className="title-card-static">{body}</div>

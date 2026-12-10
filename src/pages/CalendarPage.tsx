@@ -12,6 +12,7 @@ import {
   weekdayLabels,
   type CalendarEntry,
 } from '../domain/calendar';
+import { useKeptState } from '../hooks/useKeptState';
 import { useAllItems } from '../hooks/useLibrary';
 import type { MessageKey } from '../i18n/messages';
 import { useI18n } from '../i18n/useI18n';
@@ -45,9 +46,9 @@ export function CalendarPage() {
   const f = useI18n();
   const { t, lang } = f;
   const today = todayIsoDate();
-  const [month, setMonth] = useState(() => today.slice(0, 7));
+  const [month, setMonth] = useKeptState('month', today.slice(0, 7));
   const [direction, setDirection] = useState('');
-  const [selected, setSelected] = useState(today);
+  const [selected, setSelected] = useKeptState('day', today);
   const [cellHeight, setCellHeight] = useState(130);
   const daysRef = useRef<HTMLDivElement>(null);
   const [year, monthNumber] = month.split('-').map(Number);

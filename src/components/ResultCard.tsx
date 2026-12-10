@@ -6,6 +6,7 @@ import { useTitleActions } from '../hooks/useTitleActions';
 import { useI18n } from '../i18n/useI18n';
 import type { ProviderSearchResult } from '../providers/types';
 import { releaseYear } from '../utils/time';
+import { AddIcon, CheckIcon } from './icons';
 import { Poster } from './Poster';
 import { TitleCard } from './TitleCard';
 
@@ -34,28 +35,31 @@ export function ResultCard({ result, owned }: Props) {
           <Poster src={posterUrl} title={title} className="poster" />
         </span>
         <span className="card-title">{title}</span>
-        <span className="card-line">
-          {t(result.mediaType)} {releaseYear(releaseDate)}
+        <span className="card-line result-facts">
+          <span>{t(result.mediaType)}</span>
+          <span>{releaseYear(releaseDate)}</span>
         </span>
       </div>
       <div className="result-actions">
         <button
           type="button"
-          className="button small"
+          className="button small add-later"
           disabled={busy}
           aria-label={t('addWatchlistAria', { title })}
           onClick={() => run(false)}
         >
+          <AddIcon />
           {t('addWatchlist')}
         </button>
         {isUpcoming(result.metadata) ? null : (
           <button
             type="button"
-            className="button small quiet"
+            className="button small add-seen"
             disabled={busy}
             aria-label={t('addSeenAria', { title })}
             onClick={() => run(true)}
           >
+            <CheckIcon />
             {t('addSeen')}
           </button>
         )}

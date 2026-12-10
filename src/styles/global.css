@@ -22,7 +22,7 @@
   --star: #ffd426;
   --star-text: #ffd426;
   --watching: #59adff;
-  --up-to-date: #6fdcf5;
+  --up-to-date: #45e0cf;
   --finished: #c99bff;
   --accent: #0a84ff;
   --accent-soft: rgb(10 132 255 / 0.22);
@@ -70,7 +70,7 @@
   --star: #ffb700;
   --star-text: #8a5a00;
   --watching: #0062c4;
-  --up-to-date: #00728a;
+  --up-to-date: #00736a;
   --finished: #7a3fc4;
   --accent: #0071e3;
   --accent-soft: rgb(0 113 227 / 0.12);
@@ -310,8 +310,47 @@ main:focus {
   pointer-events: auto;
 }
 
-.brand {
+.topbar-start {
   justify-self: start;
+  display: flex;
+  gap: 8px;
+}
+
+.topbar .topbar-start {
+  pointer-events: none;
+}
+
+.topbar-start > * {
+  pointer-events: auto;
+}
+
+.back {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  padding: 0 18px 0 12px;
+  border-radius: 999px;
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(24px) saturate(1.6);
+  backdrop-filter: blur(24px) saturate(1.6);
+  font-size: 0.9375rem;
+  font-weight: 650;
+  animation: back-in 0.35s var(--ease);
+}
+
+.back .nav-icon {
+  transition: transform 0.3s var(--spring);
+}
+
+@keyframes back-in {
+  from {
+    opacity: 0;
+    transform: translateX(-12px);
+  }
+}
+
+.brand {
   display: flex;
   align-items: center;
   gap: 9px;
@@ -748,7 +787,6 @@ button.tilt-area {
 }
 
 .tilt-area > .card-title,
-.tilt-area > .card-foot,
 .tilt-area > .card-line {
   transition: transform 0.4s var(--ease);
 }
@@ -782,49 +820,66 @@ button.tilt-area {
   font-weight: 500;
 }
 
-.card-line:is(.tone-new, .tone-soon, .tone-premiere, .tone-watching) {
+/* The same dot and colour as the status tabs. */
+.card-line.status {
+  margin-top: 1px;
   color: var(--tone);
   font-weight: 600;
 }
 
-.card-line .nav-icon {
+.card-line.status::before {
+  content: '';
   display: inline-block;
-  width: 14px;
-  height: 14px;
-  margin: 0 3px -2px -1px;
-  color: var(--new);
+  width: 7px;
+  height: 7px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  vertical-align: 1px;
+}
+
+.card-line.status.tone-planned,
+.card-line.status.tone-paused {
+  color: var(--label-2);
 }
 
 .title-card .card-title {
   margin-top: 9px;
 }
 
-.card-foot {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.card-foot .card-line {
-  min-width: 0;
+/* A name cut in half says less than one on two lines. */
+.poster-grid .card-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-height: 1.25;
+  white-space: normal;
 }
 
 .card-rating {
-  flex: none;
+  position: absolute;
+  right: 7px;
+  bottom: 7px;
   display: inline-flex;
   align-items: center;
-  gap: 3px;
-  color: var(--star-text);
-  font-size: 0.875rem;
+  gap: 4px;
+  padding: 3px 8px 3px 6px;
+  border-radius: 999px;
+  background: rgb(0 0 0 / 0.78);
+  color: #ffd426;
+  font-size: 0.8125rem;
   font-weight: 700;
+  line-height: 1.35;
   font-variant-numeric: tabular-nums;
+}
+
+.card-rating:has(+ .bar) {
+  bottom: 19px;
 }
 
 .card-rating .nav-icon {
   width: 13px;
   height: 13px;
-  color: var(--star);
 }
 
 /* New, soon and premiere. Solid, so it reads over any poster. */
@@ -887,11 +942,50 @@ button.tilt-area {
   }
 }
 
-.result-actions {
+.poster-grid.results {
+  grid-template-columns: repeat(auto-fill, minmax(164px, 1fr));
+}
+
+.result-card {
   display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  margin-top: 8px;
+  flex-direction: column;
+}
+
+.result-facts {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 1px;
+}
+
+/* Always at the foot of the card, so a row of them lines up. */
+.result-actions {
+  display: grid;
+  gap: 6px;
+  margin-top: auto;
+  padding-top: 10px;
+}
+
+.result-actions .button {
+  width: 100%;
+  min-height: 36px;
+  font-size: 0.875rem;
+  background: color-mix(in srgb, var(--tone) 20%, transparent);
+  color: var(--tone);
+}
+
+.add-later {
+  --tone: var(--watching);
+}
+
+.add-seen {
+  --tone: var(--finished);
+}
+
+@media (hover: hover) {
+  .result-actions .button:hover:not(:disabled) {
+    background: var(--tone);
+    color: var(--bg);
+  }
 }
 
 .result-card[aria-busy='true'] {
@@ -1030,6 +1124,10 @@ button.tilt-area {
 
   .button.primary:hover {
     box-shadow: 0 6px 24px rgb(255 255 255 / 0.22);
+  }
+
+  .back:hover .nav-icon {
+    transform: translateX(-3px);
   }
 
   .brand:hover .logo-mark {
@@ -2929,6 +3027,10 @@ input::-webkit-search-cancel-button {
 }
 
 /* Named one by one: a name on the whole bar would turn off the blur inside it. */
+.back {
+  view-transition-name: back;
+}
+
 .brand {
   view-transition-name: brand;
 }
@@ -2987,6 +3089,23 @@ input::-webkit-search-cancel-button {
 
 /* ---------- Smaller screens ---------- */
 
+@media (max-width: 1180px) {
+  .back ~ .brand span,
+  .back span {
+    display: none;
+  }
+
+  .back {
+    justify-content: center;
+    width: 44px;
+    padding: 0;
+  }
+
+  .back ~ .brand {
+    padding: 0 10px;
+  }
+}
+
 @media (max-width: 1040px) {
   .calendar {
     grid-template-columns: minmax(0, 1fr);
@@ -3043,7 +3162,14 @@ input::-webkit-search-cancel-button {
     padding: 0 10px;
   }
 
-  .brand span {
+  .back {
+    justify-content: center;
+    width: 44px;
+    padding: 0;
+  }
+
+  .brand span,
+  .back span {
     display: none;
   }
 
@@ -3316,6 +3442,14 @@ input::-webkit-search-cancel-button {
 }
 
 @media (max-width: 480px) {
+  .poster-grid.results {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .title-card .card-line {
+    font-size: 0.8125rem;
+  }
+
   .stats-split {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

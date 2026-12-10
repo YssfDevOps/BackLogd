@@ -20,6 +20,7 @@ import { signalOf } from '../domain/signal';
 import { deriveStatus } from '../domain/status';
 import type { LibraryItem, TrackingState } from '../domain/types';
 import { providersOf } from '../domain/watchProviders';
+import { useKeptState } from '../hooks/useKeptState';
 import { useItem } from '../hooks/useLibrary';
 import { useTitleActions } from '../hooks/useTitleActions';
 import type { MessageKey } from '../i18n/messages';
@@ -111,7 +112,7 @@ function Title({ item }: { item: LibraryItem }) {
   const toast = useToast();
   const { advance, change, refresh, remove } = useTitleActions();
   const [confirming, setConfirming] = useState(false);
-  const [seasonId, setSeasonId] = useState<string>();
+  const [seasonId, setSeasonId] = useKeptState<string | undefined>('season', undefined);
   const episodesRef = useRef<HTMLDivElement>(null);
 
   const { metadata } = item;

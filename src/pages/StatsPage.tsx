@@ -1,8 +1,9 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { Ambient } from '../components/Ambient';
 import { Poster } from '../components/Poster';
 import { computeStats, type GenreRow, type WeekRow } from '../domain/stats';
+import { useKeptState } from '../hooks/useKeptState';
 import { useAllItems } from '../hooks/useLibrary';
 import { useCountUp } from '../hooks/useMotion';
 import { useI18n } from '../i18n/useI18n';
@@ -14,7 +15,7 @@ const GENRE_LIMIT = 8;
 export function StatsPage() {
   const items = useAllItems();
   const { t, duration, count, lang } = useI18n();
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useKeptState('expanded', false);
   const stats = useMemo(() => computeStats(items ?? [], new Date()), [items]);
   const total = stats.tvMinutes + stats.movieMinutes;
   const counted = useCountUp(total);
@@ -81,7 +82,7 @@ export function StatsPage() {
               type="button"
               className="text-link"
               aria-expanded={expanded}
-              onClick={() => setExpanded((v) => !v)}
+              onClick={() => setExpanded(!expanded)}
             >
               {t(expanded ? 'showLess' : 'showAll')}
             </button>

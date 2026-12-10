@@ -14,6 +14,7 @@ import {
   realSeasons,
   watchedCount,
 } from '../domain/episodes';
+import { signalOf } from '../domain/signal';
 import { deriveStatus, hasEnded } from '../domain/status';
 import { isUpcoming } from '../domain/media';
 
@@ -32,37 +33,53 @@ export function remainingLine(item: LibraryItem, f: Format): string | undefined 
 }
 
 /** When a show comes back, if anyone knows. */
-export function returnLine(
-  item: LibraryItem,
-  f: Format,
-  month: 'long' | 'short' = 'long',
-): string | undefined {
+export function returnLine(item: LibraryItem, f: Format): string | undefined {
   const next = nextDated(item);
   return next
-    ? f.t('returnsOn', { code: f.code(item, next), date: f.inlineDate(next.airDate, month) })
+    ? f.t('returnsOn', { code: f.code(item, next), date: f.inlineDate(next.airDate) })
     : undefined;
 }
 
-/** The one line under a poster: what matters about this title right now. */
-export function cardLine(item: LibraryItem, f: Format): string {
+/** On a wide card there is room for the episode and how many are left. */
+export function continueLine(item: LibraryItem, f: Format): string {
+  const next = item.mediaType === 'tv' ? nextToWatch(item) : undefined;
+  if (!next) return f.status(deriveStatus(item), item.mediaType);
+  const left = airedCount(item) - watchedCount(item);
+  if (left <= 0) return f.code(item, next);
+  return f.t(left === 1 ? 'cardLeftOne' : 'cardLeft', { code: f.code(item, next), n: left });
+}
+
+/**
+ * The line under a poster and its colour. It has to fit in 110px, so it never
+ * repeats the day: the badge on the poster already says it.
+ */
+export function cardStatus(item: LibraryItem, f: Format): { text: string; tone: string } {
   const status = deriveStatus(item);
-  if (status === 'planned' && isUpcoming(item.metadata)) {
+  const signal = signalOf(item);
+  const next = item.mediaType === 'tv' ? nextToWatch(item) : undefined;
+
+  if (status === 'planned' && isUpcoming(item.metadata) && !next) {
     const { releaseDate } = item.metadata;
-    return releaseDate
-      ? f.t('releasesOn', { date: f.inlineDate(releaseDate, 'short') })
-      : f.t('noDate');
+    if (!releaseDate) return { text: f.t('noDate'), tone: status };
+    return {
+      text: signal ? f.t('release') : f.t('cardOut', { date: f.cardDate(releaseDate) }),
+      tone: 'premiere',
+    };
   }
-  if (item.mediaType === 'movie') return f.status(status, 'movie');
-  if (status === 'watching') {
-    const next = nextToWatch(item);
-    const left = airedCount(item) - watchedCount(item);
-    if (next && left <= 0) return f.code(item, next);
-    if (next) {
-      return f.t(left === 1 ? 'cardLeftOne' : 'cardLeft', { code: f.code(item, next), n: left });
+  if (status === 'watching' && next) {
+    return {
+      text: f.t('cardNext', { code: f.code(item, next) }),
+      tone: signal?.kind === 'new' ? 'new' : status,
+    };
+  }
+  if (status === 'up-to-date') {
+    if (signal?.ref) {
+      return { text: f.t('cardComing', { code: f.code(item, signal.ref) }), tone: signal.kind };
     }
+    const dated = nextDated(item);
+    if (dated) return { text: f.t('cardBack', { date: f.cardDate(dated.airDate) }), tone: status };
   }
-  if (status === 'up-to-date') return returnLine(item, f, 'short') ?? f.status(status, 'tv');
-  return f.status(status, 'tv');
+  return { text: f.status(status, item.mediaType), tone: status };
 }
 
 /** How much of a commitment a title is: “15 temporadas”, “2 h 10 min”. */

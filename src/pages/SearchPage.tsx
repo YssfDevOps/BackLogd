@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Ambient } from '../components/Ambient';
 import { Dialog } from '../components/Dialog';
 import { ownedBy, ResultCard, SettingsPrompt } from '../components/ResultCard';
 import { Segmented } from '../components/Segmented';
+import { Shelf } from '../components/Shelf';
 import { TitleCard } from '../components/TitleCard';
 import { SearchIcon } from '../components/icons';
 import { useSettings } from '../context/SettingsContext';
@@ -17,6 +19,14 @@ import { todayIsoDate } from '../utils/time';
 
 const TYPING_DELAY_MS = 300;
 
+interface Answer {
+  q: string;
+  results: ProviderSearchResult[];
+}
+
+/** Kept so that coming back from a title finds the results, not an empty page. */
+let lastAnswer: Answer | undefined;
+
 export function SearchPage() {
   const { tmdb, loading } = useSettings();
   const { t } = useI18n();
@@ -24,7 +34,7 @@ export function SearchPage() {
   const items = useAllItems();
   const [params, setParams] = useSearchParams();
   const [query, setQuery] = useState(params.get('q') ?? '');
-  const [answer, setAnswer] = useState<{ q: string; results: ProviderSearchResult[] }>();
+  const [answer, setAnswer] = useState(lastAnswer);
   const [error, setError] = useState<string>();
   const [manual, setManual] = useState(false);
   const term = query.trim();
@@ -38,7 +48,10 @@ export function SearchPage() {
       () => {
         setError(undefined);
         (term ? tmdb.searchAll(term, controller.signal) : tmdb.trending(controller.signal))
-          .then((results) => setAnswer({ q: term, results }))
+          .then((results) => {
+            lastAnswer = { q: term, results };
+            setAnswer(lastAnswer);
+          })
           .catch((err: unknown) => {
             if (!controller.signal.aborted) setError(err instanceof Error ? err.message : '');
           });
@@ -65,6 +78,7 @@ export function SearchPage() {
 
   return (
     <div className="page">
+      <Ambient src={fresh[0]?.metadata.backdropUrl ?? fresh[0]?.metadata.posterUrl} />
       <h1>{t('navSearch')}</h1>
       <div className="search-box">
         <SearchIcon />
@@ -79,16 +93,12 @@ export function SearchPage() {
       </div>
 
       {mine.length > 0 ? (
-        <section>
-          <header className="section-head">
-            <h2>{t('searchLibrary')}</h2>
-          </header>
-          <ul className="poster-grid arriving">
-            {mine.map((item, index) => (
-              <TitleCard key={item.localId} item={item} index={index} />
-            ))}
-          </ul>
-        </section>
+        // One row: what can be added must not end up pages below.
+        <Shelf title={t('searchLibrary')}>
+          {mine.map((item, index) => (
+            <TitleCard key={item.localId} item={item} index={index} />
+          ))}
+        </Shelf>
       ) : null}
 
       {loading ? null : !tmdb.isConfigured() ? (
@@ -104,7 +114,7 @@ export function SearchPage() {
           <header className="section-head">
             <h2>{t(term ? 'searchResults' : 'trending')}</h2>
           </header>
-          <ul className="poster-grid">
+          <ul className="poster-grid results">
             {fresh.map((result) => (
               <ResultCard
                 key={`${result.mediaType}-${result.providerId}`}

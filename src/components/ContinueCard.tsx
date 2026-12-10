@@ -9,7 +9,7 @@ import { useI18n } from '../i18n/useI18n';
 import { Badge } from './Badge';
 import { Poster } from './Poster';
 import { CheckIcon } from './icons';
-import { cardLine } from './summary';
+import { continueLine } from './summary';
 
 /** A show in progress: open it, or tick off the next episode right here. */
 export function ContinueCard({ item }: { item: LibraryItem }) {
@@ -37,7 +37,7 @@ export function ContinueCard({ item }: { item: LibraryItem }) {
           {signal ? <Badge signal={signal} mediaType={item.mediaType} /> : null}
           <span className="continue-copy">
             <span className="card-title">{item.metadata.title}</span>
-            <span className="card-line">{cardLine(item, f)}</span>
+            <span className="card-line">{continueLine(item, f)}</span>
           </span>
           <span className="bar" aria-hidden>
             <span style={{ width: `${percent}%` }} />

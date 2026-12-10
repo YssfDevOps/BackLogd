@@ -63,7 +63,7 @@ export function SagaPage() {
           </button>
         ) : null}
       </header>
-      <ul className="poster-grid">
+      <ul className="poster-grid results">
         {parts.length > 0
           ? parts.map((part) => (
               <ResultCard key={part.providerId} result={part} owned={ownedBy(items, part)} />

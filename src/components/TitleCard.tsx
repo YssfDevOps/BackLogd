@@ -8,8 +8,8 @@ import { morphFrom } from '../hooks/useMotion';
 import { useI18n } from '../i18n/useI18n';
 import { Badge } from './Badge';
 import { Poster } from './Poster';
-import { CheckIcon, StarIcon } from './icons';
-import { cardLine } from './summary';
+import { StarIcon } from './icons';
+import { cardStatus } from './summary';
 
 interface Props {
   item: LibraryItem;
@@ -24,6 +24,7 @@ export function TitleCard({ item, line, index = 0 }: Props) {
   const status = deriveStatus(item);
   const percent = status === 'watching' ? progressPercent(item) : undefined;
   const signal = signalOf(item);
+  const { text, tone } = cardStatus(item, f);
   const rating = item.personalRating ? (item.personalRating / 2).toLocaleString(f.lang) : undefined;
   return (
     <li className="title-card" style={{ '--i': Math.min(index, 20) } as CSSProperties}>
@@ -36,6 +37,12 @@ export function TitleCard({ item, line, index = 0 }: Props) {
         <span className="title-card-art tilt">
           <Poster src={item.metadata.posterUrl} title={item.metadata.title} className="poster" />
           {signal ? <Badge signal={signal} mediaType={item.mediaType} /> : null}
+          {rating ? (
+            <span className="card-rating" role="img" aria-label={f.t('rateStars', { n: rating })}>
+              <StarIcon />
+              {rating}
+            </span>
+          ) : null}
           {percent !== undefined ? (
             <span className="bar" aria-hidden>
               <span style={{ width: `${percent}%` }} />
@@ -43,18 +50,11 @@ export function TitleCard({ item, line, index = 0 }: Props) {
           ) : null}
         </span>
         <span className="card-title">{item.metadata.title}</span>
-        <span className="card-foot">
-          <span className={`card-line ${line ? '' : `tone-${signal?.kind ?? status}`}`}>
-            {!line && status === 'finished' && !signal ? <CheckIcon /> : null}
-            {line ?? cardLine(item, f)}
-          </span>
-          {rating ? (
-            <span className="card-rating" role="img" aria-label={f.t('rateStars', { n: rating })}>
-              <StarIcon />
-              {rating}
-            </span>
-          ) : null}
-        </span>
+        {line ? (
+          <span className="card-line">{line}</span>
+        ) : (
+          <span className={`card-line status tone-${tone}`}>{text}</span>
+        )}
       </Link>
     </li>
   );

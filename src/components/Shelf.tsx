@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
+import { useKeptState } from '../hooks/useKeptState';
 import { useI18n } from '../i18n/useI18n';
 import { ChevronLeftIcon, ChevronRightIcon } from './icons';
 
@@ -18,6 +19,8 @@ interface Props {
 export function Shelf({ title, hint, href, children, size = 'poster', startAtCurrent }: Props) {
   const { t } = useI18n();
   const ref = useRef<HTMLUListElement>(null);
+  const [offset, setOffset] = useKeptState<number | undefined>(`shelf-${title}`, undefined);
+  const firstOffset = useRef(offset);
   const [edges, setEdges] = useState({ start: true, end: true });
 
   const measure = useCallback(() => {
@@ -31,7 +34,9 @@ export function Shelf({ title, hint, href, children, size = 'poster', startAtCur
   useEffect(() => {
     const el = ref.current;
     if (!el) return undefined;
-    if (startAtCurrent) {
+    if (firstOffset.current !== undefined) {
+      el.scrollLeft = firstOffset.current;
+    } else if (startAtCurrent) {
       const current = el.querySelector<HTMLElement>('[data-current]');
       if (current) el.scrollLeft = Math.max(0, current.offsetLeft - el.clientWidth / 3);
     }
@@ -63,7 +68,12 @@ export function Shelf({ title, hint, href, children, size = 'poster', startAtCur
         ) : null}
       </header>
       <div className="shelf-frame">
-        <ul className={`shelf-track shelf-${size}`} ref={ref} onScroll={measure}>
+        <ul
+          className={`shelf-track shelf-${size}`}
+          ref={ref}
+          onScroll={measure}
+          onScrollEnd={(e) => setOffset(e.currentTarget.scrollLeft)}
+        >
           {children}
         </ul>
         {edges.start && edges.end ? null : (

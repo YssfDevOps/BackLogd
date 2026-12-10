@@ -14,6 +14,7 @@ import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { useI18n } from '../i18n/useI18n';
 import type { MessageKey } from '../i18n/messages';
 import { ToastProvider } from '../context/ToastContext';
+import { BackButton } from './BackButton';
 import { LogoMark } from './LogoMark';
 import {
   CalendarIcon,
@@ -96,10 +97,13 @@ export function Layout() {
         {t('skipToContent')}
       </a>
       <header className={`topbar ${scrolled ? 'scrolled' : ''}`}>
-        <Link to="/" viewTransition className="brand" aria-label="BackLogd">
-          <LogoMark />
-          <span>BackLogd</span>
-        </Link>
+        <div className="topbar-start">
+          <BackButton />
+          <Link to="/" viewTransition className="brand" aria-label="BackLogd">
+            <LogoMark />
+            <span>BackLogd</span>
+          </Link>
+        </div>
         <nav ref={placesRef} className="places pills" aria-label={t('navMain')}>
           {PLACES.map(({ to, label, Icon }) => (
             <NavLink key={to} to={to} viewTransition end={to === '/'}>

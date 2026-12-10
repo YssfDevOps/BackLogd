@@ -14,6 +14,7 @@ import { matchesLibraryQuery } from '../domain/media';
 import { deriveStatus, STATUSES, type Status } from '../domain/status';
 import type { LibraryItem, MediaType } from '../domain/types';
 import { providersOf } from '../domain/watchProviders';
+import { useKeptState } from '../hooks/useKeptState';
 import { useAllItems } from '../hooks/useLibrary';
 import { useSlidingPill } from '../hooks/useMotion';
 import type { MessageKey } from '../i18n/messages';
@@ -40,9 +41,9 @@ export function LibraryPage({ mediaType }: { mediaType: MediaType }) {
   const f = useI18n();
   const { t } = f;
   const [prefs, setPrefs] = useState(() => loadLibraryPrefs(mediaType));
-  const [query, setQuery] = useState('');
-  const [genre, setGenre] = useState('');
-  const [service, setService] = useState('');
+  const [query, setQuery] = useKeptState('query', '');
+  const [genre, setGenre] = useKeptState('genre', '');
+  const [service, setService] = useKeptState('service', '');
 
   useEffect(() => saveLibraryPrefs(mediaType, prefs), [mediaType, prefs]);
 

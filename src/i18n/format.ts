@@ -149,6 +149,12 @@ export function createFormat(localeId: LocaleId | undefined) {
     return t((signal.ref?.season ?? 1) > 1 ? 'badgeSeason' : 'releasesOn', when);
   };
 
+  /** The shortest useful date: “7 ene”, or “en 2028” when it is a long way off. */
+  const cardDate = (iso: string): string =>
+    iso < addDaysIso(330)
+      ? date(iso, { day: 'numeric', month: 'short' })
+      : t('inYear', { year: iso.slice(0, 4) });
+
   /** A day in two short lines: “dom” over “13”. */
   const dateTile = (iso: string) => ({
     top: iso === todayIsoDate() ? t('today') : date(iso, { weekday: 'short' }),
@@ -170,6 +176,7 @@ export function createFormat(localeId: LocaleId | undefined) {
     code,
     entry,
     season,
+    cardDate,
     signalWord,
     signalLabel,
     dateTile,
