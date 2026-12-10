@@ -9,6 +9,7 @@ import {
 } from 'react-router-dom';
 import { useAutoRefresh } from '../hooks/useRefresh';
 import { useSlidingPill, useTilt } from '../hooks/useMotion';
+import { useToday } from '../hooks/useToday';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { useI18n } from '../i18n/useI18n';
 import type { MessageKey } from '../i18n/messages';
@@ -47,7 +48,8 @@ const TOOLS: NavItem[] = [
 ];
 
 export function Layout() {
-  useAutoRefresh();
+  const today = useToday();
+  useAutoRefresh(today);
   const online = useOnlineStatus();
   const { t } = useI18n();
   const navigate = useNavigate();
@@ -120,7 +122,8 @@ export function Layout() {
             {t('offline')}
           </p>
         )}
-        <Outlet />
+        {/* A new day starts the page again: everything on it depends on the date. */}
+        <Outlet key={today} />
       </main>
       <ScrollRestoration />
     </ToastProvider>

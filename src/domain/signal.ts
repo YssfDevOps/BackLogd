@@ -1,5 +1,12 @@
 import type { LibraryItem } from './types';
-import { compareEpisodes, lastAired, lastWatched, nextDated, type EpisodeRef } from './episodes';
+import {
+  compareEpisodes,
+  lastAired,
+  lastWatched,
+  nextDated,
+  scheduleOf,
+  type EpisodeRef,
+} from './episodes';
 import { isUpcoming } from './media';
 import { deriveStatus } from './status';
 import { addDaysIso, todayIsoDate } from '../utils/time';
@@ -35,7 +42,7 @@ export function signalOf(item: LibraryItem, today = todayIsoDate()): Signal | un
 
   const watched = lastWatched(item);
   const aired = lastAired(item, today);
-  const airedOn = aired && metadata.schedule?.find((e) => compareEpisodes(e, aired) === 0)?.airDate;
+  const airedOn = aired && scheduleOf(item).find((e) => compareEpisodes(e, aired) === 0)?.airDate;
   // An episode of a show nobody started yet is not news, unless it is in its first season.
   const follows = watched || aired?.season === 1;
   const unseen = aired && (!watched || compareEpisodes(aired, watched) > 0);

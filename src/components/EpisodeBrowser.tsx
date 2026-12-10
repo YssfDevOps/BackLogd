@@ -13,6 +13,7 @@ import {
   isWatched,
   lastAired,
   lastWatched,
+  localAirDate,
   nextDated,
   nextToWatch,
   type EpisodeRef,
@@ -23,12 +24,17 @@ import { useSettings } from '../context/SettingsContext';
 import { useSlidingPill } from '../hooks/useMotion';
 import { useTitleActions } from '../hooks/useTitleActions';
 import { useI18n } from '../i18n/useI18n';
-import { CheckIcon } from './icons';
+import { addDaysIso } from '../utils/time';
+import { CheckIcon, ChevronDownIcon } from './icons';
+import { Menu } from './Menu';
 import { Poster } from './Poster';
 import { Select } from './Select';
 
 /** Beyond this many, season tabs turn into a menu. */
 const MAX_TABS = 6;
+
+/** How far from the official date a service can be, in days. */
+const SHIFTS = [-3, -2, -1, 0, 1, 2, 3];
 
 function episodesIn(item: LibraryItem, season: DisplaySeason, loaded?: EpisodeInfo[]): number[] {
   const listed =
@@ -112,6 +118,8 @@ export function EpisodeBrowser({ item, seasonId, onSeasonChange }: Props) {
     inSeason(next) ??
     inSeason(lastWatched(item)) ?? { season: tmdbSeason, episode: numbers[0] ?? 1 };
   const shownInfo = infoOf(shown.episode);
+  const officialDate = shownInfo?.airDate;
+  const shownDate = officialDate && localAirDate(item, officialDate);
   const shownDetail = loaded[tmdbSeason]?.find((e) => e.episodeNumber === shown.episode);
   const shownNumber = displayEpisodeNumber(shown.episode, season);
   const shownOut = isOut(shown);
@@ -249,10 +257,10 @@ export function EpisodeBrowser({ item, seasonId, onSeasonChange }: Props) {
             </h3>
             <p className={`facts ${shownOut ? '' : 'tone-soon'}`}>
               <span>
-                {shownInfo?.airDate
+                {shownDate
                   ? shownOut
-                    ? f.longDate(shownInfo.airDate)
-                    : t('airsOn', { date: f.inlineDate(shownInfo.airDate) })
+                    ? f.longDate(shownDate)
+                    : t('airsOn', { date: f.inlineDate(shownDate) })
                   : shownOut
                     ? null
                     : t('noDate')}
@@ -271,6 +279,26 @@ export function EpisodeBrowser({ item, seasonId, onSeasonChange }: Props) {
                   <CheckIcon />
                   {t('watchedUpToHere')}
                 </button>
+              ) : officialDate ? (
+                <Menu
+                  label={t('changeDay')}
+                  className="button"
+                  options={SHIFTS.map((shift) => ({
+                    key: String(shift),
+                    label: f.dayHeading(addDaysIso(shift, officialDate)),
+                    hint: shift === 0 ? t('officialDay') : undefined,
+                    selected: shift === (item.airDateShift ?? 0),
+                    onSelect: () =>
+                      void change(
+                        item,
+                        { airDateShift: shift || undefined },
+                        t('dayChanged', { title }),
+                      ),
+                  }))}
+                >
+                  {t('changeDay')}
+                  <ChevronDownIcon />
+                </Menu>
               ) : null}
             </div>
           </div>

@@ -1,5 +1,5 @@
 import type { LibraryItem, ProviderMetadata, ScheduledEpisode, SeasonInfo } from './types';
-import { todayIsoDate } from '../utils/time';
+import { addDaysIso, todayIsoDate } from '../utils/time';
 
 /**
  * Everything that counts episodes lives here, so cards, the title page, the
@@ -11,7 +11,12 @@ export interface EpisodeRef {
   episode: number;
 }
 
-type HasMetadata = { metadata: ProviderMetadata };
+type HasMetadata = Pick<LibraryItem, 'metadata' | 'airDateShift'>;
+
+/** A TMDB date as the day it really arrives for this user. Every air date goes through here. */
+export function localAirDate(item: Pick<LibraryItem, 'airDateShift'>, airDate: string): string {
+  return item.airDateShift ? addDaysIso(item.airDateShift, airDate) : airDate;
+}
 
 export function compareEpisodes(a: EpisodeRef, b: EpisodeRef): number {
   return a.season - b.season || a.episode - b.episode;
@@ -32,31 +37,42 @@ export function lastWatched(item: Pick<LibraryItem, 'progress'>): EpisodeRef | u
   return { season, episode };
 }
 
-function scheduleOf(metadata: ProviderMetadata): ScheduledEpisode[] {
-  return (metadata.schedule ?? []).filter((e) => e.season > 0);
+/** Dated episodes, on the days they arrive for this user. */
+export function scheduleOf(item: HasMetadata): ScheduledEpisode[] {
+  return (item.metadata.schedule ?? [])
+    .filter((e) => e.season > 0)
+    .map((e) => ({ ...e, airDate: localAirDate(item, e.airDate) }));
 }
 
 /**
  * The most recent episode that is out *today*. Uses the stored schedule, so a
  * weekly show moves on by itself between refreshes.
  */
-export function lastAired(
-  { metadata }: HasMetadata,
-  today = todayIsoDate(),
-): EpisodeRef | undefined {
+export function lastAired(item: HasMetadata, today = todayIsoDate()): EpisodeRef | undefined {
+  const { metadata } = item;
+  const schedule = scheduleOf(item);
   let best: EpisodeRef | undefined;
   const consider = (ref: EpisodeRef) => {
     if (!best || compareEpisodes(ref, best) > 0) best = ref;
   };
   if (metadata.lastAiredSeason && metadata.lastAiredSeason > 0) {
-    consider({ season: metadata.lastAiredSeason, episode: metadata.lastAiredEpisode ?? 1 });
+    let ref: EpisodeRef | undefined = {
+      season: metadata.lastAiredSeason,
+      episode: metadata.lastAiredEpisode ?? 1,
+    };
+    // Out for TMDB, but this user gets it later: go back to what they do have.
+    const pending = (r: EpisodeRef) =>
+      schedule.some((e) => compareEpisodes(e, r) === 0 && e.airDate > today);
+    while (item.airDateShift && ref && pending(ref)) ref = episodeBefore(item, ref);
+    if (!ref) return undefined;
+    consider(ref);
   }
-  for (const entry of scheduleOf(metadata)) {
+  for (const entry of schedule) {
     if (entry.airDate <= today) consider({ season: entry.season, episode: entry.episode });
   }
   if (
     metadata.nextEpisodeAirDate &&
-    metadata.nextEpisodeAirDate <= today &&
+    localAirDate(item, metadata.nextEpisodeAirDate) <= today &&
     metadata.nextEpisodeSeason &&
     metadata.nextEpisodeNumber
   ) {
@@ -70,31 +86,28 @@ export function lastAired(
 }
 
 /** The next dated episode that is still to come. */
-export function nextDated(
-  { metadata }: HasMetadata,
-  today = todayIsoDate(),
-): ScheduledEpisode | undefined {
-  const upcoming = scheduleOf(metadata)
+export function nextDated(item: HasMetadata, today = todayIsoDate()): ScheduledEpisode | undefined {
+  const { metadata } = item;
+  const nextEpisode =
+    metadata.nextEpisodeAirDate && localAirDate(item, metadata.nextEpisodeAirDate);
+  const nextSeason = metadata.nextSeasonAirDate && localAirDate(item, metadata.nextSeasonAirDate);
+  const upcoming = scheduleOf(item)
     .filter((e) => e.airDate > today)
     .sort((a, b) => a.airDate.localeCompare(b.airDate) || compareEpisodes(a, b));
   if (upcoming[0]) return upcoming[0];
-  if (
-    metadata.nextEpisodeAirDate &&
-    metadata.nextEpisodeAirDate > today &&
-    metadata.nextEpisodeSeason
-  ) {
+  if (nextEpisode && nextEpisode > today && metadata.nextEpisodeSeason) {
     return {
       season: metadata.nextEpisodeSeason,
       episode: metadata.nextEpisodeNumber ?? 1,
-      airDate: metadata.nextEpisodeAirDate,
+      airDate: nextEpisode,
       name: metadata.nextEpisodeName,
     };
   }
-  if (metadata.nextSeasonAirDate && metadata.nextSeasonAirDate > today) {
+  if (nextSeason && nextSeason > today) {
     return {
       season: metadata.nextSeasonNumber ?? (metadata.lastAiredSeason ?? 0) + 1,
       episode: 1,
-      airDate: metadata.nextSeasonAirDate,
+      airDate: nextSeason,
     };
   }
   return undefined;

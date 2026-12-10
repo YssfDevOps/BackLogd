@@ -11,6 +11,7 @@ BackLogd is a local-first Vite + React PWA for shows and movies. Library data li
 - Count episodes only through `src/domain/episodes.ts`, and read the status through `deriveStatus`. Do not compare `trackingState` in the UI to decide whether a show is being watched or up to date.
 - Progress is stored in TMDB numbering. Show it through `f.code(item, ref)`, which maps mega-seasons (Jujutsu Kaisen, Black Clover) to the seasons people know.
 - The calendar uses `metadata.schedule` (all dated episodes). `nextEpisode*` is only a fallback for titles not refreshed yet.
+- TMDB has one air date for the whole world (Dexter: Resurrection is Sunday there and Saturday in Spain). The user corrects it per show with `airDateShift`, a field of theirs that no refresh touches. Read air dates through `scheduleOf` or `localAirDate`, never from `metadata` directly, and never store a shifted date.
 - Raise `METADATA_VERSION` when `getDetails` starts storing something new, so every title refreshes once.
 - All text goes in `src/i18n/messages.ts` as `[English, Spanish]`. Sentence case, no middle dots between facts, no arrows in links.
 - Changes to a title go through `useTitleActions`, which shows the message and Undo.

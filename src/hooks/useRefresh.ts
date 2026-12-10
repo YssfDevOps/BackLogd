@@ -6,9 +6,9 @@ import { refreshLibrary, type RefreshResult } from '../services/refresh';
 import { useSettings } from '../context/SettingsContext';
 import { REFRESH_TTL_HOURS } from '../domain/types';
 
-// Module-level guard so the automatic refresh runs at most once per app load
+// Module-level guard so the automatic refresh runs at most once per app load and day
 // (React StrictMode intentionally double-invokes effects in development).
-let startedAutoRefresh = false;
+let refreshedOn: string | undefined;
 
 /** News the user has not dismissed yet, newest first. */
 export function useNews(limit = 6) {
@@ -20,17 +20,17 @@ export function useNews(limit = 6) {
   }, [limit]);
 }
 
-/** Kicks off a TTL-bounded background metadata refresh once, on first load. */
-export function useAutoRefresh(): void {
+/** Kicks off a TTL-bounded background metadata refresh on load, and again when the day changes. */
+export function useAutoRefresh(today: string): void {
   const { tmdb, loading } = useSettings();
   useEffect(() => {
-    if (loading || startedAutoRefresh) return;
+    if (loading || refreshedOn === today) return;
     if (!navigator.onLine || !tmdb.isConfigured()) return;
-    startedAutoRefresh = true;
+    refreshedOn = today;
     refreshLibrary(libraryRepository, tmdb, { ttlHours: REFRESH_TTL_HOURS }).catch(() => {
       // Refresh is best-effort; the library keeps working with cached data.
     });
-  }, [loading, tmdb]);
+  }, [loading, tmdb, today]);
 }
 
 /** Manual "update everything now" action for Settings. */

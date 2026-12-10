@@ -94,7 +94,7 @@ export function situationLine(item: LibraryItem, f: Format): string | undefined 
   const isTv = item.mediaType === 'tv';
   const status = deriveStatus(item);
   const { metadata } = item;
-  if (isUpcoming(metadata)) {
+  if (isUpcoming(metadata) && !(isTv && nextToWatch(item))) {
     return metadata.releaseDate
       ? f.t('releasesOn', { date: f.inlineDate(metadata.releaseDate) })
       : f.t('noDate');

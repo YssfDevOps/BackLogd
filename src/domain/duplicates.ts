@@ -103,6 +103,7 @@ export function mergeLibraryItems(keep: LibraryItem, drop: LibraryItem): Library
     favorite: keep.favorite || drop.favorite,
     priority: keep.priority || drop.priority,
     rewatchCount: Math.max(keep.rewatchCount ?? 0, drop.rewatchCount ?? 0) || undefined,
+    airDateShift: keep.airDateShift ?? drop.airDateShift,
     startedAt: keep.startedAt ?? drop.startedAt,
     completedAt: keep.completedAt ?? drop.completedAt,
     addedAt: keep.addedAt <= drop.addedAt ? keep.addedAt : drop.addedAt,

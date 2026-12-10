@@ -137,6 +137,11 @@ export interface LibraryItem {
   /** Kept from older versions; not shown. */
   priority?: number;
   rewatchCount?: number;
+  /**
+   * TV: days between the date TMDB has and the day episodes arrive where the
+   * user watches them. TMDB keeps one date for the whole world.
+   */
+  airDateShift?: number;
   activityLog?: ActivityLogEntry[];
   progress?: WatchProgress;
 

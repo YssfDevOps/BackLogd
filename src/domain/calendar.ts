@@ -1,5 +1,5 @@
 import type { LibraryItem } from './types';
-import { realSeasons } from './episodes';
+import { localAirDate, realSeasons, scheduleOf } from './episodes';
 import { addDaysIso, todayIsoDate } from '../utils/time';
 
 export interface CalendarEpisode {
@@ -53,17 +53,17 @@ export function buildCalendar(items: LibraryItem[]): CalendarEntry[] {
       byDate.set(date, [...(byDate.get(date) ?? []), episode]);
     };
 
-    for (const row of md.schedule ?? []) add(row.airDate, row);
+    for (const row of scheduleOf(item)) add(row.airDate, row);
     // Titles that have not been refreshed yet only know about the next episode.
     if (md.nextEpisodeAirDate && md.nextEpisodeSeason && md.nextEpisodeNumber) {
-      add(md.nextEpisodeAirDate, {
+      add(localAirDate(item, md.nextEpisodeAirDate), {
         season: md.nextEpisodeSeason,
         episode: md.nextEpisodeNumber,
         name: md.nextEpisodeName,
       });
     }
     if (md.nextSeasonAirDate && md.nextSeasonNumber) {
-      add(md.nextSeasonAirDate, { season: md.nextSeasonNumber, episode: 1 });
+      add(localAirDate(item, md.nextSeasonAirDate), { season: md.nextSeasonNumber, episode: 1 });
     }
     if (byDate.size === 0 && md.releaseDate && md.releaseDate >= todayIsoDate()) {
       add(md.releaseDate, { season: 1, episode: 1 });
