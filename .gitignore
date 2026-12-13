@@ -148,3 +148,6 @@ dev-dist/
 # Playwright
 playwright-report/
 test-results/
+
+# Herramientas locales (Cursor)
+.cursor/
