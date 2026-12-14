@@ -575,6 +575,7 @@ dd .text-link {
 /* ---------- Buttons ---------- */
 
 .button {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1190,6 +1191,12 @@ button.tilt-area {
   min-width: 0;
 }
 
+/* The track reaches 24px above itself for the poster tilt; the header and its arrows stay on top. */
+.shelf > .section-head {
+  position: relative;
+  z-index: 1;
+}
+
 .shelf-frame {
   position: relative;
   margin-inline: calc(var(--edge) * -1);
@@ -1235,6 +1242,7 @@ button.tilt-area {
 }
 
 .shelf-arrow {
+  position: relative;
   display: grid;
   place-items: center;
   width: 34px;
@@ -1275,6 +1283,25 @@ button.tilt-area {
   .shelf-arrow:not(:disabled):active {
     transform: scale(0.94);
   }
+}
+
+/*
+ * Buttons shrink while pressed. Without this, a press near the edge ends outside the smaller
+ * button and the browser drops the click. It is always there: one that only appears on press
+ * makes Firefox move the page.
+ */
+.button::before,
+.round-button::before,
+.shelf-arrow::before,
+.episode::before {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border-radius: inherit;
+}
+
+.button::before {
+  inset: -4px -3%;
 }
 
 /* ---------- Hero ---------- */
