@@ -99,7 +99,10 @@ type TmdbGenreKind = 'movie' | 'tv';
  */
 export class TmdbProvider {
   /** Cache of TMDB genre id → name maps, fetched lazily per kind. */
-  private genreCache: Partial<Record<TmdbGenreKind, Record<number, string>>> = {};
+  /** `at` is when it failed, or 0 for a good or pending answer. */
+  private genreCache: Partial<
+    Record<TmdbGenreKind, { map: Promise<Record<number, string>>; at: number }>
+  > = {};
 
   constructor(
     private readonly apiKey: string | undefined,
@@ -110,24 +113,23 @@ export class TmdbProvider {
     return Boolean(this.apiKey && this.apiKey.trim());
   }
 
-  /** Resolves the genre id → name map for a kind, cached after first fetch. */
-  private async genreMap(
-    kind: TmdbGenreKind,
-    signal?: AbortSignal,
-  ): Promise<Record<number, string>> {
-    const cached = this.genreCache[kind];
-    if (cached) return cached;
-    try {
-      const url = this.authenticatedUrl(`/genre/${kind}/list`, {});
-      const data = await this.request<{ genres: { id: number; name: string }[] }>(url, signal);
-      const map: Record<number, string> = {};
-      for (const g of data.genres) map[g.id] = g.name;
-      this.genreCache[kind] = map;
-      return map;
-    } catch {
-      // Genres are a nice-to-have; never fail a search because the list call failed.
-      return {};
-    }
+  /**
+   * Resolves the genre id → name map for a kind. Discover asks for it from dozens of lists
+   * at once: they all share one request, and a failed one is not asked again for a minute.
+   */
+  private genreMap(kind: TmdbGenreKind): Promise<Record<number, string>> {
+    const known = this.genreCache[kind];
+    if (known && (known.at === 0 || Date.now() - known.at < 60_000)) return known.map;
+    const url = this.authenticatedUrl(`/genre/${kind}/list`, {});
+    const map = this.request<{ genres: { id: number; name: string }[] }>(url)
+      .then((data) => Object.fromEntries(data.genres.map((g) => [g.id, g.name])))
+      .catch(() => {
+        // Genres are a nice-to-have; never fail a search because the list call failed.
+        this.genreCache[kind] = { map: Promise.resolve({}), at: Date.now() };
+        return {};
+      });
+    this.genreCache[kind] = { map, at: 0 };
+    return map;
   }
 
   private authenticatedUrl(path: string, params: Record<string, string>): string {
@@ -392,7 +394,7 @@ export class TmdbProvider {
     const url = this.authenticatedUrl(path, { query, include_adult: 'false', page: '1' });
     const [data, genreLookup] = await Promise.all([
       this.request<{ results: TmdbSearchItem[] }>(url, signal),
-      this.genreMap(kind, signal),
+      this.genreMap(kind),
     ]);
     return data.results.map((item) => this.toResult(item, mediaType, genreLookup));
   }
@@ -528,8 +530,8 @@ export class TmdbProvider {
   ): Promise<ProviderSearchResult[]> {
     const [data, tv, movie] = await Promise.all([
       this.request<{ results: TmdbSearchItem[] }>(this.authenticatedUrl(path, params), signal),
-      this.genreMap('tv', signal),
-      this.genreMap('movie', signal),
+      this.genreMap('tv'),
+      this.genreMap('movie'),
     ]);
     return data.results
       .filter((item) => item.media_type === 'tv' || item.media_type === 'movie')

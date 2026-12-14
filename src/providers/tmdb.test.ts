@@ -63,6 +63,30 @@ describe('TmdbProvider genre resolution', () => {
     expect(results[0].metadata.releaseState).toBe('released');
   });
 
+  it('asks for the genre list once, however many searches run at the same time', async () => {
+    const fetch = stubFetch([
+      ['/genre/movie/list', { genres: [{ id: 18, name: 'Drama' }] }],
+      ['/search/movie', { results: [{ id: 1, title: 'A', genre_ids: [18] }] }],
+    ]);
+    const provider = new TmdbProvider('test-key');
+    await Promise.all([1, 2, 3, 4].map((n) => provider.search(`q${n}`, 'movie')));
+    const lists = fetch.mock.calls.filter(([url]) => String(url).includes('/genre/movie/list'));
+    expect(lists).toHaveLength(1);
+  });
+
+  it('does not ask again right away when the genre list fails', async () => {
+    const fetch = stubFetch([
+      ['/genre/movie/list', {}, 401],
+      ['/search/movie', { results: [{ id: 1, title: 'A', genre_ids: [18] }] }],
+    ]);
+    const provider = new TmdbProvider('test-key');
+    await provider.search('a', 'movie');
+    const [result] = await provider.search('b', 'movie');
+    expect(result.metadata.genres).toEqual([]);
+    const lists = fetch.mock.calls.filter(([url]) => String(url).includes('/genre/movie/list'));
+    expect(lists).toHaveLength(1);
+  });
+
   it('maps genre names and runtime from a detail response', async () => {
     stubFetch([
       [
