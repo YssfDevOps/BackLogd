@@ -49,7 +49,7 @@ export function Select<T extends string>({
     const below = window.innerHeight - r.bottom - gap * 2;
     const above = r.top - gap * 2;
     const openUp = below < Math.min(320, options.length * 40 + 12) && above > below;
-    const width = Math.max(r.width, 190);
+    const width = Math.min(Math.max(r.width, 232), window.innerWidth - 16);
     setBox({
       ...(openUp ? { bottom: window.innerHeight - r.top + gap } : { top: r.bottom + gap }),
       left: Math.max(8, Math.min(r.left, window.innerWidth - width - 8)),

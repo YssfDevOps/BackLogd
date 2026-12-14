@@ -152,6 +152,22 @@ a {
   text-decoration: none;
 }
 
+/* Taps answer at once, without the grey flash or the double-tap zoom wait. */
+a,
+button,
+summary,
+label {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Holding a poster while scrolling must not open the save-image menu. */
+img {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
 button,
 input,
 textarea {
@@ -736,6 +752,19 @@ dd .text-link {
   display: block;
   width: 100%;
   border-radius: var(--radius-art);
+  -webkit-touch-callout: none;
+}
+
+/* On a touch screen the card answers the finger instead of tilting. */
+@media (hover: none) {
+  .tilt-area .tilt {
+    transition: transform 0.35s var(--spring);
+  }
+
+  .tilt-area:active .tilt {
+    transform: scale(0.96);
+    transition-duration: 0.1s;
+  }
 }
 
 button.tilt-area {
@@ -1197,48 +1226,54 @@ button.tilt-area {
   grid-auto-columns: clamp(272px, 27vw, 372px);
 }
 
-.shelf-arrow {
-  position: absolute;
-  z-index: 3;
-  top: calc(50% - 48px);
+/* Beside the title, never over a card. A phone swipes instead. */
+.shelf-arrows {
   display: none;
+  flex: none;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.shelf-arrow {
+  display: grid;
   place-items: center;
-  width: 44px;
-  height: 44px;
+  width: 34px;
+  height: 34px;
   border-radius: 50%;
-  background: var(--glass);
-  -webkit-backdrop-filter: blur(20px);
-  backdrop-filter: blur(20px);
-  opacity: 0;
+  background: var(--fill);
+  color: var(--label);
   transition:
-    opacity 0.25s,
+    background 0.2s,
+    opacity 0.2s,
     transform 0.35s var(--spring);
 }
 
-.shelf-arrow:hover {
-  transform: scale(1.12);
+.shelf-arrow svg {
+  width: 18px;
+  height: 18px;
 }
 
-.shelf-arrow.start {
-  left: 8px;
+.shelf-arrow:disabled {
+  opacity: 0.35;
+  cursor: default;
 }
 
-.shelf-arrow.end {
-  right: 8px;
+.shelf-arrows.idle {
+  visibility: hidden;
 }
 
 @media (hover: hover) {
-  .shelf-arrow {
-    display: grid;
+  .shelf-arrows {
+    display: flex;
   }
 
-  .shelf-frame:hover .shelf-arrow:not(:disabled),
-  .shelf-arrow:focus-visible {
-    opacity: 1;
+  .shelf-arrow:not(:disabled):hover {
+    background: var(--fill-strong);
+    transform: scale(1.08);
   }
 
-  .shelf-arrow:disabled {
-    visibility: hidden;
+  .shelf-arrow:not(:disabled):active {
+    transform: scale(0.94);
   }
 }
 
@@ -1914,6 +1949,10 @@ input::-webkit-search-cancel-button {
 
 .filters .search-box {
   flex: 1 1 220px;
+}
+
+.filter-choices {
+  display: contents;
 }
 
 .form,
@@ -3660,22 +3699,32 @@ input::-webkit-search-cancel-button {
     scrollbar-width: none;
   }
 
-  /* Two rows: the name with the order, then what to show. */
+  /* The name on its own line, then the choices in one row that slides, each one whole. */
   .filters {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    flex-direction: column;
+    flex-wrap: nowrap;
   }
 
   .filters .search-box {
-    order: -2;
+    flex: none;
   }
 
-  .filters > :last-child {
-    order: -1;
+  .filter-choices {
+    display: flex;
+    gap: 8px;
+    margin-inline: calc(var(--edge) * -1);
+    padding-inline: var(--edge);
+    overflow-x: auto;
+    scrollbar-width: none;
+    overscroll-behavior-x: contain;
   }
 
-  .filters .select-trigger {
-    width: 100%;
+  .filter-choices::-webkit-scrollbar {
+    display: none;
+  }
+
+  .filter-choices > * {
+    flex: none;
   }
 
   .calendar {

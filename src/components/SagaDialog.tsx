@@ -67,7 +67,7 @@ export function SagaDialog({ saga, onClose }: Props) {
           <li key={part?.providerId ?? i}>
             {part ? (
               <>
-                <Poster src={part.metadata.posterUrl} title={part.metadata.title} />
+                <Poster src={part.metadata.posterUrl} title={part.metadata.title} width={84} />
                 <span>{part.metadata.title}</span>
               </>
             ) : (

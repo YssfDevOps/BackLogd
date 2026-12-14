@@ -31,7 +31,7 @@ Keep track of the shows and movies you watch, find the next one, and have the sa
 - **Discover** is behind the search button. It suggests movies and shows from what you like, the best rated of each kind, great sagas and titles from other countries, without sitcoms or reality shows. Each one opens with what it is about, its rating and where to watch it.
 - **What you saw before the app** (a whole saga at once, or a single title) can be ticked off in Discover. It makes the suggestions better and stops them coming back, without filling your library or your statistics.
 - **Sync** keeps the same library on your computer and your phone, for free, in a private repository of your own GitHub account. It saves a version every day that you can go back to.
-- **Made for the phone too**: installed on the home screen it opens like an app, with a floating tab bar that steps aside while you scroll. Posters are kept on the device, so it opens fast.
+- **Made for the phone too**: installed on the home screen it opens like an app, with a floating tab bar that steps aside while you scroll. Each image is downloaded at the size your screen needs and kept on the device, so it opens fast and works offline.
 - **Statistics** count the real length of every episode you have seen.
 - Anything you mark, change or remove can be undone.
 

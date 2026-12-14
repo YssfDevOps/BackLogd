@@ -24,6 +24,9 @@ export function Spotlight({ items }: { items: LibraryItem[] }) {
   const [held, setHeld] = useState(false);
   const [still] = useState(prefersReducedMotion);
   const touchX = useRef(0);
+  // Only the slides already shown and the next one get their large artwork: a home page
+  // with seven titles must not download seven backdrops before the first one appears.
+  const [visited] = useState(() => new Set<string>());
 
   // Followed by id: marking an episode reorders the list but must not change the slide.
   const index = Math.max(
@@ -32,6 +35,8 @@ export function Spotlight({ items }: { items: LibraryItem[] }) {
   );
   const item = items[index];
   if (!item) return null;
+  visited.add(item.localId);
+  visited.add(items[(index + 1) % items.length].localId);
   const show = (to: number) => setShownId(items[(to + items.length) % items.length].localId);
 
   const next = item.mediaType === 'tv' ? nextToWatch(item) : undefined;
@@ -64,10 +69,11 @@ export function Spotlight({ items }: { items: LibraryItem[] }) {
         <div className="hero-art">
           {items.map((each, i) => {
             const image = each.metadata.backdropUrl ?? each.metadata.posterUrl;
-            return image ? (
+            return image && visited.has(each.localId) ? (
               <img
                 key={each.localId}
                 className={i === index ? 'on' : ''}
+                fetchPriority={i === index ? 'high' : 'low'}
                 src={largeImage(image)}
                 alt=""
                 draggable={false}

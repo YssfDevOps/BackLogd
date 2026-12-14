@@ -15,6 +15,9 @@ const GENRE_LIMIT = 8;
 export function StatsPage() {
   const items = useAllItems();
   const { t, duration, count, lang } = useI18n();
+  // A half-width tile on a phone has room for “10 h”, not for “10 h 24 min”.
+  const tile = (minutes: number) =>
+    duration(minutes >= 600 ? Math.round(minutes / 60) * 60 : minutes);
   const [expanded, setExpanded] = useKeptState('expanded', false);
   const stats = useMemo(() => computeStats(items ?? [], new Date()), [items]);
   const total = stats.tvMinutes + stats.movieMinutes;
@@ -54,12 +57,12 @@ export function StatsPage() {
         </div>
         <div className="panel">
           <dt className="tone-watching">{t('navTv')}</dt>
-          <dd>{duration(stats.tvMinutes)}</dd>
+          <dd>{tile(stats.tvMinutes)}</dd>
           <dd className="muted">{count(stats.episodes, 'episodesOne', 'episodesMany')}</dd>
         </div>
         <div className="panel">
           <dt className="tone-premiere">{t('navMovies')}</dt>
-          <dd>{duration(stats.movieMinutes)}</dd>
+          <dd>{tile(stats.movieMinutes)}</dd>
           <dd className="muted">{count(stats.movies, 'moviesOne', 'moviesMany')}</dd>
         </div>
         {stats.backlogMinutes > 0 ? (
@@ -96,6 +99,7 @@ export function StatsPage() {
                   src={item.metadata.posterUrl}
                   title={item.metadata.title}
                   className="poster"
+                  width={44}
                 />
                 <span className="card-title">{item.metadata.title}</span>
                 <span className="time-value">{duration(minutes)}</span>

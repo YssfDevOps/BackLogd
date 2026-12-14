@@ -23,7 +23,6 @@ const MESSAGES = {
   // Shared
   tv: ['Show', 'Serie'],
   movie: ['Movie', 'Película'],
-  seeAll: ['See all', 'Ver todo'],
   back: ['Back', 'Volver'],
   cancel: ['Cancel', 'Cancelar'],
   undo: ['Undo', 'Deshacer'],

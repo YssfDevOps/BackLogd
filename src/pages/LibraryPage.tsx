@@ -137,36 +137,38 @@ export function LibraryPage({ mediaType }: { mediaType: MediaType }) {
             onChange={(e) => setQuery(e.target.value)}
           />
         </div>
-        {genres.length > 1 ? (
+        <div className="filter-choices">
+          {genres.length > 1 ? (
+            <Select
+              ariaLabel={t('genre')}
+              value={genre}
+              onChange={setGenre}
+              options={[
+                { value: '', label: t('allGenres') },
+                ...genres
+                  .map((value) => ({ value, label: f.genre(value) }))
+                  .sort((a, b) => a.label.localeCompare(b.label)),
+              ]}
+            />
+          ) : null}
+          {services.length > 1 ? (
+            <Select
+              ariaLabel={t('service')}
+              value={service}
+              onChange={setService}
+              options={[
+                { value: '', label: t('allServices') },
+                ...services.map((value) => ({ value, label: value })),
+              ]}
+            />
+          ) : null}
           <Select
-            ariaLabel={t('genre')}
-            value={genre}
-            onChange={setGenre}
-            options={[
-              { value: '', label: t('allGenres') },
-              ...genres
-                .map((value) => ({ value, label: f.genre(value) }))
-                .sort((a, b) => a.label.localeCompare(b.label)),
-            ]}
+            ariaLabel={t('sortBy')}
+            value={prefs.sort}
+            onChange={(sort) => setPrefs((old) => ({ ...old, sort }))}
+            options={SORT_KEYS.map((key) => ({ value: key, label: t(SORT_LABEL[key]) }))}
           />
-        ) : null}
-        {services.length > 1 ? (
-          <Select
-            ariaLabel={t('service')}
-            value={service}
-            onChange={setService}
-            options={[
-              { value: '', label: t('allServices') },
-              ...services.map((value) => ({ value, label: value })),
-            ]}
-          />
-        ) : null}
-        <Select
-          ariaLabel={t('sortBy')}
-          value={prefs.sort}
-          onChange={(sort) => setPrefs((old) => ({ ...old, sort }))}
-          options={SORT_KEYS.map((key) => ({ value: key, label: t(SORT_LABEL[key]) }))}
-        />
+        </div>
       </div>
 
       {visible.length > 0 ? (

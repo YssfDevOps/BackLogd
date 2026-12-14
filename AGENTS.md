@@ -27,6 +27,8 @@ BackLogd is a local-first Vite + React PWA for shows and movies. Library data li
 - `Ambient` puts the blurred artwork of the page behind it. Content sits on `.panel`.
 - Motion lives in `src/hooks/useMotion.ts` (poster tilt, sliding pill, counting, parallax) and in view transitions: links between pages take `viewTransition`. Everything stops with reduced motion. Never give `view-transition-name` to the parent of something with `backdrop-filter`: the blur is lost.
 - A page only scrolls when it has more to show. From 1041px wide the calendar is exactly as tall as the window and only its list scrolls; `CalendarPage` works out how many titles fit in a day from the same heights as the CSS.
+- `Shelf` rows scroll sideways; their arrows sit in the row's header, never over a card, and keep their place even when there is nothing to scroll, so the page does not move. A phone swipes and shows none.
+- Images go through `Poster`, which gives TMDB every size (`srcset`) and how wide it is shown, so each screen downloads the smallest sharp one. Pass `width` when the class does not say it. The home spotlight only loads the artwork of slides already shown and the next one.
 - Under a poster there are about 110px on a phone: `cardStatus` gives one short line in the colour of its status, the same as the tabs, and it must never be cut off. The day goes on the badge and the rating on the poster.
 - `BackButton` shows on every page that is not one of the five places. State a page should still have when the user comes back (filters, month, row position) goes in `useKeptState`, not `useState`.
 - `Hero` is always dark, in both themes, and must not clip: its menus open over the page.

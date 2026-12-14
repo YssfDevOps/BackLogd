@@ -23,7 +23,13 @@ export function Hero({ metadata, badge, aside, children }: Props) {
       <section ref={ref} className={`hero ${image ? '' : 'hero-plain'}`}>
         {image ? (
           <div className="hero-art morph-target">
-            <img className="on" src={largeImage(image)} alt="" draggable={false} />
+            <img
+              className="on"
+              src={largeImage(image)}
+              alt=""
+              draggable={false}
+              fetchPriority="high"
+            />
           </div>
         ) : null}
         <div className="hero-copy entering">

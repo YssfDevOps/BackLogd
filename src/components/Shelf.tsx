@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Link } from 'react-router-dom';
 import { useKeptState } from '../hooks/useKeptState';
 import { useI18n } from '../i18n/useI18n';
 import { ChevronLeftIcon, ChevronRightIcon } from './icons';
@@ -7,7 +6,6 @@ import { ChevronLeftIcon, ChevronRightIcon } from './icons';
 interface Props {
   title: string;
   hint?: string;
-  href?: string;
   children: ReactNode;
   /** Width of the cards: posters or 16:9 stills. */
   size?: 'poster' | 'wide';
@@ -16,7 +14,7 @@ interface Props {
 }
 
 /** A row that scrolls sideways, so any number of titles fits without wrapping. */
-export function Shelf({ title, hint, href, children, size = 'poster', startAtCurrent }: Props) {
+export function Shelf({ title, hint, children, size = 'poster', startAtCurrent }: Props) {
   const { t } = useI18n();
   const ref = useRef<HTMLUListElement>(null);
   const [offset, setOffset] = useKeptState<number | undefined>(`shelf-${title}`, undefined);
@@ -42,17 +40,41 @@ export function Shelf({ title, hint, href, children, size = 'poster', startAtCur
     }
     measure();
     if (typeof ResizeObserver === 'undefined') return undefined;
-    const observer = new ResizeObserver(measure);
-    observer.observe(el);
-    return () => observer.disconnect();
+    // Titles arrive, leave and change size (a new episode, an image) without the row
+    // itself changing size: watch the cards too, so the arrows always know.
+    const resized = new ResizeObserver(measure);
+    const watch = () => {
+      resized.disconnect();
+      resized.observe(el);
+      for (const child of el.children) resized.observe(child);
+      measure();
+    };
+    watch();
+    const changed = new MutationObserver(watch);
+    changed.observe(el, { childList: true });
+    return () => {
+      resized.disconnect();
+      changed.disconnect();
+    };
   }, [measure, startAtCurrent]);
 
   useEffect(measure);
 
+  /** One screen of whole cards at a time, so none is left half seen. */
   const page = (direction: 1 | -1) => {
     const el = ref.current;
-    el?.scrollBy({ left: direction * el.clientWidth * 0.85, behavior: 'smooth' });
+    if (!el) return;
+    const first = el.firstElementChild as HTMLElement | null;
+    const step = first ? first.offsetWidth + parseFloat(getComputedStyle(el).columnGap || '0') : 0;
+    const inner = el.clientWidth - parseFloat(getComputedStyle(el).paddingLeft) * 2;
+    const cards = step ? Math.max(1, Math.floor((inner + 1) / step)) : 0;
+    const smooth = !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    el.scrollBy({
+      left: direction * (cards ? cards * step : el.clientWidth * 0.85),
+      behavior: smooth ? 'smooth' : 'auto',
+    });
   };
+  const scrolls = !(edges.start && edges.end);
 
   return (
     <section className="shelf">
@@ -61,11 +83,27 @@ export function Shelf({ title, hint, href, children, size = 'poster', startAtCur
           <h2>{title}</h2>
           {hint ? <p>{hint}</p> : null}
         </div>
-        {href ? (
-          <Link to={href} viewTransition className="text-link">
-            {t('seeAll')}
-          </Link>
-        ) : null}
+        {/* Always there, so the row does not move when it learns it can scroll. */}
+        <div className={`shelf-arrows ${scrolls ? '' : 'idle'}`} aria-hidden={!scrolls}>
+          <button
+            type="button"
+            className="shelf-arrow"
+            aria-label={t('scrollBack')}
+            disabled={edges.start}
+            onClick={() => page(-1)}
+          >
+            <ChevronLeftIcon />
+          </button>
+          <button
+            type="button"
+            className="shelf-arrow"
+            aria-label={t('scrollForward')}
+            disabled={edges.end}
+            onClick={() => page(1)}
+          >
+            <ChevronRightIcon />
+          </button>
+        </div>
       </header>
       <div className="shelf-frame">
         <ul
@@ -76,28 +114,6 @@ export function Shelf({ title, hint, href, children, size = 'poster', startAtCur
         >
           {children}
         </ul>
-        {edges.start && edges.end ? null : (
-          <>
-            <button
-              type="button"
-              className="shelf-arrow start"
-              aria-label={t('scrollBack')}
-              disabled={edges.start}
-              onClick={() => page(-1)}
-            >
-              <ChevronLeftIcon />
-            </button>
-            <button
-              type="button"
-              className="shelf-arrow end"
-              aria-label={t('scrollForward')}
-              disabled={edges.end}
-              onClick={() => page(1)}
-            >
-              <ChevronRightIcon />
-            </button>
-          </>
-        )}
       </div>
     </section>
   );

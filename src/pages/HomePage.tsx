@@ -153,7 +153,7 @@ export function HomePage() {
         ) : null}
 
         {ideas.length > 0 ? (
-          <Shelf title={t('homeDiscover')} href="/search">
+          <Shelf title={t('homeDiscover')}>
             {ideas.map((result) => (
               <DiscoverCard key={result.providerId} result={result} />
             ))}

@@ -32,6 +32,7 @@ db, providers            IndexedDB and TMDB
 - **Episodes are stored with the title.** `getDetails` asks for the seasons in the same call (`append_to_response=season/1,season/2…`) and keeps each episode’s length and the dated schedule. Finished seasons are not downloaded again.
 - **`METADATA_VERSION`** makes every title refresh once when the stored details gain a field. Raise it instead of migrating the database.
 - **Sync is a three-way merge.** Each device remembers a fingerprint of every title as it was at the last sync (`base`). A title that differs from `base` on one side takes that side; on both sides, the latest change. Missing titles were deleted only if the other side has not touched them. Saving names the version it read, so two devices cannot overwrite each other: the second one merges again.
+- **Loading.** The five places are in the first download; other pages load the first time they open, and the router waits for them. Libraries are a separate file, so a new version only downloads the app. The service worker keeps TMDB images for 30 days and Discover's lists for 8 hours.
 - **Discover never stores suggestions.** It asks TMDB for recommendations from up to 12 titles the user liked and for lists of well rated titles, and filters them locally.
 - **Old data stays readable.** Fields that are no longer shown (`favorite`, `priority`, `tags`) and game entries from earlier versions are left in the database and ignored.
 
