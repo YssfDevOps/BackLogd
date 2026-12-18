@@ -75,6 +75,27 @@ interface TmdbSearchItem {
   vote_average?: number;
   vote_count?: number;
   'watch/providers'?: TmdbWatchProvidersPayload;
+  videos?: { results?: TmdbVideo[] };
+}
+
+export interface TmdbVideo {
+  key: string;
+  site: string;
+  type: string;
+  official?: boolean;
+  iso_639_1?: string | null;
+}
+
+/** The best trailer on YouTube: in the user's language if there is one, official first. */
+export function pickTrailer(videos: TmdbVideo[] = [], language = 'en'): string | undefined {
+  const lang = language.slice(0, 2).toLowerCase();
+  const rank = (v: TmdbVideo) =>
+    (v.iso_639_1 === lang ? 4 : v.iso_639_1 === 'en' ? 2 : 0) +
+    (v.type === 'Trailer' ? 2 : 0) +
+    (v.official ? 1 : 0);
+  return videos
+    .filter((v) => v.site === 'YouTube' && ['Trailer', 'Teaser'].includes(v.type))
+    .sort((a, b) => rank(b) - rank(a))[0]?.key;
 }
 
 interface TmdbEpisode {
@@ -97,6 +118,10 @@ type TmdbGenreKind = 'movie' | 'tv';
  * TMDB provider for movies and TV. Accepts either a v3 API key (sent as the
  * `api_key` query param) or a v4 read access token (sent as a Bearer header).
  */
+function uiLanguage(): string {
+  return (typeof navigator !== 'undefined' ? navigator.language : 'en').slice(0, 2).toLowerCase();
+}
+
 export class TmdbProvider {
   /** Cache of TMDB genre id → name maps, fetched lazily per kind. */
   /** `at` is when it failed, or 0 for a good or pending answer. */
@@ -493,12 +518,17 @@ export class TmdbProvider {
   ): Promise<ProviderSearchResult> {
     const item = await this.request<TmdbSearchItem>(
       this.authenticatedUrl(`/${mediaType}/${providerId}`, {
-        append_to_response: 'watch/providers',
+        append_to_response: 'watch/providers,videos',
+        include_video_language: `${uiLanguage()},en,null`,
       }),
       signal,
     );
     const result = this.toResult(item, mediaType);
-    return { ...result, metadata: { ...result.metadata, ...this.servicesOf(item) } };
+    return {
+      ...result,
+      trailer: pickTrailer(item.videos?.results, uiLanguage()),
+      metadata: { ...result.metadata, ...this.servicesOf(item) },
+    };
   }
 
   private servicesOf(

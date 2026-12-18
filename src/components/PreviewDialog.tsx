@@ -8,7 +8,7 @@ import { useI18n } from '../i18n/useI18n';
 import type { ProviderSearchResult } from '../providers/types';
 import { releaseYear } from '../utils/time';
 import { Dialog } from './Dialog';
-import { AddIcon, CheckIcon } from './icons';
+import { AddIcon, CheckIcon, PlayIcon } from './icons';
 
 interface Props {
   result: ProviderSearchResult;
@@ -107,6 +107,17 @@ export function PreviewDialog({ result, discover, onClose }: Props) {
             {t(discover ? 'seenBefore' : 'addSeen')}
           </button>
         )}
+        {details?.trailer ? (
+          <a
+            className="button"
+            href={`https://www.youtube.com/watch?v=${details.trailer}`}
+            target="_blank"
+            rel="noreferrer"
+          >
+            <PlayIcon />
+            {t('trailer')}
+          </a>
+        ) : null}
         {discover ? (
           <button type="button" className="button" onClick={() => run(mark(result, 'hidden'))}>
             {t('notInterested')}

@@ -4,6 +4,7 @@ import '@fontsource-variable/inter/opsz.css';
 import { App } from './App';
 import './styles/global.css';
 import { keepUpToDate } from './utils/appUpdate';
+import { finishTransitionsOnPress } from './utils/viewTransitions';
 
 const rootElement = document.getElementById('root');
 if (!rootElement) throw new Error('Root element #root not found');
@@ -12,6 +13,7 @@ if (!rootElement) throw new Error('Root element #root not found');
 void navigator.storage?.persist?.().catch(() => false);
 
 keepUpToDate();
+finishTransitionsOnPress();
 
 createRoot(rootElement).render(
   <StrictMode>

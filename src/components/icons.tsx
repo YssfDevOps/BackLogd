@@ -144,6 +144,14 @@ export function AddIcon() {
   );
 }
 
+export function PlayIcon() {
+  return (
+    <Icon>
+      <path {...stroke} strokeWidth={2} d="M8 5.5v13l10.5-6.5z" />
+    </Icon>
+  );
+}
+
 /** Solid, unlike the rest: an outline is not a rating. */
 export function StarIcon() {
   return (

@@ -60,7 +60,7 @@ export function cardStatus(item: LibraryItem, f: Format): { text: string; tone: 
 
   if (status === 'planned' && isUpcoming(item.metadata) && !next) {
     const { releaseDate } = item.metadata;
-    if (!releaseDate) return { text: f.t('noDate'), tone: status };
+    if (!releaseDate) return { text: f.t('noDate'), tone: 'premiere' };
     return {
       text: signal ? f.t('release') : f.t('cardOut', { date: f.cardDate(releaseDate) }),
       tone: 'premiere',

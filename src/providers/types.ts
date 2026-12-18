@@ -13,6 +13,8 @@ export interface ProviderSearchResult {
   genreIds?: number[];
   /** ISO 639-1 */
   language?: string;
+  /** A YouTube video id, only in a preview. */
+  trailer?: string;
 }
 
 /** A saga found by its name. */

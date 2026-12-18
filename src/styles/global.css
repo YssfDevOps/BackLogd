@@ -1111,6 +1111,35 @@ button.tilt-area {
   right: 10px;
 }
 
+/* Adding from Discover without opening it: smaller, and on a mouse only when pointing at it. */
+.title-card .quick-add {
+  top: 8px;
+  right: 8px;
+  width: 34px;
+  height: 34px;
+}
+
+.quick-add svg {
+  width: 18px;
+  height: 18px;
+}
+
+@media (hover: hover) {
+  .title-card .quick-add {
+    opacity: 0;
+    transition:
+      opacity 0.2s,
+      background 0.2s,
+      color 0.2s,
+      transform 0.35s var(--spring);
+  }
+
+  .title-card:hover .quick-add,
+  .title-card .quick-add:focus-visible {
+    opacity: 1;
+  }
+}
+
 /* A show in progress says everything on its own image. */
 .continue-card .title-card-art {
   border-radius: 16px;
@@ -1482,7 +1511,7 @@ button.tilt-area {
   box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.12);
   -webkit-backdrop-filter: blur(28px) saturate(1.5);
   backdrop-filter: blur(28px) saturate(1.5);
-  animation: line-in 0.6s var(--ease) 0.2s backwards;
+  animation: line-in 0.5s var(--ease) 0.36s backwards;
 }
 
 .hero-aside h2 {
@@ -3365,13 +3394,17 @@ input::-webkit-search-cancel-button {
   view-transition-name: tools;
 }
 
-/* Their own layers, or the growing artwork would cover them. */
+/*
+ * Its own layer, or the growing artwork would cover it. The panel beside it has none: a layer
+ * is drawn without its blur, so it would flash as a flat box. It fades in after the artwork.
+ */
 .hero:not(.spotlight) .hero-copy {
   view-transition-name: hero-copy;
 }
 
-.hero:not(.spotlight) .hero-aside {
-  view-transition-name: hero-aside;
+/* A click while pages change goes to the page underneath, so going back at once works. */
+::view-transition {
+  pointer-events: none;
 }
 
 ::view-transition-old(root) {

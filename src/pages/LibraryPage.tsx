@@ -5,13 +5,15 @@ import { Select } from '../components/Select';
 import { TitleCard } from '../components/TitleCard';
 import { SearchIcon } from '../components/icons';
 import {
+  LIBRARY_TABS,
+  libraryTabOf,
   loadLibraryPrefs,
   saveLibraryPrefs,
   SORT_KEYS,
+  type LibraryTab,
   type SortKey,
 } from '../domain/libraryPrefs';
 import { matchesLibraryQuery } from '../domain/media';
-import { deriveStatus, STATUSES, type Status } from '../domain/status';
 import type { LibraryItem, MediaType } from '../domain/types';
 import { providersOf } from '../domain/watchProviders';
 import { useKeptState } from '../hooks/useKeptState';
@@ -50,10 +52,10 @@ export function LibraryPage({ mediaType }: { mediaType: MediaType }) {
   const items = useMemo(() => all?.filter((i) => i.mediaType === mediaType), [all, mediaType]);
 
   const { byStatus, genres, services } = useMemo(() => {
-    const groups = new Map<Status, LibraryItem[]>();
+    const groups = new Map<LibraryTab, LibraryItem[]>();
     for (const item of items ?? []) {
-      const status = deriveStatus(item);
-      groups.set(status, [...(groups.get(status) ?? []), item]);
+      const tab = libraryTabOf(item);
+      groups.set(tab, [...(groups.get(tab) ?? []), item]);
     }
     return {
       byStatus: groups,
@@ -83,6 +85,17 @@ export function LibraryPage({ mediaType }: { mediaType: MediaType }) {
   const tabsRef = useRef<HTMLDivElement>(null);
   useSlidingPill(tabsRef, `${tab}-${items?.length}`);
 
+  // On a phone the tabs scroll sideways: keep the chosen one whole.
+  useEffect(() => {
+    const row = tabsRef.current;
+    const chosen = row?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (!row || !chosen || row.scrollWidth <= row.clientWidth) return;
+    const left = chosen.offsetLeft; // The row is positioned, so this is from its own edge.
+    if (left < row.scrollLeft || left + chosen.offsetWidth > row.scrollLeft + row.clientWidth) {
+      row.scrollTo({ left: left - 16, behavior: 'smooth' });
+    }
+  }, [tab]);
+
   if (items === undefined) return <div className="page" aria-busy />;
 
   const name = t(mediaType === 'tv' ? 'navTv' : 'navMovies');
@@ -100,11 +113,11 @@ export function LibraryPage({ mediaType }: { mediaType: MediaType }) {
     );
   }
 
-  const tabs: { key: Status | 'all'; label: string; n: number }[] = [
+  const tabs: { key: LibraryTab | 'all'; label: string; n: number }[] = [
     { key: 'all', label: t('all'), n: items.length },
-    ...STATUSES.filter((s) => byStatus.has(s)).map((s) => ({
+    ...LIBRARY_TABS.filter((s) => byStatus.has(s)).map((s) => ({
       key: s,
-      label: f.status(s, mediaType),
+      label: s === 'coming' ? t('tabComing') : f.status(s, mediaType),
       n: byStatus.get(s)?.length ?? 0,
     })),
   ];
@@ -121,7 +134,9 @@ export function LibraryPage({ mediaType }: { mediaType: MediaType }) {
             aria-pressed={tab === key}
             onClick={() => setPrefs((old) => ({ ...old, status: key }))}
           >
-            {key === 'all' ? null : <span className={`tab-dot tone-${key}`} aria-hidden />}
+            {key === 'all' ? null : (
+              <span className={`tab-dot tone-${key === 'coming' ? 'premiere' : key}`} aria-hidden />
+            )}
             {label} <span className="count">{n}</span>
           </button>
         ))}

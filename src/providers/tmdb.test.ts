@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { TmdbProvider } from './tmdb';
+import { pickTrailer, TmdbProvider } from './tmdb';
 import { addDaysIso } from '../utils/time';
 
 type Route = [fragment: string, body: unknown, status?: number];
@@ -360,5 +360,31 @@ describe('TmdbProvider genre resolution', () => {
     expect(results).toHaveLength(1);
     // Genre names could not be resolved, but the result is still returned cleanly.
     expect(results[0].metadata.genres).toEqual([]);
+  });
+});
+
+describe('pickTrailer', () => {
+  const video = (key: string, more: object = {}) => ({
+    key,
+    site: 'YouTube',
+    type: 'Trailer',
+    ...more,
+  });
+
+  it('prefers a trailer in the user language, then English, official first', () => {
+    const videos = [
+      video('en', { iso_639_1: 'en', official: true }),
+      video('es', { iso_639_1: 'es' }),
+      video('fr', { iso_639_1: 'fr', official: true }),
+    ];
+    expect(pickTrailer(videos, 'es-ES')).toBe('es');
+    expect(pickTrailer(videos, 'de')).toBe('en');
+  });
+
+  it('ignores what is not a trailer on YouTube', () => {
+    expect(pickTrailer([video('a', { site: 'Vimeo' }), video('b', { type: 'Featurette' })])).toBe(
+      undefined,
+    );
+    expect(pickTrailer(undefined)).toBe(undefined);
   });
 });
